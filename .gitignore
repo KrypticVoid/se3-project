@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output (Vite client build + Nitro server bundle)
+dist/
+dist-ssr/
+.output/
+.nitro/
+.vinxi/
+.vercel/
+.netlify/
+.wrangler/
+
+# TanStack Start / Router generated caches (routeTree.gen.ts is committed on purpose: it carries route types)
+.tanstack/
+
+# Vite caches and temp files
+.vite/
+*.local
+vite.config.ts.timestamp-*
+
+# Environment variables (secrets stay server-side and out of git)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Testing / coverage
+coverage/
+playwright-report/
+test-results/
+
+# TypeScript
+*.tsbuildinfo
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

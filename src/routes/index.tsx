@@ -1,6 +1,15 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 
-// File path = URL path: this file is `/`. Default SSR mode (`ssr: true`) suits a static, SEO-friendly landing page.
 export const Route = createFileRoute('/')({
-  component: () => null,
+  component: Home,
 })
+
+function Home() {
+  return (
+    <main>
+      <h1>ORORA Bank — Branch Locator</h1>
+      <p>Find a branch near you.</p>
+      <Link to="/branches">Browse branches</Link>
+    </main>
+  )
+}

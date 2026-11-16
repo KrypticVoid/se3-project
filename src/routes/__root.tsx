@@ -1,21 +1,32 @@
 /// <reference types="vite/client" />
 import type { ReactNode } from 'react'
-import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/react-router'
+import appCss from '~/styles/app.css?url'
 
-// The root route owns the full HTML document, which is what makes this full-document SSR (not just a hydrated <div>).
 export const Route = createRootRoute({
-  // `head` is merged across matched routes and rendered by <HeadContent /> on the server.
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: 'ORORA Bank — Branch Locator' },
     ],
+    links: [{ rel: 'stylesheet', href: appCss }],
   }),
-  // shellComponent always SSRs, even when a child route opts out with `ssr: false`.
+
   shellComponent: RootDocument,
   component: Outlet,
+  notFoundComponent: NotFound,
 })
+
+function NotFound() {
+  return (
+    <main>
+      <h1>Page not found</h1>
+      <p>The page you're looking for doesn't exist or has moved.</p>
+      <Link to="/">Back to home</Link>
+    </main>
+  )
+}
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
@@ -25,7 +36,6 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        {/* Injects the client bundle + dehydrated router state needed for hydration. */}
         <Scripts />
       </body>
     </html>

@@ -2,15 +2,27 @@
 import type { ReactNode } from 'react'
 import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
+import Illustration from '~/components/ui/Illustration'
+import { themeInitScript } from '~/lib/theme'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'color-scheme', content: 'light dark' },
       { title: 'ORORA Bank — Branch Locator' },
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [
+      // Preload the latin DM Sans subset: it renders the header wordmark and most UI text.
+      { rel: 'preload', href: '/fonts/dm-sans-normal-latin.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'stylesheet', href: appCss },
+      // sizes="32x32" on the PNG lets browsers that support SVG favicons prefer the SVG.
+      { rel: 'icon', href: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' },
+    ],
   }),
 
   shellComponent: RootDocument,
@@ -20,18 +32,24 @@ export const Route = createRootRoute({
 
 function NotFound() {
   return (
-    <main>
-      <h1>Page not found</h1>
-      <p>The page you're looking for doesn't exist or has moved.</p>
-      <Link to="/">Back to home</Link>
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col justify-center px-4 sm:px-6">
+      <Illustration name="compass" className="mb-2 -ml-4 w-36" />
+      <h1 className="font-display text-3xl font-bold text-ink">Page not found</h1>
+      <p className="mt-2 text-foreground-secondary">The page you're looking for doesn't exist or has moved.</p>
+      <Link to="/" className="btn btn-primary mt-6 self-start px-5">
+        Back to home
+      </Link>
     </main>
   )
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets data-theme before React hydrates, so the attribute differs by design.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* The theme script also adds the theme-color meta, so it matches the chosen theme from the first paint. */}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>

@@ -1,0 +1,75 @@
+import { useRef } from 'react'
+import Field from '~/components/ui/Field'
+import FormAlert from '~/components/ui/FormAlert'
+import Illustration from '~/components/ui/Illustration'
+import { useAuthForm } from '~/hooks/useAuthForm'
+import { loginInputSchema, type User } from '~/lib/auth'
+import { login } from '~/lib/auth-client'
+import { mocksEnabled } from '~/lib/env'
+import { DEMO_CREDENTIALS } from '~/mocks/fixtures'
+
+type LoginProps = {
+  onSuccess: (user: User) => void
+  onSwitchToRegister: () => void
+}
+
+export default function Login({ onSuccess, onSwitchToRegister }: LoginProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const { handleSubmit, errorFor, formError, pending } = useAuthForm(loginInputSchema, async (values) => {
+    onSuccess(await login(values))
+  })
+
+  function fillDemoAccount() {
+    const form = formRef.current
+    if (!form) return
+    ;(form.elements.namedItem('email') as HTMLInputElement).value = DEMO_CREDENTIALS.email
+    ;(form.elements.namedItem('password') as HTMLInputElement).value = DEMO_CREDENTIALS.password
+  }
+
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-ink">Sign in</h2>
+          <p className="mt-1 text-sm text-foreground-secondary">Use your ORORA online banking details.</p>
+        </div>
+        {/* Negative margins keep the header the same height as without the art. */}
+        <Illustration name="key" className="-my-6 -mr-3 w-24 shrink-0" />
+      </div>
+
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
+        <FormAlert message={formError} />
+        <Field id="email" label="Email" type="email" autoComplete="email" required error={errorFor('email')} />
+        <Field
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          error={errorFor('password')}
+        />
+        <button type="submit" className="btn btn-primary mt-2 w-full px-5 py-3" disabled={pending}>
+          {pending ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+
+      <p className="mt-5 text-center text-sm text-foreground-secondary">
+        New to ORORA?{' '}
+        <button type="button" onClick={onSwitchToRegister} className="font-semibold text-accent-text hover:underline">
+          Create an account
+        </button>
+      </p>
+
+      {mocksEnabled && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3.5 py-2.5 text-xs text-foreground-secondary">
+          <span>
+            Mock API · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
+          </span>
+          <button type="button" onClick={fillDemoAccount} className="font-semibold text-accent-text hover:underline">
+            Use demo account
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

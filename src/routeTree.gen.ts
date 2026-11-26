@@ -11,8 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
-import { Route as BranchesIndexRouteImport } from './routes/branches/index'
-import { Route as BranchesBranchIdIndexRouteImport } from './routes/branches/$branchId/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,49 +22,31 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BranchesIndexRoute = BranchesIndexRouteImport.update({
-  id: '/branches/',
-  path: '/branches/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BranchesBranchIdIndexRoute = BranchesBranchIdIndexRouteImport.update({
-  id: '/branches/$branchId/',
-  path: '/branches/$branchId/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/branches/': typeof BranchesIndexRoute
-  '/branches/$branchId/': typeof BranchesBranchIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/branches': typeof BranchesIndexRoute
-  '/branches/$branchId': typeof BranchesBranchIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/health': typeof ApiHealthRoute
-  '/branches/': typeof BranchesIndexRoute
-  '/branches/$branchId/': typeof BranchesBranchIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/health' | '/branches/' | '/branches/$branchId/'
+  fullPaths: '/' | '/api/health'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/health' | '/branches' | '/branches/$branchId'
-  id: '__root__' | '/' | '/api/health' | '/branches/' | '/branches/$branchId/'
+  to: '/' | '/api/health'
+  id: '__root__' | '/' | '/api/health'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiHealthRoute: typeof ApiHealthRoute
-  BranchesIndexRoute: typeof BranchesIndexRoute
-  BranchesBranchIdIndexRoute: typeof BranchesBranchIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -85,28 +65,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/branches/': {
-      id: '/branches/'
-      path: '/branches'
-      fullPath: '/branches/'
-      preLoaderRoute: typeof BranchesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/branches/$branchId/': {
-      id: '/branches/$branchId/'
-      path: '/branches/$branchId'
-      fullPath: '/branches/$branchId/'
-      preLoaderRoute: typeof BranchesBranchIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiHealthRoute: ApiHealthRoute,
-  BranchesIndexRoute: BranchesIndexRoute,
-  BranchesBranchIdIndexRoute: BranchesBranchIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

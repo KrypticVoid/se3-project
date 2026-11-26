@@ -1,6 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -26,16 +25,9 @@ import { newManualId } from '~/lib/spending/client'
 import { countsToward, goalEffect, type Dashboard } from '~/lib/spending/insights'
 import type { Transaction } from '~/lib/spending/schema'
 import { focusFirstInvalid } from './Plan'
+import { QuickAddContext, type Direction, type QuickAddKind, type QuickAddPreset } from './quick-add-context'
 
-export type QuickAddKind = 'spent' | 'received' | 'saved' | 'debt'
-
-/** Open the form already pointed at something, e.g. "Add money" on a goal. */
-export type QuickAddPreset = { kind?: QuickAddKind; goalId?: string; direction?: Direction }
-
-/** Towards the goal (saved more, paid debt off) or away from it (took savings out, borrowed more). */
-type Direction = 'toward' | 'away'
-
-const QuickAddContext = createContext<{ openQuickAdd: (preset?: QuickAddPreset) => void } | null>(null)
+export type { QuickAddKind, QuickAddPreset } from './quick-add-context'
 
 /**
  * Owns the "Add a transaction" dialog for the dashboard. Open it from any

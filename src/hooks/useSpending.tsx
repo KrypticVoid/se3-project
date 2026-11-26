@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '~/lib/auth'
 import {
   addTransaction as addManualTransaction,
@@ -14,43 +14,11 @@ import {
   VaultUnreadableError,
   type LoadedDashboard,
 } from '~/lib/spending/client'
-import type { SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
-import type { Budget, Goal, Period, Statement, Transaction } from '~/lib/spending/schema'
-import type { VaultMeta } from '~/lib/vault-db'
+import type { Period } from '~/lib/spending/schema'
+import { SpendingContext, type SpendingState } from './spending-context'
 
-/** What the dashboard is doing right now, for status text. */
-export type Activity = 'syncing' | 'building' | null
-
-type SpendingState = {
-  dashboard: Dashboard | null
-  meta: VaultMeta | null
-  activity: Activity
-  error: string | null
-  /** Saved settings that couldn't be opened this time (left out rather than failing the whole dashboard). */
-  lost: string[]
-}
-
-type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
-
-type SpendingContextValue = SpendingState & {
-  user: User
-  period: Period
-  /** Pull fresh data from the bank now. */
-  sync: () => void
-  retry: () => void
-  /** Add, update or remove budgets by id. */
-  changeBudgets: (change: Change<Budget>) => Promise<void>
-  changeGoals: (change: Change<Goal>) => Promise<void>
-  recategorize: (transactionId: string, category: SpendingCategory | null) => Promise<void>
-  /** Add a hand-entered transaction; budgets and goals update when the dashboard reloads. */
-  addTransaction: (transaction: Transaction) => Promise<void>
-  removeTransaction: (transactionId: string) => Promise<void>
-  importStatement: (statement: Statement, transactions: Transaction[]) => Promise<void>
-  removeStatement: (statementId: string) => Promise<void>
-}
-
-const SpendingContext = createContext<SpendingContextValue | null>(null)
+export type { Activity } from './spending-context'
 
 const messageFor = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'

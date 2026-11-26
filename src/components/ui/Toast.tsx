@@ -1,15 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
+import { ToastContext, type ToastInput } from './toast-context'
 
-type ToastInput = {
-  message: string
-  tone?: 'success' | 'error'
-  action?: { label: string; onClick: () => void }
-}
 type Toast = ToastInput & { id: number }
-type ToastContextValue = { notify: (toast: ToastInput) => void }
-
-const ToastContext = createContext<ToastContextValue | null>(null)
 
 const DURATION_MS = 10_000
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)

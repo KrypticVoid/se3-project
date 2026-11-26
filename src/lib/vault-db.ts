@@ -1,0 +1,163 @@
+import type { Envelope, SealedMonth, SettingName } from './spending/schema'
+
+// IndexedDB is the app's database on the device. Everything in it is sealed by
+// the server (AES-256-GCM, per-customer key), so a copy of this database on its
+// own reveals nothing but record counts and dates. Browser only.
+
+const DB_NAME = 'orora-vault'
+const DB_VERSION = 1
+
+type MonthRecord = SealedMonth & { userId: string }
+type SettingRecord = { userId: string; name: SettingName; envelope: Envelope; savedAt: string }
+
+export type VaultMeta = {
+  userId: string
+  /** When the bank data was last pulled and sealed. */
+  syncedAt: string
+  /** The calendar day that sync covered up to. */
+  asOf: string
+  /** First day of the history held on the device. */
+  historyFrom: string
+  months: number
+  transactions: number
+}
+
+export class VaultUnavailableError extends Error {
+  constructor() {
+    super('This browser is blocking on-device storage, so ORORA can’t keep your data. Try leaving private browsing.')
+    this.name = 'VaultUnavailableError'
+  }
+}
+
+let dbPromise: Promise<IDBDatabase> | null = null
+
+function openDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new VaultUnavailableError())
+  dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      db.createObjectStore('months', { keyPath: ['userId', 'month'] })
+      db.createObjectStore('settings', { keyPath: ['userId', 'name'] })
+      db.createObjectStore('meta', { keyPath: 'userId' })
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      // Another tab upgraded the schema: let it, and reopen next time.
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = null
+      }
+      resolve(db)
+    }
+    request.onerror = () => {
+      dbPromise = null
+      reject(new VaultUnavailableError())
+    }
+    request.onblocked = () => {
+      dbPromise = null
+      reject(new VaultUnavailableError())
+    }
+  })
+  return dbPromise
+}
+
+const result = <T>(request: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+
+const committed = (tx: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+
+/** Every compound key that starts with this user id. */
+const ownedBy = (userId: string) => IDBKeyRange.bound([userId, ''], [userId, '￿'])
+
+export const vaultDb = {
+  /** Swap in a fresh sync atomically: old months go, new months, accounts and meta arrive together. */
+  async replaceSync(userId: string, months: SealedMonth[], accounts: Envelope, meta: Omit<VaultMeta, 'userId'>) {
+    const db = await openDb()
+    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    const monthStore = tx.objectStore('months')
+    monthStore.delete(ownedBy(userId))
+    for (const month of months) monthStore.put({ ...month, userId } satisfies MonthRecord)
+    tx.objectStore('settings').put({
+      userId,
+      name: 'accounts',
+      envelope: accounts,
+      savedAt: meta.syncedAt,
+    } satisfies SettingRecord)
+    tx.objectStore('meta').put({ ...meta, userId } satisfies VaultMeta)
+    await committed(tx)
+  },
+
+  async getMonths(userId: string, wanted: string[]): Promise<SealedMonth[]> {
+    const db = await openDb()
+    const records = await result<MonthRecord[]>(db.transaction('months').objectStore('months').getAll(ownedBy(userId)))
+    const keep = new Set(wanted)
+    return records
+      .filter((r) => keep.has(r.month))
+      .map(({ month, count, envelope }) => ({ month, count, envelope }))
+  },
+
+  /** Every sealed month held for a user (for a full export). */
+  async getAllMonths(userId: string): Promise<SealedMonth[]> {
+    const db = await openDb()
+    const records = await result<MonthRecord[]>(db.transaction('months').objectStore('months').getAll(ownedBy(userId)))
+    return records.map(({ month, count, envelope }) => ({ month, count, envelope }))
+  },
+
+  async getSettings(userId: string): Promise<Partial<Record<SettingName, Envelope>>> {
+    const db = await openDb()
+    const records = await result<SettingRecord[]>(
+      db.transaction('settings').objectStore('settings').getAll(ownedBy(userId)),
+    )
+    return Object.fromEntries(records.map((r) => [r.name, r.envelope]))
+  },
+
+  async putSetting(userId: string, name: SettingName, envelope: Envelope) {
+    await vaultDb.putSettings(userId, { [name]: envelope })
+  },
+
+  /** Write several settings in one transaction, so they can't end up out of step. */
+  async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>) {
+    const db = await openDb()
+    const tx = db.transaction('settings', 'readwrite')
+    const savedAt = new Date().toISOString()
+    for (const [name, envelope] of Object.entries(envelopes) as [SettingName, Envelope][]) {
+      tx.objectStore('settings').put({ userId, name, envelope, savedAt } satisfies SettingRecord)
+    }
+    await committed(tx)
+  },
+
+  async getMeta(userId: string): Promise<VaultMeta | undefined> {
+    const db = await openDb()
+    return result<VaultMeta | undefined>(db.transaction('meta').objectStore('meta').get(userId))
+  },
+
+  /** Rough size of the ciphertext held for a user, in bytes. */
+  async size(userId: string): Promise<number> {
+    const db = await openDb()
+    const tx = db.transaction(['months', 'settings'])
+    const [months, settings] = await Promise.all([
+      result<MonthRecord[]>(tx.objectStore('months').getAll(ownedBy(userId))),
+      result<SettingRecord[]>(tx.objectStore('settings').getAll(ownedBy(userId))),
+    ])
+    return [...months, ...settings].reduce((total, r) => total + r.envelope.ct.length + r.envelope.iv.length, 0)
+  },
+
+  /** Remove everything held for a user on this device. */
+  async clear(userId: string) {
+    const db = await openDb()
+    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    tx.objectStore('months').delete(ownedBy(userId))
+    tx.objectStore('settings').delete(ownedBy(userId))
+    tx.objectStore('meta').delete(userId)
+    await committed(tx)
+  },
+}

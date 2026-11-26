@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { NotesColumn, SpendLead, WhereItWent } from '~/components/dashboard/Overview'
+import { Glance, SpendLead } from '~/components/dashboard/Overview'
 import { TabList } from '~/components/ui/Tabs'
 import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { useDashboard } from '~/hooks/useSpending'
@@ -12,15 +12,14 @@ export const Route = createFileRoute('/dashboard/')({
 
 const SECTIONS = [
   { id: 'summary', label: 'Summary' },
-  { id: 'spending', label: 'Where it went' },
-  { id: 'notes', label: 'Notes' },
+  { id: 'details', label: 'Where it went' },
 ] as const
 type Section = (typeof SECTIONS)[number]['id']
 
 /**
- * Three columns split by hairlines, read left to right: the month so far,
- * where it went, and what's worth knowing. Mid-size screens stack the last two
- * in one scrolling column; phones show one at a time.
+ * Two columns with room to breathe: the period's one number and its story on
+ * the left, the note that matters and where the money went on the right.
+ * Phones show one at a time.
  */
 function OverviewPage() {
   const dashboard = useDashboard()
@@ -37,7 +36,7 @@ function OverviewPage() {
         idPrefix="overview"
         panelId="overview-panel"
         label="Overview section"
-        className="mx-5 my-3 shrink-0 sm:mx-7 lg:hidden"
+        className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
         value={section}
         onChange={setSection}
         tabs={SECTIONS.map((s) => ({ id: s.id, label: s.label }))}
@@ -45,14 +44,10 @@ function OverviewPage() {
 
       <div
         {...(wide ? {} : { role: 'tabpanel', id: 'overview-panel', 'aria-labelledby': `overview-tab-${section}` })}
-        className="min-h-0 flex-1 border-t border-border-light max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.95fr)]"
+        className="min-h-0 flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
       >
         <SpendLead {...props} className={`lg:border-r lg:border-border-light ${only('summary')}`} />
-        {/* Mid-size screens: the other two share one column that scrolls as a whole. Wide screens: own columns. */}
-        <div className="lg:overflow-y-auto lg:overscroll-contain xl:contents">
-          <WhereItWent {...props} className={only('spending')} />
-          <NotesColumn {...props} className={`lg:border-t lg:border-border-light xl:border-t-0 xl:border-l ${only('notes')}`} />
-        </div>
+        <Glance {...props} className={only('details')} />
       </div>
     </div>
   )

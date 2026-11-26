@@ -25,6 +25,11 @@ Mocked endpoints (≈450 ms simulated latency):
 | GET    | `/api/auth/me`       | 200 `{user}`       | 401 `unauthorized`                       |
 | POST   | `/api/auth/logout`   | 204                | —                                        |
 | GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future; includes linked accounts at other banks) | 400 `validation_error`, 401 `unauthorized` |
+| PATCH  | `/api/auth/me`       | 200 `{user}`       | 400 `validation_error`, 409 `email_taken` |
+| POST   | `/api/auth/password` | 204                | 400 `wrong_password`                     |
+| GET    | `/api/auth/sessions` | 200 `{count}`      | 401 `unauthorized`                       |
+| POST   | `/api/auth/sessions/revoke-others` | 200 `{ended}` | 401 `unauthorized`              |
+| DELETE | `/api/auth/me`       | 204 (body `{password}`) | 400 `wrong_password`                |
 | GET    | `/api/institutions`  | 200 `{institutions}` | 401                                    |
 | GET/POST | `/api/connections` | 200 `{connections}` / 201 `{connection}` (pending consent) | 400, 401 |
 | POST   | `/api/connections/:id/approve` | 200 `{connection}` (simulated approval at the bank; offers accounts) | 404 |

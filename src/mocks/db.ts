@@ -97,6 +97,25 @@ export const mockDb = {
     })
   },
 
+  updateUser(userId: string, changes: Partial<Pick<MockUser, 'name' | 'email' | 'password'>>) {
+    return mutate((db) => {
+      const user = db.users.find((u) => u.id === userId)
+      if (!user) return undefined
+      if (changes.name !== undefined) user.name = changes.name.trim()
+      if (changes.email !== undefined) user.email = normalizeEmail(changes.email)
+      if (changes.password !== undefined) user.password = changes.password
+      return user
+    })
+  },
+
+  deleteUser(userId: string) {
+    mutate((db) => {
+      db.users = db.users.filter((u) => u.id !== userId)
+      for (const [token, owner] of Object.entries(db.sessions)) if (owner === userId) delete db.sessions[token]
+      delete db.connections[userId]
+    })
+  },
+
   createSession(userId: string) {
     return mutate((db) => {
       const token = crypto.randomUUID()
@@ -109,6 +128,24 @@ export const mockDb = {
     mutate((db) => {
       delete db.sessions[token]
     })
+  },
+
+  /** Sign out everywhere except the given session. Returns how many were ended. */
+  deleteOtherSessions(userId: string, keepToken: string) {
+    return mutate((db) => {
+      let ended = 0
+      for (const [token, owner] of Object.entries(db.sessions)) {
+        if (owner === userId && token !== keepToken) {
+          delete db.sessions[token]
+          ended += 1
+        }
+      }
+      return ended
+    })
+  },
+
+  countSessions(userId: string) {
+    return Object.values(load().sessions).filter((owner) => owner === userId).length
   },
 
   connections(userId: string): Connection[] {

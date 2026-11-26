@@ -24,6 +24,23 @@ export const registerInputSchema = z.object({
 })
 export type RegisterInput = z.infer<typeof registerInputSchema>
 
+/** PATCH /api/auth/me */
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name').max(80, 'Keep it under 80 characters'),
+  email: z.email('Enter a valid email address'),
+})
+export type ProfileUpdate = z.infer<typeof profileUpdateSchema>
+
+/** POST /api/auth/password */
+export const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password'),
+  newPassword: z.string().min(8, 'Use at least 8 characters'),
+})
+export type PasswordChange = z.infer<typeof passwordChangeSchema>
+
+/** DELETE /api/auth/me: closing the account needs the password, like any destructive change. */
+export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Enter your password') })
+
 /** Body of a successful POST /api/auth/login or /api/auth/register. */
 export const authResponseSchema = z.object({ token: z.string(), user: userSchema })
 

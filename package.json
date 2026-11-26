@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
-    "start": "node .output/server/index.mjs",
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
     "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
     "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\""

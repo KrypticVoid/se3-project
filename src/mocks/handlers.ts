@@ -2,6 +2,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { z } from 'zod'
 import { loginInputSchema, registerInputSchema } from '~/lib/auth'
 import { bankHandlers } from './bank'
+import { bankingHandlers } from './banking'
 import { mockDb, toPublicUser } from './db'
 import { apiError, bearerToken, LATENCY_MS, readJson, requestUser } from './utils'
 
@@ -55,4 +56,4 @@ export const authHandlers = [
   }),
 ]
 
-export const handlers = [...authHandlers, ...bankHandlers]
+export const handlers = [...authHandlers, ...bankHandlers, ...bankingHandlers]

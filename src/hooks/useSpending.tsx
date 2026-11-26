@@ -5,8 +5,10 @@ import {
   changeBudgetList,
   changeGoalList,
   ensureVault,
+  importStatement as importStatementTransactions,
   loadDashboard,
   recategorize as recategorizeTransaction,
+  removeStatement as removeStatementTransactions,
   removeTransaction as removeManualTransaction,
   syncVault,
   VaultUnreadableError,
@@ -14,7 +16,7 @@ import {
 } from '~/lib/spending/client'
 import type { SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
-import type { Budget, Goal, Period, Transaction } from '~/lib/spending/schema'
+import type { Budget, Goal, Period, Statement, Transaction } from '~/lib/spending/schema'
 import type { VaultMeta } from '~/lib/vault-db'
 
 /** What the dashboard is doing right now, for status text. */
@@ -44,6 +46,8 @@ type SpendingContextValue = SpendingState & {
   /** Add a hand-entered transaction; budgets and goals update when the dashboard reloads. */
   addTransaction: (transaction: Transaction) => Promise<void>
   removeTransaction: (transactionId: string) => Promise<void>
+  importStatement: (statement: Statement, transactions: Transaction[]) => Promise<void>
+  removeStatement: (statementId: string) => Promise<void>
 }
 
 const SpendingContext = createContext<SpendingContextValue | null>(null)
@@ -118,6 +122,8 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       recategorize: thenReload(recategorizeTransaction),
       addTransaction: thenReload(addManualTransaction),
       removeTransaction: thenReload(removeManualTransaction),
+      importStatement: thenReload(importStatementTransactions),
+      removeStatement: thenReload(removeStatementTransactions),
     }),
     [sync, reload, thenReload],
   )

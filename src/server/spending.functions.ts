@@ -14,6 +14,8 @@ import {
   overridesSchema,
   periodSchema,
   sealedMonthSchema,
+  statementSchema,
+  statementsSchema,
   storedBudgetsSchema,
   transactionSchema,
   userIdSchema,
@@ -175,12 +177,101 @@ export const removeManualTransaction = createServerFn({ method: 'POST' })
     })),
   )
 
+/** Rows read from a statement, ready to store: tagged with the statement they came from. */
+const importedTransactionSchema = transactionSchema.extend({
+  id: z.string().regex(/^stm_[A-Za-z0-9_]{6,40}$/),
+  source: z.literal('statement'),
+  statementId: z.string().max(48),
+})
+
+/** Store a reviewed statement: its rows join the customer's own transactions, and it's listed for later removal. */
+export const importStatement = createServerFn({ method: 'POST' })
+  .validator(
+    z
+      .object({
+        ...owner,
+        manual: envelopeSchema.optional(),
+        statements: envelopeSchema.optional(),
+        statement: statementSchema,
+        transactions: z.array(importedTransactionSchema).min(1).max(2000),
+      })
+      .refine(
+        (d) => d.transactions.every((t) => t.statementId === d.statement.id && t.accountId === d.statement.account.id),
+        'Every imported transaction must belong to the statement being imported',
+      ),
+  )
+  .handler(async ({ data }) =>
+    guard(() => {
+      const { userId, statement } = data
+      const own = [...openOwn(userId, data.manual).filter((t) => t.statementId !== statement.id), ...data.transactions]
+      if (own.length > MAX_OWN_TRANSACTIONS) return full
+      const statements = data.statements ? open(userId, settingSlot('statements'), data.statements, statementsSchema) : []
+      return {
+        ok: true as const,
+        manual: seal(userId, settingSlot('manual'), own),
+        statements: seal(userId, settingSlot('statements'), [...statements.filter((s) => s.id !== statement.id), statement]),
+      }
+    }),
+  )
+
+/** Remove a statement and every transaction imported from it. */
+export const removeStatement = createServerFn({ method: 'POST' })
+  .validator(z.object({ ...owner, manual: envelopeSchema.optional(), statements: envelopeSchema, statementId: z.string().max(48) }))
+  .handler(async ({ data }) =>
+    guard(() => {
+      const { userId, statementId } = data
+      const statements = open(userId, settingSlot('statements'), data.statements, statementsSchema)
+      return {
+        ok: true as const,
+        manual: seal(userId, settingSlot('manual'), openOwn(userId, data.manual).filter((t) => t.statementId !== statementId)),
+        statements: seal(userId, settingSlot('statements'), statements.filter((s) => s.id !== statementId)),
+      }
+    }),
+  )
+
+/**
+ * Which statement rows already exist on the device (same day, same amount),
+ * so the review step can leave them unticked. Each existing transaction
+ * matches at most one row.
+ */
+export const findDuplicates = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      ...owner,
+      months: monthsSchema,
+      manual: envelopeSchema.optional(),
+      rows: z.array(z.object({ date: isoDateSchema, amount: z.number().int() })).max(2000),
+    }),
+  )
+  .handler(async ({ data }) =>
+    guard(() => {
+      const { userId } = data
+      const existing = [
+        ...data.months.flatMap((m) => open(userId, monthSlot(m.month), m.envelope, z.array(transactionSchema))),
+        ...openOwn(userId, data.manual),
+      ]
+      const pool = new Map<string, number>()
+      for (const t of existing) pool.set(`${t.date}|${t.amount}`, (pool.get(`${t.date}|${t.amount}`) ?? 0) + 1)
+      const duplicates: number[] = []
+      data.rows.forEach((row, index) => {
+        const key = `${row.date}|${row.amount}`
+        const left = pool.get(key) ?? 0
+        if (left > 0) {
+          duplicates.push(index)
+          pool.set(key, left - 1)
+        }
+      })
+      return { ok: true as const, duplicates }
+    }),
+  )
+
 const settingsSchema = z.object({
   budgets: envelopeSchema.optional(),
   goals: envelopeSchema.optional(),
   overrides: envelopeSchema.optional(),
   accounts: envelopeSchema.optional(),
   manual: envelopeSchema.optional(),
+  statements: envelopeSchema.optional(),
 })
 type SettingsInput = z.infer<typeof settingsSchema>
 
@@ -208,6 +299,7 @@ function openSettings(userId: string, settings: SettingsInput) {
     overrides: read('overrides', overridesSchema, {}),
     accounts: read('accounts', z.array(accountSchema), [] as Account[]),
     manual: read('manual', manualTransactionsSchema, []),
+    statements: read('statements', statementsSchema, []),
     lost,
   }
 }
@@ -229,7 +321,7 @@ export const exportTransactions = createServerFn({ method: 'POST' })
       const banked = data.months.flatMap((m) => open(userId, monthSlot(m.month), m.envelope, z.array(transactionSchema)))
       const s = openSettings(userId, data.settings)
       const accountName = new Map<string, string>(
-        s.accounts.map((a) => [
+        [...s.accounts, ...s.statements.map((st) => st.account)].map((a) => [
           a.id,
           `${a.name.startsWith(a.institution) ? a.name : `${a.institution} ${a.name}`} ··${a.mask}`,
         ]),
@@ -275,6 +367,9 @@ export const getDashboard = createServerFn({ method: 'POST' })
       const { userId } = data
       const banked = data.months.flatMap((m) => open(userId, monthSlot(m.month), m.envelope, z.array(transactionSchema)))
       const s = openSettings(userId, data.settings)
+      // Accounts known only from uploaded statements join the bank's own list.
+      const accounts = [...s.accounts]
+      for (const st of s.statements) if (!accounts.some((a) => a.id === st.account.id)) accounts.push(st.account)
       return {
         ok: true as const,
         lost: s.lost,
@@ -286,7 +381,8 @@ export const getDashboard = createServerFn({ method: 'POST' })
           budgets: s.budgets,
           goals: s.goals,
           overrides: s.overrides,
-          accounts: s.accounts,
+          accounts,
+          statements: s.statements,
         }),
       }
     }),

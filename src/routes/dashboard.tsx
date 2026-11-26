@@ -97,6 +97,7 @@ function greeting(name: string) {
 function pageFor(pathname: string, name: string): PageMeta {
   if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true }
   if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
+  if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true }
   return { title: greeting(name), period: true, needsData: true }
 }
 

@@ -37,7 +37,7 @@ const FEATURES: { illustration: IllustrationName; title: string; body: string }[
 function Home() {
   return (
     // Fits the viewport; on very short screens the content scrolls inside this panel, never the page.
-    <div className="home-backdrop relative h-full overflow-hidden">
+    <div className="relative h-full overflow-hidden">
       <Illustration
         name="hero-corner"
         width={520}

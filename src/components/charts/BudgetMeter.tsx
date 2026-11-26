@@ -16,7 +16,7 @@ export function BudgetBar({ row }: { row: BudgetRow }) {
 
   return (
     <div
-      className="relative h-2.5 w-full rounded-full bg-chart-track"
+      className="relative h-1.5 w-full rounded-full bg-chart-track"
       role="meter"
       aria-valuemin={0}
       aria-valuemax={row.limit}
@@ -27,7 +27,7 @@ export function BudgetBar({ row }: { row: BudgetRow }) {
       {showProjection && (
         <span
           aria-hidden="true"
-          className="absolute -top-1 h-4.5 w-0.5 rounded-full bg-foreground-muted"
+          className="absolute -top-1 h-3.5 w-0.5 rounded-full bg-foreground-muted"
           style={{ left: `calc(${projected}% - 1px)` }}
           title={`Projected ${formatMoneyWhole(row.projected)}`}
         />

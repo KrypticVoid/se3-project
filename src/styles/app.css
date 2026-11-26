@@ -111,46 +111,45 @@
      */
 
     /* Surfaces */
-    --color-page: #f1f4fa;
+    --color-page: #f6f7fb;
     --color-card: #ffffff;
     --color-editor: #fbfcff;
-    --color-surface: #e8edf7;
-    --color-surface-hover: #dfe6f3;
-    --color-border: #cbd4e6;
-    --color-border-light: #e1e7f2;
+    --color-surface: #eef1f8;
+    --color-surface-hover: #e6eaf4;
+    --color-border: #d3daea;
+    --color-border-light: #e6ebf4;
     /* Inputs, selects and toggles: 3:1 against card and editor. */
     --color-border-control: #8590ab;
-    --color-overlay: rgb(28 37 80 / 0.3);
+    --color-overlay: rgb(28 37 80 / 0.28);
+    /* Frosted panels over the aurora (nav pill, notes). */
+    --color-glass: rgb(255 255 255 / 0.62);
+    --color-glass-line: rgb(255 255 255 / 0.9);
 
-    /* Text */
-    --color-ink: #1c2550;
-    --color-foreground: #1c2550;
-    --color-foreground-secondary: #52617a;
-    --color-foreground-muted: #57677e;
+    /* Text: navy ink, a touch softer than the brand navy so headings sit quietly. */
+    --color-ink: #222b4b;
+    --color-foreground: #2a3352;
+    --color-foreground-secondary: #56627c;
+    --color-foreground-muted: #5d6982;
 
-    /* Brand */
-    --color-accent: #2449d8;
-    --color-accent-hover: #1735ac;
-    --color-accent-text: #2449d8;
-    --color-accent-bg: rgb(36 73 216 / 0.1);
-    --color-accent-bg-strong: rgb(36 73 216 / 0.18);
-    --color-focus: #2449d8;
+    /* Brand: a calm indigo; lime is kept for small "likely" chips only. */
+    --color-accent: #3d54c4;
+    --color-accent-hover: #3045a8;
+    --color-accent-text: #3d54c4;
+    --color-accent-bg: rgb(61 84 196 / 0.08);
+    --color-accent-bg-strong: rgb(61 84 196 / 0.14);
+    --color-focus: #3d54c4;
     --color-highlight: #daf276;
     /* Text on the lime highlight: fixed navy in both themes. */
     --color-on-highlight: #1c2550;
-    /* Highlighter swash behind large text (decorative; text keeps its own contrast). */
-    --color-marker: #daf276;
 
     /*
-     * The ink band: the signed-in app's masthead and page title on solid navy.
-     * band-ink and band-muted meet AA on the band in both themes (white 74% on
-     * navy is about 8.5:1); band-hover and band-line are decorative.
+     * The aurora: three soft lights in the sky above the page (mint, periwinkle,
+     * lavender). Decorative only, faint enough that text over them keeps the
+     * same contrast as on the plain page.
      */
-    --color-band: #1c2550;
-    --color-band-ink: #ffffff;
-    --color-band-muted: rgb(255 255 255 / 0.74);
-    --color-band-hover: rgb(255 255 255 / 0.1);
-    --color-band-line: rgb(255 255 255 / 0.12);
+    --color-aurora-1: rgb(110 222 189 / 0.34);
+    --color-aurora-2: rgb(122 146 255 / 0.28);
+    --color-aurora-3: rgb(190 160 255 / 0.28);
 
     /*
      * Logo mark and illustrations only. Copper vs indigo is a warm/cool pair, so
@@ -180,22 +179,30 @@
     --color-warning-soft: #faf2df;
     --color-warning-bg: rgb(199 128 38 / 0.12);
 
-    --color-danger: #a52a19;
-    --color-danger-text: #7a1e11;
-    --color-danger-soft: #feebe8;
-    --color-danger-bg: rgb(165 42 25 / 0.1);
-    --color-danger-bg-strong: rgb(165 42 25 / 0.16);
+    --color-danger: #cc5a44;
+    --color-danger-text: #a3402c;
+    --color-danger-soft: #fdeeea;
+    --color-danger-bg: rgb(204 90 68 / 0.1);
+    --color-danger-bg-strong: rgb(204 90 68 / 0.16);
 
     /*
-     * Charts. One series hue (the accent), a de-emphasis grey for context marks,
-     * recessive hairlines for grid and axis, and a meter track one step off the card.
+     * Charts. One soft series hue (periwinkle, 3.5:1 on card), a de-emphasis grey
+     * for context marks, faint hairlines for grid and axis, and a meter track one
+     * step off the card.
      */
-    --color-chart-bar: #2449d8;
-    --color-chart-bar-hover: #1735ac;
-    --color-chart-muted: #c3cbe0;
-    --color-chart-grid: #e6ebf4;
-    --color-chart-axis: #c4cde0;
-    --color-chart-track: #e3e9f5;
+    --color-chart-bar: #6f83e2;
+    --color-chart-bar-hover: #5468cf;
+    --color-chart-muted: #c9d0e3;
+    --color-chart-grid: #edf0f7;
+    --color-chart-axis: #cdd4e4;
+    --color-chart-track: #e9edf6;
+
+    /*
+     * Calm type: "bold" is a semibold and "semibold" a medium, everywhere, so
+     * emphasis comes from size and space rather than weight.
+     */
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
 
     --font-display: "Space Grotesk", "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
     --font-sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
@@ -272,22 +279,23 @@
     --color-danger-bg: rgb(232 102 79 / 0.16);
     --color-danger-bg-strong: rgb(232 102 79 / 0.24);
 
-    --color-chart-bar: #6f8cff;
-    --color-chart-bar-hover: #93a8ff;
+    --color-chart-bar: #8b9cf5;
+    --color-chart-bar-hover: #a9b6ff;
     --color-chart-muted: #3a4466;
-    --color-chart-grid: #1f2846;
-    --color-chart-axis: #36405f;
-    --color-chart-track: #263157;
+    --color-chart-grid: #1a2240;
+    --color-chart-axis: #323c5c;
+    --color-chart-track: #222b4c;
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);
 
-    /* Under light text the swash is a glow, not a fill, so the figure stays readable. */
-    --color-marker: rgb(218 242 118 / 0.26);
+    --color-glass: rgb(255 255 255 / 0.05);
+    --color-glass-line: rgb(255 255 255 / 0.09);
 
-    /* The band sinks below the card surface, so the page still reads band, then content. */
-    --color-band: #070b17;
-    --color-band-ink: #eef1fb;
+    /* A real night sky: the aurora glows at the top and fades into it. */
+    --color-aurora-1: rgb(64 220 170 / 0.2);
+    --color-aurora-2: rgb(98 120 255 / 0.24);
+    --color-aurora-3: rgb(170 120 255 / 0.18);
 }
 
 @layer base {
@@ -439,7 +447,7 @@
         border: 1px solid transparent;
         border-radius: var(--radius-control);
         font-family: var(--font-sans);
-        font-weight: 600;
+        font-weight: 500;
         line-height: 1.2;
         text-align: center;
         overflow-wrap: anywhere;
@@ -610,106 +618,93 @@
     }
 
     /*
-     * The signed-in app: a solid ink band (masthead and page title) over a plain
-     * surface, with no texture, floating card or shadow. Sections below are
-     * split by hairlines. Focus rings turn lime on the band, where the usual
-     * indigo would vanish into the navy.
+     * The signed-in app sits under an aurora: three faint lights in the sky above
+     * the page that drift very slowly and fade into the plain page by mid-screen.
+     * Nothing else carries texture, cards or heavy colour.
      */
-    .ink-band {
-        --color-focus: var(--color-highlight);
-        background: var(--color-band);
-        color: var(--color-band-ink);
-    }
-
-    /* Toolbar buttons on the band (theme, sync, account). */
-    .btn-on-band {
-        background: transparent;
-        color: var(--color-band-muted);
-    }
-
-    .btn-on-band:hover:not(:disabled) {
-        background: var(--color-band-hover);
-        color: var(--color-band-ink);
-    }
-
-    /* The one primary action on the band: lime, like the highlighter. */
-    .btn-highlight {
-        border-color: var(--color-highlight);
-        background: var(--color-highlight);
-        color: var(--color-on-highlight);
-    }
-
-    .btn-highlight:hover:not(:disabled) {
-        border-color: #e8fa9c;
-        background: #e8fa9c;
-    }
-
-    /* Section label: small caps with a hairline running to the section's action. */
-    .pane-title {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        min-width: 0;
-        margin: 0;
-        font: 700 0.75rem/1.3 var(--font-sans);
-        letter-spacing: 0.09em;
-        text-transform: uppercase;
-        color: var(--color-foreground-secondary);
-        white-space: nowrap;
-    }
-
-    .pane-title::after {
-        content: "";
-        flex: 1;
-        min-width: 1rem;
-        height: 1px;
-        background: var(--color-border-light);
-    }
-
-    /* Main navigation on the ink band: the current page is marked with a hand-drawn highlighter stroke. */
-    .nav-mark {
+    .aurora {
         position: relative;
         isolation: isolate;
+        background: var(--color-page);
+    }
+
+    .aurora::before {
+        content: "";
+        position: absolute;
+        inset: -20% -10% 30%;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(38% 46% at 18% 22%, var(--color-aurora-1), transparent 70%),
+            radial-gradient(42% 50% at 55% 8%, var(--color-aurora-2), transparent 72%),
+            radial-gradient(36% 44% at 86% 26%, var(--color-aurora-3), transparent 70%);
+        filter: blur(24px);
+        animation: aurora-drift 48s ease-in-out infinite alternate;
+    }
+
+    @keyframes aurora-drift {
+        from {
+            transform: translate3d(-2%, 0, 0) scale(1);
+        }
+
+        to {
+            transform: translate3d(2%, 3%, 0) scale(1.06);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .aurora::before {
+            animation: none;
+        }
+    }
+
+    /* The one primary action in the masthead: an ink pill, calm but unmistakable. */
+    .btn-ink {
+        border-color: var(--color-ink);
+        background: var(--color-ink);
+        color: var(--color-page);
+    }
+
+    .btn-ink:hover:not(:disabled) {
+        opacity: 0.88;
+    }
+
+    /* Section label: plain sentence case, quiet, with space doing the separating. */
+    .pane-title {
+        min-width: 0;
+        margin: 0;
+        font: 500 0.9375rem/1.4 var(--font-sans);
+        color: var(--color-foreground-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Main navigation: quiet links; the current page sits on a frosted pill. */
+    .nav-mark {
         display: inline-flex;
         align-items: center;
         min-height: 40px;
-        padding: 0 0.95rem;
-        border-radius: var(--radius-control);
-        color: var(--color-band-muted);
-        font-weight: 600;
+        padding: 0 1rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        color: var(--color-foreground-secondary);
+        font-weight: 500;
         font-size: 0.9375rem;
         white-space: nowrap;
-        transition: color 0.15s ease;
+        transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
 
     .nav-mark:hover {
-        color: var(--color-band-ink);
-    }
-
-    .nav-mark::before {
-        content: "";
-        position: absolute;
-        inset: 0.45rem 0.25rem 0.4rem;
-        z-index: -1;
-        border-radius: 0.55rem 0.95rem 0.45rem 1rem / 0.9rem 0.45rem 1rem 0.6rem;
-        background: var(--color-highlight);
-        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.6);
-        opacity: 0;
-        transition: opacity 0.18s ease, transform 0.22s ease;
-    }
-
-    .nav-mark:hover::before {
-        opacity: 0.25;
-        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.9);
+        color: var(--color-ink);
     }
 
     .nav-mark[aria-current="page"] {
-        color: var(--color-on-highlight);
-    }
-
-    .nav-mark[aria-current="page"]::before {
-        opacity: 1;
-        transform: rotate(-1.4deg) skewX(-8deg);
+        border-color: var(--color-glass-line);
+        background: var(--color-glass);
+        color: var(--color-ink);
+        box-shadow: 0 1px 2px rgb(28 37 80 / 0.06), 0 8px 24px -12px rgb(28 37 80 / 0.18);
+        backdrop-filter: blur(12px);
     }
 
     @media (forced-colors: active) {
@@ -719,49 +714,31 @@
         }
     }
 
-    /* A highlighter swash under a headline figure. */
-    .marker-swash {
-        position: relative;
-        isolation: isolate;
-        display: inline-block;
+    /* Frosted panel for the one note that matters most. */
+    .glass {
+        border: 1px solid var(--color-glass-line);
+        border-radius: var(--radius-card);
+        background: var(--color-glass);
+        backdrop-filter: blur(12px);
     }
 
-    .marker-swash::after {
-        content: "";
-        position: absolute;
-        z-index: -1;
-        left: -0.1em;
-        right: -0.16em;
-        bottom: 0.06em;
-        height: 0.36em;
-        border-radius: 0.3em 0.6em 0.22em 0.5em;
-        background: var(--color-marker);
-        transform: rotate(-1.2deg);
-    }
-
-    /* A select on the ink band that reads as part of a sentence: "Showing [this month ▾]". */
+    /* A select that reads as part of a sentence: "Showing [this month ▾]". */
     .inline-select {
         appearance: none;
         min-height: 2rem;
         padding: 0 1.6rem 0.1rem 0.15rem;
         border: 0;
-        border-bottom: 2px dashed var(--color-band-muted);
+        border-bottom: 1.5px dashed var(--color-border-control);
         border-radius: 0;
         background: transparent;
-        color: var(--color-band-ink);
+        color: var(--color-ink);
         font: inherit;
-        font-weight: 700;
+        font-weight: 500;
         cursor: pointer;
     }
 
     .inline-select:hover {
-        border-bottom-color: var(--color-highlight);
-    }
-
-    /* Where the browser draws the options itself, keep them on the theme's own surface. */
-    .inline-select option {
-        background: var(--color-card);
-        color: var(--color-ink);
+        border-bottom-color: var(--color-accent);
     }
 
     /* Rows in small menus (account menu). */
@@ -795,13 +772,6 @@
         border-radius: 6px;
         font: 600 0.7rem/1 var(--font-mono);
         opacity: 0.75;
-    }
-
-    /* Soft wash behind the landing hero. */
-    .home-backdrop {
-        background:
-            radial-gradient(60rem 28rem at 12% -10%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 70%),
-            radial-gradient(40rem 24rem at 95% 10%, color-mix(in srgb, var(--color-brand-copper) 10%, transparent), transparent 70%);
     }
 }
 

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { AppShell, FRAME } from '~/components/app/AppShell'
 import { QuickAddProvider } from '~/components/dashboard/QuickAdd'
 import { Icon } from '~/components/ui/Icon'
-import Illustration, { type IllustrationName } from '~/components/ui/Illustration'
+import Illustration from '~/components/ui/Illustration'
 import { ToastProvider } from '~/components/ui/Toast'
 import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpending'
 import { useAuth } from '~/hooks/useAuth'
@@ -86,8 +86,7 @@ const ACTIVITY_TEXT: Record<Exclude<Activity, null>, string> = {
   building: 'Decrypting and crunching the numbers…',
 }
 
-/** `art`: the chalk sketch that sits on the page's end of the ink band. */
-type PageMeta = { title: string; period?: boolean; needsData: boolean; art: IllustrationName }
+type PageMeta = { title: string; period?: boolean; needsData: boolean }
 
 function greeting(name: string) {
   const hour = new Date().getHours()
@@ -96,17 +95,17 @@ function greeting(name: string) {
 }
 
 function pageFor(pathname: string, name: string): PageMeta {
-  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true, art: 'receipt' }
-  if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true, art: 'jar' }
-  if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true, art: 'card' }
-  if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false, art: 'key' }
-  return { title: greeting(name), period: true, needsData: true, art: 'chart' }
+  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true }
+  if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
+  if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true }
+  if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
+  return { title: greeting(name), period: true, needsData: true }
 }
 
 /**
- * The page: its title row continues the masthead's ink band, and the page
- * itself sits on the plain surface below, filling whatever height is left.
- * Pages scroll inside their own sections, never here.
+ * The page: a quiet title row under the masthead, then the page itself on the
+ * same open surface, filling whatever height is left. Pages scroll inside
+ * their own sections, never here.
  */
 function AppPage() {
   const { dashboard, activity, error, user, retry, lost } = useSpending()
@@ -115,27 +114,17 @@ function AppPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="ink-band shrink-0">
+      <header className="shrink-0">
         <div
-          className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-2 pb-5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-4 lg:pb-8 lg:short:pt-2 lg:short:pb-5`}
+          className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-3 pb-5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-6 lg:pb-8 lg:short:pt-3 lg:short:pb-5`}
         >
           <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl leading-tight font-bold tracking-tight text-band-ink lg:text-[2.1rem] lg:short:text-[1.75rem]">
+            <h1 className="truncate font-display text-2xl leading-tight font-normal tracking-tight text-ink lg:text-[2.25rem] lg:short:text-[1.85rem]">
               {page.title}
             </h1>
             <SyncStatus />
           </div>
-          <div className="flex items-end gap-6">
-            {page.period && <PeriodSentence />}
-            {/* Rests on the band's bottom edge: the negative margin matches the band's bottom padding. */}
-            <Illustration
-              name={page.art}
-              tone="dark"
-              width={96}
-              height={96}
-              className="-mb-8 hidden w-24 shrink-0 lg:block lg:short:-mb-5 lg:short:w-[4.5rem]"
-            />
-          </div>
+          {page.period && <PeriodSentence />}
         </div>
       </header>
 
@@ -151,7 +140,7 @@ function AppPage() {
             {lost.length > 0 && (
               <p
                 role="status"
-                className="mx-5 my-3 shrink-0 rounded-control border border-warning/40 bg-warning-soft px-4 py-2 text-sm text-warning-text sm:mx-7 lg:mx-10"
+                className="mx-5 mb-3 shrink-0 rounded-control border border-warning/40 bg-warning-soft px-4 py-2 text-sm text-warning-text sm:mx-7 lg:mx-10"
               >
                 Some saved items ({lost.join(', ')}) couldn’t be opened on this device and are left out for now. Nothing has
                 been deleted.
@@ -160,7 +149,7 @@ function AppPage() {
             {error && (
               <p
                 role="alert"
-                className="mx-5 my-3 shrink-0 rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-sm text-danger-text sm:mx-7 lg:mx-10"
+                className="mx-5 mb-3 shrink-0 rounded-control border border-danger/30 bg-danger-soft px-4 py-2 text-sm text-danger-text sm:mx-7 lg:mx-10"
               >
                 {error}{' '}
                 <button type="button" onClick={retry} className="font-semibold underline">
@@ -185,8 +174,8 @@ function AppPage() {
 function SyncStatus() {
   const { meta, activity, sync } = useSpending()
   return (
-    <div className="mt-1 flex items-center gap-1.5 text-sm text-band-muted">
-      <Icon name="lock" className="size-3.5 shrink-0 text-highlight" />
+    <div className="mt-1.5 flex items-center gap-1.5 text-sm text-foreground-muted">
+      <Icon name="lock" className="size-3.5 shrink-0 text-success" />
       <p aria-live="polite" className="truncate">
         {activity ? (
           ACTIVITY_TEXT[activity]
@@ -202,7 +191,7 @@ function SyncStatus() {
         type="button"
         onClick={sync}
         disabled={activity !== null}
-        className="btn btn-on-band size-7 min-h-7 p-0"
+        className="btn btn-ghost size-7 min-h-7 p-0"
         aria-label="Sync now"
         title="Sync now"
       >
@@ -225,7 +214,7 @@ function PeriodSentence() {
     })
 
   return (
-    <label className="flex items-baseline gap-2 text-base text-band-muted lg:text-lg">
+    <label className="flex items-baseline gap-2 text-base text-foreground-muted lg:text-lg">
       Showing
       <span className="relative inline-flex">
         <select className="inline-select" value={period} onChange={(e) => choose(e.target.value as Period)}>
@@ -237,7 +226,7 @@ function PeriodSentence() {
         </select>
         <Icon
           name="chevron-down"
-          className="pointer-events-none absolute top-1/2 right-0.5 size-4 -translate-y-1/2 text-band-muted"
+          className="pointer-events-none absolute top-1/2 right-0.5 size-4 -translate-y-1/2 text-foreground-muted"
         />
       </span>
     </label>

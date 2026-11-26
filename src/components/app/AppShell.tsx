@@ -22,15 +22,14 @@ export const NAV_ITEMS: NavItem[] = [
 export const FRAME = 'mx-auto w-full max-w-[1500px]'
 
 /**
- * The signed-in app frame: the masthead (logo, page links, Add, account) opens
- * the ink band, which each page continues with its title; the page itself sits
- * on the plain surface below. Phones swap the page links for a bottom bar with
- * Add in the middle.
+ * The signed-in app frame: a light masthead (logo, page links, Add, account)
+ * under a faint aurora, with each page below it on the same open surface.
+ * Phones swap the page links for a bottom bar with Add in the middle.
  */
 export function AppShell({ user, children }: { user: User; children: ReactNode }) {
   return (
     // overflow-clip (not hidden): clipped areas can't be scrolled by focus or script either.
-    <div className="flex h-dvh flex-col overflow-clip bg-card">
+    <div className="aurora flex h-dvh flex-col overflow-clip">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -47,11 +46,11 @@ function Masthead({ user }: { user: User }) {
   const { openQuickAdd } = useQuickAdd()
   const { shortcuts } = usePreferences()
   return (
-    <header className="ink-band shrink-0">
+    <header className="shrink-0">
       <div className={`${FRAME} grid h-14 grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:short:h-16`}>
         <Link
           to="/dashboard"
-          className="flex items-center gap-2 justify-self-start rounded-control text-lg leading-none font-bold tracking-tight text-band-ink lg:text-xl"
+          className="flex items-center gap-2 justify-self-start rounded-control text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl"
         >
           <OroraMark className="h-[1.15em] w-auto shrink-0" />
           ORORA
@@ -73,19 +72,21 @@ function Masthead({ user }: { user: User }) {
           <button
             type="button"
             onClick={() => openQuickAdd()}
-            className="btn btn-highlight hidden min-h-10 rounded-full pr-4 pl-4 text-sm whitespace-nowrap lg:inline-flex xl:pr-3"
+            className="btn btn-ink hidden min-h-10 rounded-full pr-4 pl-4 text-sm whitespace-nowrap lg:inline-flex xl:pr-3"
             aria-keyshortcuts={shortcuts ? 'N' : undefined}
           >
             <Icon name="plus" className="size-4" />
             {/* Mid-size screens show "Add"; the full name stays for screen readers. */}
-            Add<span className="sr-only xl:not-sr-only">&nbsp;transaction</span>
+            <span>
+              Add<span className="sr-only xl:not-sr-only"> transaction</span>
+            </span>
             {shortcuts && (
               <kbd className="key hidden xl:inline-flex" aria-hidden="true">
                 N
               </kbd>
             )}
           </button>
-          <ThemeToggle onBand />
+          <ThemeToggle />
           <AccountMenu user={user} />
         </div>
       </div>
@@ -147,17 +148,16 @@ function AccountMenu({ user }: { user: User }) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`Account: ${user.name}`}
-        className="flex items-center gap-1 rounded-full p-1 pr-1.5 text-band-muted hover:bg-band-hover hover:text-band-ink"
+        className="flex items-center gap-1 rounded-full p-1 pr-1.5 text-foreground-secondary hover:bg-glass hover:text-ink"
       >
-        <Avatar name={user.name} tone="band" className="size-9 text-sm" />
+        <Avatar name={user.name} className="size-9 text-sm" />
         <Icon name="chevron-down" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div
         ref={menuRef}
         id={menuId}
         hidden={!open}
-        // The menu is a card on the page surface, so it takes the usual focus colour back from the band.
-        className="absolute top-full right-0 z-50 mt-2 w-72 rounded-card border border-border-light bg-card p-2 text-foreground shadow-[var(--shadow-pop)] [--color-focus:var(--color-accent-text)]"
+        className="absolute top-full right-0 z-50 mt-2 w-72 rounded-card border border-border-light bg-card p-2 shadow-[var(--shadow-pop)]"
       >
         <div className="flex items-center gap-3 px-3 py-2.5">
           <Avatar name={user.name} className="size-10 text-sm" />
@@ -194,7 +194,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="flex shrink-0 items-stretch border-t border-border-light bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="flex shrink-0 items-stretch border-t border-border-light bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       {NAV_ITEMS.slice(0, 2).map(render)}
       <div className="flex flex-1 items-center justify-center">

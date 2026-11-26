@@ -336,7 +336,7 @@ export function GoalItem({
             {accountLabel && ` · tracks ${accountLabel}`}
           </p>
           <div
-            className="mt-2 h-2.5 w-full rounded-full bg-chart-track"
+            className="mt-2 h-1.5 w-full rounded-full bg-chart-track"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}

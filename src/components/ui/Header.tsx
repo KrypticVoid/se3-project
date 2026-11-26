@@ -25,7 +25,7 @@ export default function Header() {
   }
 
   return (
-    <header className="z-30 h-14 border-b border-border-light bg-card sm:h-16">
+    <header className="z-30 h-14 sm:h-16">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
         <Link
           to={signedIn ? '/dashboard' : '/'}

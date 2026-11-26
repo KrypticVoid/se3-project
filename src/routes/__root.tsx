@@ -72,7 +72,7 @@ function RootLayout() {
   if (pathname.startsWith('/dashboard')) return <Outlet />
   return (
     // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll.
-    <div className="grid h-dvh grid-rows-[auto_1fr] overflow-hidden">
+    <div className="aurora grid h-dvh grid-rows-[auto_1fr] overflow-hidden">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>

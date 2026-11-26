@@ -422,7 +422,7 @@ function TransactionTable({
   const { accounts } = useDashboard()
   return (
     <table className="w-full table-fixed text-sm [&_tr>*:first-child]:pl-4 sm:[&_tr>*:first-child]:pl-6 lg:[&_tr>*:first-child]:pl-9 [&_tr>*:last-child]:pr-4 sm:[&_tr>*:last-child]:pr-6 lg:[&_tr>*:last-child]:pr-9">
-      <thead className="sticky top-0 z-10 bg-card text-left text-xs text-foreground-secondary">
+      <thead className="sticky top-0 z-10 bg-page text-left text-xs text-foreground-secondary">
         <tr className="h-11 border-b border-border-light">
           <SortHeader label="Date" column="date" sort={sort} dir={dir} onSort={onSort} className="w-32 lg:w-40" />
           <SortHeader label="Merchant" column="merchant" sort={sort} dir={dir} onSort={onSort} />

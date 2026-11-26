@@ -21,11 +21,9 @@ type IllustrationProps = {
   className?: string
   width?: number
   height?: number
-  /** `dark` always shows the chalk-on-navy twin, for art that sits on the ink band in either theme. */
-  tone?: 'theme' | 'dark'
 }
 
-export default function Illustration({ name, className = '', width = 240, height = 240, tone = 'theme' }: IllustrationProps) {
+export default function Illustration({ name, className = '', width = 240, height = 240 }: IllustrationProps) {
   const shared = {
     alt: '',
     width,
@@ -38,14 +36,8 @@ export default function Illustration({ name, className = '', width = 240, height
   const display = /(^|\s)(hidden|block|inline-block|flex|grid)(\s|$)/.test(className) ? '' : 'block'
   return (
     <span className={`pointer-events-none select-none ${display} ${className}`} aria-hidden="true">
-      {tone === 'dark' ? (
-        <img src={`/illustrations/${name}.dark.svg`} {...shared} className="block h-auto w-full" />
-      ) : (
-        <>
-          <img src={`/illustrations/${name}.svg`} {...shared} className="block h-auto w-full dark:hidden" />
-          <img src={`/illustrations/${name}.dark.svg`} {...shared} className="hidden h-auto w-full dark:block" />
-        </>
-      )}
+      <img src={`/illustrations/${name}.svg`} {...shared} className="block h-auto w-full dark:hidden" />
+      <img src={`/illustrations/${name}.dark.svg`} {...shared} className="hidden h-auto w-full dark:block" />
     </span>
   )
 }

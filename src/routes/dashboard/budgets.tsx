@@ -72,7 +72,7 @@ function PlanPage() {
       <TabList
         idPrefix="plan"
         label="Budgets or goals"
-        className="mx-5 my-3 shrink-0 sm:mx-7 lg:hidden"
+        className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
         value={panel}
         onChange={setPanel}
         tabs={[

@@ -6,7 +6,8 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-router": "^1.170.46",

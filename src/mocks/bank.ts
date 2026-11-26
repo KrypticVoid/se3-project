@@ -16,6 +16,7 @@ import {
 import type { Category } from '~/lib/spending/categories'
 import { HISTORY_MONTHS } from '~/lib/spending/periods'
 import type { Account, Transaction } from '~/lib/spending/schema'
+import { mockDb } from './db'
 import { apiError, LATENCY_MS, requestUser } from './utils'
 
 // Mock core-banking API: a deterministic, realistic transaction history per
@@ -238,6 +239,89 @@ export function generateTransactions(userId: string, from: IsoDate, to: IsoDate)
   return out
 }
 
+const OTHER_GROCERIES: Merchant[] = [
+  { name: 'Shoprite', min: 90, max: 780, description: 'Card purchase' },
+  { name: 'Checkers Hyper', min: 350, max: 1600, description: 'Card purchase' },
+  { name: "Food Lover's Market", min: 120, max: 640, description: 'Card purchase' },
+]
+const OTHER_DINING: Merchant[] = [
+  { name: 'Steers', min: 70, max: 190, description: 'Card purchase' },
+  { name: 'Wimpy', min: 90, max: 260, description: 'Card purchase' },
+  { name: 'KFC', min: 65, max: 210, description: 'Card purchase' },
+]
+const OTHER_FUEL: Merchant[] = [
+  { name: 'Sasol', min: 500, max: 1100, description: 'Fuel' },
+  { name: 'Caltex', min: 450, max: 1000, description: 'Fuel' },
+]
+const OTHER_SHOPPING: Merchant[] = [
+  { name: 'Makro', min: 300, max: 2800, description: 'Card purchase' },
+  { name: 'Builders', min: 120, max: 1900, description: 'Card purchase' },
+  { name: 'Game', min: 150, max: 2200, description: 'Card purchase' },
+]
+
+/**
+ * A linked account at another bank. Smaller and more focused than the main
+ * ORORA history: an everyday account for groceries and fuel, a card for big
+ * shops, or a savings pot that only earns interest.
+ */
+export function generateExternalTransactions(account: Account, from: IsoDate, to: IsoDate): Transaction[] {
+  const out: Transaction[] = []
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    const rand = seeded(hash(`${account.id}:${day}`))
+    const dom = dayOfMonth(day)
+    const weekend = weekday(day) >= 5
+    let index = 0
+    const add = (merchant: string, category: Category, rands: number, description: string) => {
+      const cents = Math.round(rands * 100)
+      out.push({
+        id: `tx_${account.id.slice(-10)}_${day.replaceAll('-', '')}_${index++}`,
+        date: day,
+        merchant,
+        description,
+        category,
+        amount: category === 'income' ? cents : -cents,
+        accountId: account.id,
+      })
+    }
+    const spend = (merchants: Merchant[], category: Category) => {
+      const m = pick(rand, merchants)
+      add(m.name, category, Math.round(between(rand, m.min, m.max) * 100) / 100, m.description)
+    }
+
+    if (account.kind === 'savings') {
+      if (dom === daysInMonth(toDate(day).getUTCFullYear(), toDate(day).getUTCMonth())) {
+        add('Interest earned', 'income', Math.round(between(rand, 40, 160) * 100) / 100, 'Interest')
+      }
+      continue
+    }
+    if (account.kind === 'cheque') {
+      if (dom === 28) add('Freelance income', 'income', Math.round(between(rand, 2500, 6500)), 'EFT received')
+      if (chance(rand, weekend ? 0.3 : 0.12)) spend(OTHER_GROCERIES, 'groceries')
+      if (chance(rand, 0.06)) spend(OTHER_FUEL, 'transport')
+      if (chance(rand, weekend ? 0.18 : 0.08)) spend(OTHER_DINING, 'dining')
+    } else {
+      if (chance(rand, weekend ? 0.12 : 0.05)) spend(OTHER_SHOPPING, 'shopping')
+      if (chance(rand, 0.05)) spend(OTHER_DINING, 'dining')
+    }
+  }
+  return out
+}
+
+/** Transactions for every account the customer linked from other banks, up to when consent lapses. */
+function connectedTransactions(userId: string, from: IsoDate, to: IsoDate) {
+  const accounts: Account[] = []
+  const transactions: Transaction[] = []
+  for (const connection of mockDb.connections(userId)) {
+    if (connection.status !== 'active' && connection.status !== 'expired') continue
+    const until = connection.consentExpiresAt.slice(0, 10) < to ? connection.consentExpiresAt.slice(0, 10) : to
+    for (const account of connection.available.filter((a) => connection.linkedAccountIds.includes(a.id))) {
+      accounts.push(account)
+      transactions.push(...generateExternalTransactions(account, from, until))
+    }
+  }
+  return { accounts, transactions }
+}
+
 const querySchema = z.object({ from: isoDateSchema, to: isoDateSchema })
 
 export const bankHandlers = [
@@ -258,6 +342,10 @@ export const bankHandlers = [
     const from = parsed.data.from < earliest ? earliest : parsed.data.from
     const to = parsed.data.to > today ? today : parsed.data.to
 
-    return HttpResponse.json({ transactions: generateTransactions(user.id, from, to), accounts: accountsFor(user.id) })
+    const connected = connectedTransactions(user.id, from, to)
+    return HttpResponse.json({
+      transactions: [...generateTransactions(user.id, from, to), ...connected.transactions],
+      accounts: [...accountsFor(user.id), ...connected.accounts],
+    })
   }),
 ]

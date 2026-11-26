@@ -24,7 +24,17 @@ Mocked endpoints (≈450 ms simulated latency):
 | POST   | `/api/auth/register` | 201 `{token,user}` | 400 `validation_error`, 409 `email_taken` |
 | GET    | `/api/auth/me`       | 200 `{user}`       | 401 `unauthorized`                       |
 | POST   | `/api/auth/logout`   | 204                | —                                        |
-| GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future) | 400 `validation_error`, 401 `unauthorized` |
+| GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future; includes linked accounts at other banks) | 400 `validation_error`, 401 `unauthorized` |
+| GET    | `/api/institutions`  | 200 `{institutions}` | 401                                    |
+| GET/POST | `/api/connections` | 200 `{connections}` / 201 `{connection}` (pending consent) | 400, 401 |
+| POST   | `/api/connections/:id/approve` | 200 `{connection}` (simulated approval at the bank; offers accounts) | 404 |
+| PATCH  | `/api/connections/:id` | 200 `{connection}` (body `{linkedAccountIds}`) | 400, 404              |
+| POST   | `/api/connections/:id/renew` | 200 `{connection}` (another 90 days) | 404                 |
+| DELETE | `/api/connections/:id` | 204 (revoke)     | —                                        |
+| POST   | `/api/statements`    | 200 `{statement}` (multipart `file`; CSV and OFX parsed for real, PDF simulated) | 400, 413, 415, 422 |
+
+Connecting a bank never asks for banking credentials: approval is simulated as the bank-side step of an
+open-banking consent flow.
 
 Amounts are integer cents: negative for money out, positive for money in.
 

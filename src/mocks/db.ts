@@ -1,9 +1,10 @@
 import type { User } from '~/lib/auth'
+import type { Connection } from '~/lib/banking/schema'
 import { DEMO_CREDENTIALS } from './fixtures'
 
 // MSW handlers run in the page, not the service worker, so plain memory would be
 // wiped on every reload. The fake database lives in localStorage instead, which
-// keeps registered users and sessions across reloads.
+// keeps registered users, sessions and bank connections across reloads.
 // Clear it with resetMockDb().
 
 /** Mock only: passwords are stored in plain text. Never copy this into a real backend. */
@@ -13,6 +14,8 @@ type MockDb = {
   users: MockUser[]
   /** Session token -> user id. */
   sessions: Record<string, string>
+  /** User id -> their links to other banks. */
+  connections: Record<string, Connection[]>
 }
 
 const STORAGE_KEY = 'orora.mock.db'
@@ -29,6 +32,7 @@ function seed(): MockDb {
       },
     ],
     sessions: {},
+    connections: {},
   }
 }
 
@@ -37,7 +41,8 @@ function load(): MockDb {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const db = JSON.parse(raw) as Partial<MockDb>
-      return { users: db.users ?? seed().users, sessions: db.sessions ?? {} }
+      // Databases saved before connections existed are upgraded in place.
+      return { users: db.users ?? seed().users, sessions: db.sessions ?? {}, connections: db.connections ?? {} }
     }
   } catch {
     // Corrupt or unavailable storage: fall back to a fresh seed.
@@ -105,9 +110,27 @@ export const mockDb = {
       delete db.sessions[token]
     })
   },
+
+  connections(userId: string): Connection[] {
+    return load().connections[userId] ?? []
+  },
+
+  saveConnection(userId: string, connection: Connection) {
+    mutate((db) => {
+      const list = db.connections[userId] ?? []
+      db.connections[userId] = [...list.filter((c) => c.id !== connection.id), connection]
+    })
+    return connection
+  },
+
+  deleteConnection(userId: string, connectionId: string) {
+    mutate((db) => {
+      db.connections[userId] = (db.connections[userId] ?? []).filter((c) => c.id !== connectionId)
+    })
+  },
 }
 
-/** Wipe registered users and sessions, back to just the demo account. */
+/** Wipe registered users, sessions and connections, back to just the demo account. */
 export function resetMockDb() {
   save(seed())
 }

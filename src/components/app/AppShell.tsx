@@ -164,6 +164,10 @@ function AccountMenu({ user }: { user: User }) {
           </div>
         </div>
         <div className="my-1 h-px bg-border-light" />
+        <Link to="/dashboard/profile" className="menu-item" onClick={() => setOpen(false)}>
+          <Icon name="user" className="size-4.5 text-foreground-muted" />
+          Profile & settings
+        </Link>
         <button type="button" className="menu-item" onClick={() => void signOut()}>
           <Icon name="logout" className="size-4.5 text-foreground-muted" />
           Sign out

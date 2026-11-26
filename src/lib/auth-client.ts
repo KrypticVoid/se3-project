@@ -1,5 +1,14 @@
 import { ApiError, apiRequest, readToken, TOKEN_KEY, writeToken } from './api'
-import { authResponseSchema, meResponseSchema, type LoginInput, type RegisterInput, type User } from './auth'
+import {
+  authResponseSchema,
+  meResponseSchema,
+  type LoginInput,
+  type PasswordChange,
+  type ProfileUpdate,
+  type RegisterInput,
+  type User,
+} from './auth'
+import { z } from 'zod'
 
 // Client-side auth store. A plain module (not React state) so route guards
 // (`beforeLoad`) and components (`useAuth`) read the same session.
@@ -92,4 +101,32 @@ if (typeof window !== 'undefined') {
     setState(UNKNOWN)
     void ensureSession()
   })
+}
+
+/** Save a new name or email; the session's user updates everywhere at once. */
+export async function updateProfile(changes: ProfileUpdate): Promise<User> {
+  const { user } = meResponseSchema.parse(await apiRequest('/api/auth/me', { method: 'PATCH', body: JSON.stringify(changes) }))
+  setState({ status: 'authenticated', user })
+  return user
+}
+
+export async function changePassword(input: PasswordChange): Promise<void> {
+  await apiRequest('/api/auth/password', { method: 'POST', body: JSON.stringify(input) })
+}
+
+/** How many devices are signed in to this account, including this one. */
+export async function sessionCount(): Promise<number> {
+  return z.object({ count: z.number() }).parse(await apiRequest('/api/auth/sessions')).count
+}
+
+/** Sign out every other device; this one stays signed in. Returns how many were signed out. */
+export async function signOutOtherSessions(): Promise<number> {
+  return z.object({ ended: z.number() }).parse(await apiRequest('/api/auth/sessions/revoke-others', { method: 'POST' })).ended
+}
+
+/** Close the account for good. The caller then clears on-device data. */
+export async function deleteAccount(password: string): Promise<void> {
+  await apiRequest('/api/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) })
+  writeToken(null)
+  setState({ status: 'unauthenticated' })
 }

@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
+import Avatar from '~/components/auth/Avatar'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { useAuth } from '~/hooks/useAuth'
 import { Icon } from './Icon'
@@ -41,6 +42,11 @@ export default function Header() {
               <Link to="/dashboard" className={`${navLink} hidden sm:inline-flex`} activeOptions={{ includeSearch: false }}>
                 <Icon name="chart" className="size-4" />
                 Dashboard
+              </Link>
+              <Link to="/dashboard/profile" className={`${navLink} inline-flex`}>
+                <Avatar name={auth.user.name} className="size-7 text-xs" />
+                <span className="sr-only md:not-sr-only">{auth.user.name.split(' ')[0]}</span>
+                <span className="sr-only">, your account</span>
               </Link>
             </>
           )}

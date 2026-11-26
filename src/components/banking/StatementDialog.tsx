@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
 import { Icon } from '~/components/ui/Icon'
+import { Select } from '~/components/ui/Select'
 import { useToast } from '~/components/ui/Toast'
 import { useSpending } from '~/hooks/useSpending'
 import { readStatement } from '~/lib/banking/client'
@@ -318,23 +319,16 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
                       {r.amount > 0 ? (
                         <span className="text-xs text-foreground-secondary">{CATEGORY_LABELS.income}</span>
                       ) : (
-                        <span className="relative flex items-center">
-                          <select
-                            aria-label={`Category for ${r.merchant}`}
-                            value={r.category}
-                            onChange={(e) => update(r.key, { category: e.target.value as SpendingCategory, sure: true })}
-                            className={`w-full min-w-0 appearance-none truncate rounded-md border bg-transparent py-1 pr-6 pl-1.5 text-xs ${
-                              r.sure ? 'border-transparent hover:border-border-control' : 'border-warning text-warning-text'
-                            }`}
-                          >
-                            {SPENDING_CATEGORIES.map((c) => (
-                              <option key={c} value={c}>
-                                {CATEGORY_LABELS[c]}
-                              </option>
-                            ))}
-                          </select>
-                          <Icon name="chevron-down" className="pointer-events-none absolute right-1 size-3.5 text-foreground-muted" />
-                        </span>
+                        <Select
+                          variant="quiet"
+                          size="sm"
+                          aria-label={`Category for ${r.merchant}`}
+                          label="Categories"
+                          value={r.category}
+                          onChange={(next) => update(r.key, { category: next as SpendingCategory, sure: true })}
+                          options={SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+                          className={`w-full ${r.sure ? '' : 'border-warning text-warning-text'}`}
+                        />
                       )}
                     </td>
                     <td className={`num py-1.5 text-right font-semibold whitespace-nowrap ${r.amount > 0 ? 'text-success-text' : 'text-ink'}`}>

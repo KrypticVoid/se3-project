@@ -14,6 +14,7 @@ import {
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
 import { CategoryIcon, Icon, type IconName } from '~/components/ui/Icon'
+import { Select } from '~/components/ui/Select'
 import { useSafeAction, useToast } from '~/components/ui/Toast'
 import { usePreferences } from '~/lib/preferences'
 import { useSpending } from '~/hooks/useSpending'
@@ -59,7 +60,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [contenteditable="true"], dialog')) return
+      if (target?.closest('input, textarea, select, [role="combobox"], [contenteditable="true"], dialog')) return
       event.preventDefault()
       openQuickAdd()
     }
@@ -796,22 +797,16 @@ export function SelectField({
       <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
-      <div className="relative mt-1">
-        <select
+      <div className="mt-1">
+        <Select
           id={id}
-          className="field-input"
+          label={label}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
+          options={options}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <Icon name="chevron-down" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-foreground-muted" />
+        />
       </div>
       {error && (
         <p id={`${id}-error`} className="mt-1 text-xs font-medium text-danger-text">

@@ -5,6 +5,7 @@ import { AppShell, FRAME } from '~/components/app/AppShell'
 import { QuickAddProvider } from '~/components/dashboard/QuickAdd'
 import { Icon } from '~/components/ui/Icon'
 import Illustration from '~/components/ui/Illustration'
+import { Select } from '~/components/ui/Select'
 import { ToastProvider } from '~/components/ui/Toast'
 import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpending'
 import { useAuth } from '~/hooks/useAuth'
@@ -214,22 +215,18 @@ function PeriodSentence() {
     })
 
   return (
-    <label className="flex items-baseline gap-2 text-base text-foreground-muted lg:text-lg">
-      Showing
-      <span className="relative inline-flex">
-        <select className="inline-select" value={period} onChange={(e) => choose(e.target.value as Period)}>
-          {PERIOD_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label.charAt(0).toLowerCase() + o.label.slice(1)}
-            </option>
-          ))}
-        </select>
-        <Icon
-          name="chevron-down"
-          className="pointer-events-none absolute top-1/2 right-0.5 size-4 -translate-y-1/2 text-foreground-muted"
-        />
-      </span>
-    </label>
+    <div className="flex items-baseline gap-2 text-base text-foreground-muted lg:text-lg">
+      {/* The control is named "Showing" itself, so screen readers hear the sentence once. */}
+      <span aria-hidden="true">Showing</span>
+      <Select
+        variant="inline"
+        aria-label="Showing"
+        label="Periods"
+        value={period}
+        onChange={choose}
+        options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label.charAt(0).toLowerCase() + o.label.slice(1) }))}
+      />
+    </div>
   )
 }
 

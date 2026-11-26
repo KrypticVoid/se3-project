@@ -39,7 +39,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.shiftKey) return
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (target?.closest('input, textarea, select, [role="combobox"], [contenteditable="true"]')) return
       event.preventDefault()
       action.onClick()
       setToast(null)

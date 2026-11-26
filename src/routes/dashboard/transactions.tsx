@@ -4,6 +4,7 @@ import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import { z } from 'zod'
 import { EmptyState } from '~/components/dashboard/parts'
 import { CategoryIcon, Icon } from '~/components/ui/Icon'
+import { Select } from '~/components/ui/Select'
 import { useSafeAction, useToast } from '~/components/ui/Toast'
 import { useElementSize } from '~/hooks/useElementSize'
 import { useMediaQuery } from '~/hooks/useMediaQuery'
@@ -310,21 +311,13 @@ function FilterSelect({
   options: { value: string; label: string }[]
 }) {
   return (
-    <label className="relative block">
-      <span className="sr-only">{label}</span>
-      <select
-        className={`field-input min-h-10 py-2 text-sm lg:w-auto lg:max-w-44 ${value ? 'border-accent font-semibold text-accent-text' : ''}`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevron-down" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-foreground-muted" />
-    </label>
+    <Select
+      aria-label={label}
+      value={value}
+      onChange={onChange}
+      options={options}
+      className={`min-h-10 py-2 text-sm lg:w-auto lg:max-w-44 ${value ? 'border-accent font-semibold text-accent-text' : ''}`}
+    />
   )
 }
 
@@ -498,27 +491,27 @@ function TransactionList({ rows }: { rows: DashboardTransaction[] }) {
   )
 }
 
+/** Every spending category, in picker order, for the inline category control. */
+const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))
+
 /**
  * Lets the customer move a purchase to the category they think it belongs in.
- * The choice shows at once; it's saved after a short pause (so arrowing through
- * the options doesn't save every step) or when focus leaves, and rolled back
- * with a message if saving fails. The control never disables, so focus stays put.
+ * The choice shows at once and is saved straight away (moving through the
+ * open list changes nothing until one is picked); it's rolled back with a
+ * message if saving fails. The control never disables, so focus stays put.
  */
 function CategoryPicker({ transaction: t, compact = false }: { transaction: DashboardTransaction; compact?: boolean }) {
   const { recategorize } = useSpending()
   const { notify } = useToast()
   const [value, setValue] = useState(t.category)
-  const pending = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => setValue(t.category), [t.category])
-  useEffect(() => () => clearTimeout(pending.current), [])
 
   if (t.amount > 0 || !isSpendingCategory(t.category)) {
     return <span className={`text-foreground-secondary ${compact ? 'px-2 text-xs' : 'text-sm'}`}>{CATEGORY_LABELS[t.category]}</span>
   }
 
   function commit(next: SpendingCategory) {
-    clearTimeout(pending.current)
     if (next === t.category) return
     recategorize(t.id, next === t.bankCategory ? null : next).catch(() => {
       setValue(t.category)
@@ -528,29 +521,18 @@ function CategoryPicker({ transaction: t, compact = false }: { transaction: Dash
 
   return (
     <span className="inline-flex max-w-full items-center gap-0.5">
-      <span className="relative inline-flex min-w-0 items-center">
-        <select
-          aria-label={`Category for ${t.merchant} on ${formatDay(t.date)}`}
-          className={`max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-control border border-transparent bg-transparent pr-6 pl-2 text-foreground hover:border-border-control focus-visible:border-accent ${
-            compact ? 'min-h-8 py-0.5 text-xs' : 'min-h-9 py-1 text-sm'
-          }`}
-          value={value}
-          onChange={(e) => {
-            const next = e.target.value as SpendingCategory
-            setValue(next)
-            clearTimeout(pending.current)
-            pending.current = setTimeout(() => commit(next), 700)
-          }}
-          onBlur={() => commit(value as SpendingCategory)}
-        >
-          {SPENDING_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {CATEGORY_LABELS[c]}
-            </option>
-          ))}
-        </select>
-        <Icon name="chevron-down" className="pointer-events-none absolute right-1.5 size-3.5 text-foreground-muted" />
-      </span>
+      <Select
+        variant="quiet"
+        size={compact ? 'sm' : 'md'}
+        aria-label={`Category for ${t.merchant} on ${formatDay(t.date)}`}
+        label="Categories"
+        value={value}
+        onChange={(next) => {
+          setValue(next)
+          commit(next as SpendingCategory)
+        }}
+        options={CATEGORY_OPTIONS}
+      />
       {t.recategorized && (
         <span className="shrink-0 text-accent-text" title={`Changed by you (bank said ${CATEGORY_LABELS[t.bankCategory]})`}>
           <Icon name="pencil" className="size-3" />

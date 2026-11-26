@@ -37,7 +37,7 @@ function OverviewPage() {
         idPrefix="overview"
         panelId="overview-panel"
         label="Overview section"
-        className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
+        className="mx-5 my-3 shrink-0 sm:mx-7 lg:hidden"
         value={section}
         onChange={setSection}
         tabs={SECTIONS.map((s) => ({ id: s.id, label: s.label }))}

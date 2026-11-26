@@ -140,8 +140,17 @@
     --color-on-highlight: #1c2550;
     /* Highlighter swash behind large text (decorative; text keeps its own contrast). */
     --color-marker: #daf276;
-    /* Notebook dot grid on the app backdrop. */
-    --color-dot: rgb(28 37 80 / 0.13);
+
+    /*
+     * The ink band: the signed-in app's masthead and page title on solid navy.
+     * band-ink and band-muted meet AA on the band in both themes (white 74% on
+     * navy is about 8.5:1); band-hover and band-line are decorative.
+     */
+    --color-band: #1c2550;
+    --color-band-ink: #ffffff;
+    --color-band-muted: rgb(255 255 255 / 0.74);
+    --color-band-hover: rgb(255 255 255 / 0.1);
+    --color-band-line: rgb(255 255 255 / 0.12);
 
     /*
      * Logo mark and illustrations only. Copper vs indigo is a warm/cool pair, so
@@ -198,7 +207,6 @@
 
     --shadow-card: 0 1px 2px rgb(28 37 80 / 0.04), 0 12px 32px -8px rgb(28 37 80 / 0.12);
     --shadow-pop: 0 2px 6px rgb(28 37 80 / 0.08), 0 18px 40px -12px rgb(28 37 80 / 0.25);
-    --shadow-sheet: 0 1px 0 rgb(28 37 80 / 0.03), 0 2px 6px -2px rgb(28 37 80 / 0.06), 0 40px 80px -40px rgb(28 37 80 / 0.22);
 
     --animate-fade-up: fade-up 0.5s ease-out both;
 
@@ -273,11 +281,13 @@
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);
-    --shadow-sheet: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 40px 80px -40px rgb(0 0 0 / 0.7);
 
     /* Under light text the swash is a glow, not a fill, so the figure stays readable. */
     --color-marker: rgb(218 242 118 / 0.26);
-    --color-dot: rgb(170 180 215 / 0.09);
+
+    /* The band sinks below the card surface, so the page still reads band, then content. */
+    --color-band: #070b17;
+    --color-band-ink: #eef1fb;
 }
 
 @layer base {
@@ -600,20 +610,38 @@
     }
 
     /*
-     * The signed-in app: a notebook dot grid on the desk, one paper sheet per page,
-     * and sections inside it split by hairlines rather than boxed in cards.
+     * The signed-in app: a solid ink band (masthead and page title) over a plain
+     * surface, with no texture, floating card or shadow. Sections below are
+     * split by hairlines. Focus rings turn lime on the band, where the usual
+     * indigo would vanish into the navy.
      */
-    .ledger-backdrop {
-        background-color: var(--color-page);
-        background-image: radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.5px);
-        background-size: 22px 22px;
+    .ink-band {
+        --color-focus: var(--color-highlight);
+        background: var(--color-band);
+        color: var(--color-band-ink);
     }
 
-    .sheet {
-        border: 1px solid var(--color-border-light);
-        border-radius: 22px;
-        background: var(--color-card);
-        box-shadow: var(--shadow-sheet);
+    /* Toolbar buttons on the band (theme, sync, account). */
+    .btn-on-band {
+        background: transparent;
+        color: var(--color-band-muted);
+    }
+
+    .btn-on-band:hover:not(:disabled) {
+        background: var(--color-band-hover);
+        color: var(--color-band-ink);
+    }
+
+    /* The one primary action on the band: lime, like the highlighter. */
+    .btn-highlight {
+        border-color: var(--color-highlight);
+        background: var(--color-highlight);
+        color: var(--color-on-highlight);
+    }
+
+    .btn-highlight:hover:not(:disabled) {
+        border-color: #e8fa9c;
+        background: #e8fa9c;
     }
 
     /* Section label: small caps with a hairline running to the section's action. */
@@ -638,7 +666,7 @@
         background: var(--color-border-light);
     }
 
-    /* Main navigation: the current page is marked with a hand-drawn highlighter stroke. */
+    /* Main navigation on the ink band: the current page is marked with a hand-drawn highlighter stroke. */
     .nav-mark {
         position: relative;
         isolation: isolate;
@@ -647,7 +675,7 @@
         min-height: 40px;
         padding: 0 0.95rem;
         border-radius: var(--radius-control);
-        color: var(--color-foreground-secondary);
+        color: var(--color-band-muted);
         font-weight: 600;
         font-size: 0.9375rem;
         white-space: nowrap;
@@ -655,7 +683,7 @@
     }
 
     .nav-mark:hover {
-        color: var(--color-ink);
+        color: var(--color-band-ink);
     }
 
     .nav-mark::before {
@@ -671,7 +699,7 @@
     }
 
     .nav-mark:hover::before {
-        opacity: 0.35;
+        opacity: 0.25;
         transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.9);
     }
 
@@ -711,23 +739,29 @@
         transform: rotate(-1.2deg);
     }
 
-    /* A select that reads as part of a sentence: "Showing [this month ▾]". */
+    /* A select on the ink band that reads as part of a sentence: "Showing [this month ▾]". */
     .inline-select {
         appearance: none;
         min-height: 2rem;
         padding: 0 1.6rem 0.1rem 0.15rem;
         border: 0;
-        border-bottom: 2px dashed var(--color-border-control);
+        border-bottom: 2px dashed var(--color-band-muted);
         border-radius: 0;
         background: transparent;
-        color: var(--color-ink);
+        color: var(--color-band-ink);
         font: inherit;
         font-weight: 700;
         cursor: pointer;
     }
 
     .inline-select:hover {
-        border-bottom-color: var(--color-accent);
+        border-bottom-color: var(--color-highlight);
+    }
+
+    /* Where the browser draws the options itself, keep them on the theme's own surface. */
+    .inline-select option {
+        background: var(--color-card);
+        color: var(--color-ink);
     }
 
     /* Rows in small menus (account menu). */

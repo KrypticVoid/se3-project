@@ -18,18 +18,19 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/dashboard/accounts', label: 'Accounts', short: 'Accounts', icon: 'bank' },
 ]
 
-/** Width of the masthead and the page sheet, so the two line up on wide screens. */
+/** Width of the masthead, the page title and the page itself, so they line up on wide screens. */
 export const FRAME = 'mx-auto w-full max-w-[1500px]'
 
 /**
- * The signed-in app frame: a slim masthead (logo, page links, Add, account) over
- * a dotted desk, with each page on its own sheet below. Phones swap the page
- * links for a bottom bar with Add in the middle.
+ * The signed-in app frame: the masthead (logo, page links, Add, account) opens
+ * the ink band, which each page continues with its title; the page itself sits
+ * on the plain surface below. Phones swap the page links for a bottom bar with
+ * Add in the middle.
  */
 export function AppShell({ user, children }: { user: User; children: ReactNode }) {
   return (
     // overflow-clip (not hidden): clipped areas can't be scrolled by focus or script either.
-    <div className="ledger-backdrop flex h-dvh flex-col overflow-clip">
+    <div className="flex h-dvh flex-col overflow-clip bg-card">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -46,11 +47,11 @@ function Masthead({ user }: { user: User }) {
   const { openQuickAdd } = useQuickAdd()
   const { shortcuts } = usePreferences()
   return (
-    <header className="shrink-0">
-      <div className={`${FRAME} grid h-14 grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:px-8 lg:short:h-16`}>
+    <header className="ink-band shrink-0">
+      <div className={`${FRAME} grid h-14 grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:short:h-16`}>
         <Link
           to="/dashboard"
-          className="flex items-center gap-2 justify-self-start rounded-control text-lg leading-none font-bold tracking-tight text-ink lg:text-xl"
+          className="flex items-center gap-2 justify-self-start rounded-control text-lg leading-none font-bold tracking-tight text-band-ink lg:text-xl"
         >
           <OroraMark className="h-[1.15em] w-auto shrink-0" />
           ORORA
@@ -72,18 +73,19 @@ function Masthead({ user }: { user: User }) {
           <button
             type="button"
             onClick={() => openQuickAdd()}
-            className="btn btn-primary hidden min-h-10 rounded-full pr-3 pl-4 text-sm lg:inline-flex"
+            className="btn btn-highlight hidden min-h-10 rounded-full pr-4 pl-4 text-sm whitespace-nowrap lg:inline-flex xl:pr-3"
             aria-keyshortcuts={shortcuts ? 'N' : undefined}
           >
             <Icon name="plus" className="size-4" />
-            Add transaction
+            {/* Mid-size screens show "Add"; the full name stays for screen readers. */}
+            Add<span className="sr-only xl:not-sr-only">&nbsp;transaction</span>
             {shortcuts && (
-              <kbd className="key" aria-hidden="true">
+              <kbd className="key hidden xl:inline-flex" aria-hidden="true">
                 N
               </kbd>
             )}
           </button>
-          <ThemeToggle />
+          <ThemeToggle onBand />
           <AccountMenu user={user} />
         </div>
       </div>
@@ -145,16 +147,17 @@ function AccountMenu({ user }: { user: User }) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`Account: ${user.name}`}
-        className="flex items-center gap-1 rounded-full p-1 pr-1.5 text-foreground-secondary hover:bg-surface hover:text-ink"
+        className="flex items-center gap-1 rounded-full p-1 pr-1.5 text-band-muted hover:bg-band-hover hover:text-band-ink"
       >
-        <Avatar name={user.name} className="size-9 text-sm" />
+        <Avatar name={user.name} tone="band" className="size-9 text-sm" />
         <Icon name="chevron-down" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div
         ref={menuRef}
         id={menuId}
         hidden={!open}
-        className="absolute top-full right-0 z-50 mt-2 w-72 rounded-card border border-border-light bg-card p-2 shadow-[var(--shadow-pop)]"
+        // The menu is a card on the page surface, so it takes the usual focus colour back from the band.
+        className="absolute top-full right-0 z-50 mt-2 w-72 rounded-card border border-border-light bg-card p-2 text-foreground shadow-[var(--shadow-pop)] [--color-focus:var(--color-accent-text)]"
       >
         <div className="flex items-center gap-3 px-3 py-2.5">
           <Avatar name={user.name} className="size-10 text-sm" />

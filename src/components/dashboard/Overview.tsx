@@ -15,7 +15,7 @@ import { cardLink, EmptyState } from './parts'
 
 type PaneProps = { dashboard: Dashboard; period: Period | undefined; className?: string }
 
-/** Horizontal padding shared by every overview column, so their edges line up with the sheet's title. */
+/** Horizontal padding shared by every overview column, so their edges line up with the page title on the band. */
 const PAD = 'px-5 sm:px-7 lg:px-8 xl:px-10'
 
 /** Section label with a hairline that runs to the section's action. */

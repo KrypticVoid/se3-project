@@ -28,7 +28,7 @@ import { open, seal, VaultError } from './vault.server'
 // Server functions for the spending vault. Bodies run only on the server; the
 // browser gets typed RPC stubs. They seal records for IndexedDB, and turn sealed
 // records back into a dashboard without ever handing the key to the browser.
-// Every input here is bounded.
+// Request size is capped in src/start.ts, and every input here is bounded.
 
 /**
  * Who is asking. The mock API (MSW) runs inside the browser, so this server
@@ -47,7 +47,7 @@ const monthsSchema = z.array(sealedMonthSchema).max(HISTORY_MONTHS + 1)
 /** Most transactions the customer can add or import; checked before sealing so the list stays openable. */
 const MAX_OWN_TRANSACTIONS = 20_000
 
-/** Expected failures come back as values; anything else is a real error. */
+/** Expected failures come back as values; anything else is a real error (logged by src/start.ts). */
 const unreadable = { ok: false as const, reason: 'unreadable' as const }
 const full = { ok: false as const, reason: 'full' as const }
 

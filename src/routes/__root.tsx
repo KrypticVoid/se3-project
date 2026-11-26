@@ -1,6 +1,14 @@
 /// <reference types="vite/client" />
 import type { ReactNode } from 'react'
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react-router'
+import {
+  createRootRoute,
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+  useLocation,
+  useRouter,
+} from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
 import Illustration from '~/components/ui/Illustration'
@@ -68,12 +76,13 @@ function NotFound() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const nonce = useRouter().options.ssr?.nonce
   return (
     // The theme script sets data-theme before React hydrates, so the attribute differs by design.
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* The theme script also adds the theme-color meta, so it matches the chosen theme from the first paint. */}
-        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { ReactNode } from 'react'
-import { createRootRoute, HeadContent, Link, Outlet, Scripts } from '@tanstack/react-router'
+import { createRootRoute, HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
 import Illustration from '~/components/ui/Illustration'
@@ -36,6 +36,9 @@ export const Route = createRootRoute({
 })
 
 function RootLayout() {
+  const { pathname } = useLocation()
+  // The signed-in app brings its own shell (masthead and, on phones, a bottom bar).
+  if (pathname.startsWith('/dashboard')) return <Outlet />
   return (
     // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll.
     <div className="grid h-dvh grid-rows-[auto_1fr] overflow-hidden">

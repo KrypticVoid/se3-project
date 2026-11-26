@@ -7,10 +7,10 @@ crypto code in `*.server.ts`. Start strips server fn bodies from the client bund
 | File | Role |
 | --- | --- |
 | `vault.server.ts` | Key derivation and sealing. HKDF-SHA256 derives a per-customer 256-bit key from the server secret and the user id. Records are deflated, then sealed with AES-256-GCM under a fresh 96-bit nonce, with additional authenticated data `"<userId>\|<slot>"` binding each envelope to its owner and slot (`month:2026-11`, `setting:budgets`, …). Each envelope records which key sealed it (`k`, the first 8 hex characters of the secret's SHA-256). |
-| `spending.functions.ts` | RPC surface. `sealSync` seals a bank sync month by month. `changeBudgets` / `changeGoals` / `changeOverride` apply one change by id to the latest sealed list, so two tabs can't overwrite each other. `addManualTransaction` / `removeManualTransaction`, `exportTransactions` (CSV, with spreadsheet formulas defused), and `getDashboard` (opens every month and setting, and runs `src/lib/spending/insights.ts`). |
+| `spending.functions.ts` | RPC surface. `sealSync` seals a bank sync month by month. `changeBudgets` / `changeGoals` / `changeOverride` apply one change by id to the latest sealed list, so two tabs can't overwrite each other. `addManualTransaction` / `removeManualTransaction`, `importStatement` / `removeStatement`, `findDuplicates`, `exportTransactions` (CSV, with spreadsheet formulas defused), and `getDashboard` (opens every month and setting, and runs `src/lib/spending/insights.ts`). |
 
-Sealed slots per customer: `month:YYYY-MM` (bank transactions), and
-`setting:accounts`, `setting:budgets`, `setting:goals`, `setting:overrides`, `setting:manual`.
+Sealed slots per customer: `month:YYYY-MM` (bank transactions, including linked accounts at other banks), and
+`setting:accounts`, `setting:budgets`, `setting:goals`, `setting:overrides`, `setting:manual`, `setting:statements`.
 Old `{ category: cents }` budgets are migrated on read. Limits: 26 months per request, 20 000 of the customer's own
 transactions, 1.5 MB per envelope; going over answers `{ ok: false, reason: 'full' }`.
 

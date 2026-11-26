@@ -7,14 +7,17 @@ import {
   changeGoals,
   changeOverride,
   exportTransactions,
+  findDuplicates,
   getDashboard,
+  importStatement as importStatementFn,
   removeManualTransaction,
+  removeStatement as removeStatementFn,
   sealSync,
 } from '~/server/spending.functions'
 import type { SpendingCategory } from './categories'
 import type { Dashboard } from './insights'
 import { historyStart } from './periods'
-import { transactionsResponseSchema, type Budget, type Goal, type Period, type Transaction } from './schema'
+import { transactionsResponseSchema, type Budget, type Goal, type Period, type Statement, type Transaction } from './schema'
 
 // Browser-side orchestration. The flow, every time:
 //
@@ -194,10 +197,53 @@ export function removeTransaction(userId: string, id: string) {
   })
 }
 
+/** Store a reviewed statement and its rows. Shares the queue with hand-added transactions. */
+export function importStatement(userId: string, statement: Statement, transactions: Transaction[]) {
+  return queued(`${userId}:manual`, async () => {
+    const settings = await vaultDb.getSettings(userId)
+    const response = await importStatementFn({
+      data: {
+        userId,
+        manual: settings.manual,
+        statements: settings.statements,
+        statement,
+        transactions: transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id })),
+      },
+    })
+    check(response, 'imported transactions')
+    await vaultDb.putSettings(userId, { manual: response.manual, statements: response.statements })
+    void requestPersistence()
+  })
+}
+
+/** Remove a statement and everything imported from it (also the undo for an import). */
+export function removeStatement(userId: string, statementId: string) {
+  return queued(`${userId}:manual`, async () => {
+    const settings = await vaultDb.getSettings(userId)
+    if (!settings.statements) return
+    const response = await removeStatementFn({
+      data: { userId, manual: settings.manual, statements: settings.statements, statementId },
+    })
+    check(response, 'statements')
+    await vaultDb.putSettings(userId, { manual: response.manual, statements: response.statements })
+  })
+}
+
 /** Decrypt everything on the device into a CSV, via the server (the browser holds no key). */
 export async function exportCsv(userId: string): Promise<{ csv: string; count: number }> {
   const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
   const response = await exportTransactions({ data: { userId, months, settings } })
   if (!response.ok) throw new VaultUnreadableError()
   return { csv: response.csv, count: response.count }
+}
+
+/** Indexes of statement rows that look like transactions already on the device. */
+export async function checkDuplicates(userId: string, rows: { date: string; amount: number }[]): Promise<Set<number>> {
+  if (!rows.length) return new Set()
+  const dates = rows.map((r) => r.date).sort()
+  const wanted = monthsBetween(dates[0]!, dates.at(-1)!)
+  const [months, settings] = await Promise.all([vaultDb.getMonths(userId, wanted), vaultDb.getSettings(userId)])
+  const response = await findDuplicates({ data: { userId, months, manual: settings.manual, rows } })
+  if (!response.ok) throw new VaultUnreadableError()
+  return new Set(response.duplicates)
 }

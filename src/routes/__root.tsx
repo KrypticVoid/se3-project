@@ -1,6 +1,15 @@
 /// <reference types="vite/client" />
 import type { ReactNode } from 'react'
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react-router'
+import {
+  createRootRoute,
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+  useLocation,
+  useRouter,
+  type ErrorComponentProps,
+} from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
 import Illustration from '~/components/ui/Illustration'
@@ -33,7 +42,29 @@ export const Route = createRootRoute({
   shellComponent: RootDocument,
   component: RootLayout,
   notFoundComponent: NotFound,
+  errorComponent: RootError,
 })
+
+function RootError({ reset }: ErrorComponentProps) {
+  const router = useRouter()
+  return (
+    <div role="alert" className="mx-auto flex h-dvh w-full max-w-6xl flex-col justify-center px-4 sm:px-6">
+      <Illustration name="compass" className="mb-2 -ml-4 w-36" />
+      <h1 className="font-display text-3xl font-bold text-ink">Something went wrong</h1>
+      <p className="mt-2 text-foreground-secondary">This page hit an error. Please try again.</p>
+      <button
+        type="button"
+        className="btn btn-primary mt-6 self-start px-5"
+        onClick={() => {
+          reset()
+          void router.invalidate()
+        }}
+      >
+        Try again
+      </button>
+    </div>
+  )
+}
 
 function RootLayout() {
   const { pathname } = useLocation()
@@ -68,12 +99,13 @@ function NotFound() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const nonce = useRouter().options.ssr?.nonce
   return (
     // The theme script sets data-theme before React hydrates, so the attribute differs by design.
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* The theme script also adds the theme-color meta, so it matches the chosen theme from the first paint. */}
-        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>

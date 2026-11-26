@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 400" width="520" height="400">
+  <!-- ORORA decorative corner: the ORORA mark as a grainy supergraphic, with an ink thread. Anchor to a top-right corner. -->
+  <defs>
+    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
+      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
+      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
+      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
+      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- ink: a gentle hand wobble on the linework -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <!-- the ORORA mark blown up as a supergraphic: copper pill under a lavender pill, as in the mark, cropped by the corner -->
+  <g filter="url(#grain)">
+    <g transform="translate(236 -96) scale(7)" fill="none" stroke-width="7">
+      <rect x="26.5" y="1.5" width="19" height="39" rx="9.5" transform="rotate(45 36 21)" stroke="#d98b6c"/>
+      <rect x="4.5" y="23.5" width="39" height="19" rx="9.5" stroke="#b4b6fa"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="3.2" d="M150 40 C214 30 250 78 262 128 C272 170 300 196 314 182 C328 166 300 156 288 176 C272 204 300 250 372 252"/>
+  </g>
+  <g fill="#1c2550">
+    <circle cx="214" cy="262" r="3"/><circle cx="232" cy="262" r="3"/><circle cx="250" cy="262" r="3"/>
+    <circle cx="214" cy="278" r="3"/><circle cx="232" cy="278" r="3"/><circle cx="250" cy="278" r="3"/>
+    <circle cx="214" cy="294" r="3"/><circle cx="232" cy="294" r="3"/><circle cx="250" cy="294" r="3"/>
+  </g>
+</svg>

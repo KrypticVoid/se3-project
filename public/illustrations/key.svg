@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- ORORA spot illustration: a brass key with a paper tag, for signing in. -->
+  <defs>
+    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
+      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
+      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
+      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
+      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- ink: a gentle hand wobble on the linework -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g transform="rotate(-28 120 120)">
+    <g fill="#d98b6c" filter="url(#grain)">
+      <path fill-rule="evenodd" d="M42 123 a28 28 0 1 0 56 0 a28 28 0 1 0 -56 0 Z M59 123 a11 11 0 1 1 22 0 a11 11 0 1 1 -22 0 Z"/>
+      <path d="M98 116 L200 116 L200 130 L98 130 Z M168 130 L180 130 L180 152 L168 152 Z M188 130 L200 130 L200 144 L188 144 Z"/>
+    </g>
+    <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+      <path stroke-width="4.7" d="M66 92 C82 92 94 104 94 120 C94 136 82 148 66 148 C50 148 38 136 38 120 C38 105 49 93 62 92"/>
+      <circle cx="66" cy="120" r="11" stroke-width="3.9"/>
+      <path stroke-width="4.7" d="M93 113 C130 112 165 114 196 113 L196 141 L184 141 L184 127 L176 127 L176 149 L164 149 L164 127 C140 128 115 126 93 127"/>
+      <path stroke-width="3.1" d="M104 110 L104 130 M111 110 L111 130"/>
+    </g>
+  </g>
+  <g transform="translate(58 196) rotate(18)">
+    <path fill="#daf276" filter="url(#grain)" d="M-5 3 L5 -8 L55 -8 L55 14 L5 14 Z"/>
+    <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+      <path stroke-width="4.2" d="M-8 0 L2 -11 L52 -11 L52 11 L2 11 Z"/>
+      <circle cx="5" cy="0" r="3.5" stroke-width="3.1"/>
+      <path stroke-width="2.9" d="M16 -3 L42 -3 M16 4 L34 4"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="3.1" d="M57 170 C47 180 50 194 63 196"/>
+    <path stroke-width="3.1" d="M203 58 l6 -7 M210 70 l9 -2 M196 49 l1 -9"/>
+  </g>
+</svg>

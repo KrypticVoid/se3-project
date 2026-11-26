@@ -585,6 +585,13 @@
     .num {
         font-variant-numeric: tabular-nums;
     }
+
+    /* Soft wash behind the landing hero. */
+    .home-backdrop {
+        background:
+            radial-gradient(60rem 28rem at 12% -10%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 70%),
+            radial-gradient(40rem 24rem at 95% 10%, color-mix(in srgb, var(--color-brand-copper) 10%, transparent), transparent 70%);
+    }
 }
 
 @layer utilities {

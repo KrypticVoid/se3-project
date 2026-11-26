@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- ORORA spot illustration: a savings jar with a coin dropping in, for budgets. -->
+  <defs>
+    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
+      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
+      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
+      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
+      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- ink: a gentle hand wobble on the linework -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <path fill="#dfe6ff" fill-opacity=".75" filter="url(#grain)" transform="translate(4 3)" d="M90 78 L90 86 C70 92 66 104 66 120 L66 190 C66 202 74 208 86 208 L154 208 C166 208 174 202 174 190 L174 120 C174 104 170 92 150 86 L150 78 Z"/>
+  <path fill="#fffdf9" d="M121 193 L121 198 A19 6.5 0 0 0 159 198 L159 193 A19 6.5 0 0 0 121 193 Z"/><ellipse cx="142" cy="195" rx="19" ry="6.5" fill="#d98b6c" filter="url(#grain)"/><g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)"><ellipse cx="140" cy="193" rx="19" ry="6.5" stroke-width="3.1"/><path stroke-width="3.1" d="M121 193 L121 198 A19 6.5 0 0 0 159 198 L159 193"/></g>
+  <path fill="#fffdf9" d="M79 195 L79 200 A19 6.5 0 0 0 117 200 L117 195 A19 6.5 0 0 0 79 195 Z"/><ellipse cx="100" cy="197" rx="19" ry="6.5" fill="#daf276" filter="url(#grain)"/><g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)"><ellipse cx="98" cy="195" rx="19" ry="6.5" stroke-width="3.1"/><path stroke-width="3.1" d="M79 195 L79 200 A19 6.5 0 0 0 117 200 L117 195"/></g>
+  <path fill="#fffdf9" d="M101 181 L101 186 A19 6.5 0 0 0 139 186 L139 181 A19 6.5 0 0 0 101 181 Z"/><ellipse cx="122" cy="183" rx="19" ry="6.5" fill="#d98b6c" filter="url(#grain)"/><g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)"><ellipse cx="120" cy="181" rx="19" ry="6.5" stroke-width="3.1"/><path stroke-width="3.1" d="M101 181 L101 186 A19 6.5 0 0 0 139 186 L139 181"/></g>
+  <path fill="#fffdf9" d="M128 178 L128 183 A16 5.5 0 0 0 160 183 L160 178 A16 5.5 0 0 0 128 178 Z"/><ellipse cx="146" cy="180" rx="16" ry="5.5" fill="#daf276" filter="url(#grain)"/><g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)"><ellipse cx="144" cy="178" rx="16" ry="5.5" stroke-width="3.1"/><path stroke-width="3.1" d="M128 178 L128 183 A16 5.5 0 0 0 160 183 L160 178"/></g>
+  <path fill="#f7efe2" filter="url(#grain)" d="M88 120 L160 119 L160 154 L88 155 Z"/>
+  <path fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-opacity=".9" d="M77 104 C74 128 74 156 77 178"/>
+  <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="4.7" d="M90 76 L90 86 C70 92 66 104 66 120 L66 190 C66 202 74 208 86 208 L154 208 C166 208 174 202 174 190 L174 120 C174 104 170 92 150 86 L150 76"/>
+    <path stroke-width="3.4" d="M85 117 L157 116 L157 151 L85 152 Z"/>
+    <path stroke-width="3.1" d="M95 128 L124 127"/>
+    <path stroke-width="2.6" stroke-dasharray="5 5" d="M95 140 L147 139"/>
+  </g>
+  <path fill="#fffdf9" d="M84 54 A36 7 0 0 1 156 54 L156 72 C144 78 96 78 84 72 Z"/>
+  <path fill="#d98b6c" filter="url(#grain)" d="M88 57 A36 7 0 0 1 160 57 L160 75 C148 81 100 81 88 75 Z"/>
+  <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="4.7" d="M84 54 L84 72 C96 78 144 78 156 72 L156 54"/>
+    <ellipse cx="120" cy="54" rx="36" ry="7" stroke-width="3.4"/>
+    <path stroke-width="4.7" d="M110 54 L130 54"/>
+    <path stroke-width="2.6" d="M96 62 v9 M108 64 v9 M120 64 v9 M132 64 v9 M144 62 v9"/>
+  </g>
+  <circle cx="120" cy="29" r="10" fill="#fffdf9"/>
+  <circle cx="122" cy="31" r="10" fill="#d98b6c" filter="url(#grain)"/>
+  <g fill="none" stroke="#1c2550" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <circle cx="120" cy="29" r="10" stroke-width="3.4"/>
+    <circle cx="120" cy="29" r="5" stroke-width="2.6"/>
+    <path stroke-width="3.1" d="M110 6 v9 M130 6 v9"/>
+    <path stroke-width="3.1" d="M188 120 l9 -5 M190 136 l10 1"/>
+  </g>
+</svg>

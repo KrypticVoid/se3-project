@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- GENERATED from chart.svg by scripts/build-dark-illustrations.mjs. Do not edit. -->
+  <!-- ORORA spot illustration: a sketched bar chart with a rising trend line, for insights. -->
+  <defs>
+    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
+      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
+      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
+      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
+      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- ink: a gentle hand wobble on the linework -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g transform="rotate(-4 120 120)">
+    <path fill="#1a2140" d="M52 50 L172 44 L188 60 L190 196 L54 200 Z"/>
+    <path fill="#283050" filter="url(#grain)" transform="translate(4 3)" d="M52 50 L172 44 L188 60 L190 196 L54 200 Z"/>
+    <g filter="url(#grain)">
+      <rect x="86" y="146" width="14" height="28" fill="#6a6af4"/>
+      <rect x="108" y="128" width="14" height="46" fill="#de9475"/>
+      <rect x="130" y="138" width="14" height="36" fill="#c5dc5c"/>
+      <rect x="152" y="104" width="14" height="70" fill="#34418a"/>
+    </g>
+    <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+      <path stroke-width="4.7" d="M54 198 L52 52 C92 50 132 47 172 44 L188 60 L190 196 C145 197 100 198 56 200"/>
+      <path stroke-width="3.4" d="M172 46 L174 60 L187 60"/>
+      <path stroke-width="3.4" d="M76 64 L114 63"/>
+      <path stroke-width="2.6" d="M120 63 L136 62"/>
+      <path stroke-width="3.4" d="M72 78 L72 174 L174 173"/>
+      <path stroke-width="3.1" d="M84 174 L84 144 L98 144 L98 174 M106 174 L106 126 L120 126 L120 174 M128 174 L128 136 L142 136 L142 174 M150 174 L150 102 L164 102 L164 174"/>
+      <path stroke-width="4.7" d="M80 132 C92 124 100 116 110 118 C120 120 126 122 136 108 C146 94 156 84 170 70"/>
+      <path stroke-width="4.7" d="M158 70 L171 69 L170 82"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)"><path stroke-width="3.1" d="M198 50 l7 -7 M204 64 l10 0 M190 38 l2 -9"/></g>
+</svg>

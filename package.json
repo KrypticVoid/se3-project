@@ -1,12 +1,14 @@
 {
-  "name": "orora-bank-branch-locator",
+  "name": "orora-spending-insights",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
-    "start": "node .output/server/index.mjs",
-    "typecheck": "tsc --noEmit"
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
+    "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-router": "^1.170.46",
@@ -21,10 +23,16 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "msw": "^3.0.8",
     "nitro": "^3.0.261029-rc",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vite": "^8.3.5"
   },
-  "packageManager": "pnpm@10.33.2"
+  "packageManager": "pnpm@10.33.2",
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
 }

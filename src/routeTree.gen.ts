@@ -10,13 +10,28 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
-import { Route as BranchesIndexRouteImport } from './routes/branches/index'
-import { Route as BranchesBranchIdIndexRouteImport } from './routes/branches/$branchId/index'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardAccountsRouteImport } from './routes/dashboard/accounts'
+import { Route as DashboardBudgetsRouteImport } from './routes/dashboard/budgets'
+import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
+import { Route as DashboardTransactionsRouteImport } from './routes/dashboard/transactions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -24,49 +39,105 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BranchesIndexRoute = BranchesIndexRouteImport.update({
-  id: '/branches/',
-  path: '/branches/',
-  getParentRoute: () => rootRouteImport,
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRoute,
 } as any)
-const BranchesBranchIdIndexRoute = BranchesBranchIdIndexRouteImport.update({
-  id: '/branches/$branchId/',
-  path: '/branches/$branchId/',
-  getParentRoute: () => rootRouteImport,
+const DashboardAccountsRoute = DashboardAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardBudgetsRoute = DashboardBudgetsRouteImport.update({
+  id: '/budgets',
+  path: '/budgets',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardProfileRoute = DashboardProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardTransactionsRoute = DashboardTransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => DashboardRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/api/health': typeof ApiHealthRoute
-  '/branches/': typeof BranchesIndexRoute
-  '/branches/$branchId/': typeof BranchesBranchIdIndexRoute
+  '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/budgets': typeof DashboardBudgetsRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/api/health': typeof ApiHealthRoute
-  '/branches': typeof BranchesIndexRoute
-  '/branches/$branchId': typeof BranchesBranchIdIndexRoute
+  '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/budgets': typeof DashboardBudgetsRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/api/health': typeof ApiHealthRoute
-  '/branches/': typeof BranchesIndexRoute
-  '/branches/$branchId/': typeof BranchesBranchIdIndexRoute
+  '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/budgets': typeof DashboardBudgetsRoute
+  '/dashboard/profile': typeof DashboardProfileRoute
+  '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/health' | '/branches/' | '/branches/$branchId/'
+  fullPaths:
+    | '/'
+    | '/account'
+    | '/dashboard'
+    | '/api/health'
+    | '/dashboard/accounts'
+    | '/dashboard/budgets'
+    | '/dashboard/profile'
+    | '/dashboard/transactions'
+    | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/health' | '/branches' | '/branches/$branchId'
-  id: '__root__' | '/' | '/api/health' | '/branches/' | '/branches/$branchId/'
+  to:
+    | '/'
+    | '/account'
+    | '/api/health'
+    | '/dashboard/accounts'
+    | '/dashboard/budgets'
+    | '/dashboard/profile'
+    | '/dashboard/transactions'
+    | '/dashboard'
+  id:
+    | '__root__'
+    | '/'
+    | '/account'
+    | '/dashboard'
+    | '/api/health'
+    | '/dashboard/accounts'
+    | '/dashboard/budgets'
+    | '/dashboard/profile'
+    | '/dashboard/transactions'
+    | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
-  BranchesIndexRoute: typeof BranchesIndexRoute
-  BranchesBranchIdIndexRoute: typeof BranchesBranchIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -78,6 +149,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -85,28 +170,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/branches/': {
-      id: '/branches/'
-      path: '/branches'
-      fullPath: '/branches/'
-      preLoaderRoute: typeof BranchesIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/branches/$branchId/': {
-      id: '/branches/$branchId/'
-      path: '/branches/$branchId'
-      fullPath: '/branches/$branchId/'
-      preLoaderRoute: typeof BranchesBranchIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/dashboard/accounts': {
+      id: '/dashboard/accounts'
+      path: '/accounts'
+      fullPath: '/dashboard/accounts'
+      preLoaderRoute: typeof DashboardAccountsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/budgets': {
+      id: '/dashboard/budgets'
+      path: '/budgets'
+      fullPath: '/dashboard/budgets'
+      preLoaderRoute: typeof DashboardBudgetsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/profile': {
+      id: '/dashboard/profile'
+      path: '/profile'
+      fullPath: '/dashboard/profile'
+      preLoaderRoute: typeof DashboardProfileRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/transactions': {
+      id: '/dashboard/transactions'
+      path: '/transactions'
+      fullPath: '/dashboard/transactions'
+      preLoaderRoute: typeof DashboardTransactionsRouteImport
+      parentRoute: typeof DashboardRoute
     }
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardAccountsRoute: typeof DashboardAccountsRoute
+  DashboardBudgetsRoute: typeof DashboardBudgetsRoute
+  DashboardProfileRoute: typeof DashboardProfileRoute
+  DashboardTransactionsRoute: typeof DashboardTransactionsRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountsRoute: DashboardAccountsRoute,
+  DashboardBudgetsRoute: DashboardBudgetsRoute,
+  DashboardProfileRoute: DashboardProfileRoute,
+  DashboardTransactionsRoute: DashboardTransactionsRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  DashboardRoute: DashboardRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
-  BranchesIndexRoute: BranchesIndexRoute,
-  BranchesBranchIdIndexRoute: BranchesBranchIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -83,6 +83,9 @@
         U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Short screens (small laptops, landscape tablets): tighter vertical rhythm so the data keeps its room. */
+@custom-variant short (@media (max-height: 820px));
+
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -135,6 +138,10 @@
     --color-highlight: #daf276;
     /* Text on the lime highlight: fixed navy in both themes. */
     --color-on-highlight: #1c2550;
+    /* Highlighter swash behind large text (decorative; text keeps its own contrast). */
+    --color-marker: #daf276;
+    /* Notebook dot grid on the app backdrop. */
+    --color-dot: rgb(28 37 80 / 0.13);
 
     /*
      * Logo mark and illustrations only. Copper vs indigo is a warm/cool pair, so
@@ -191,6 +198,7 @@
 
     --shadow-card: 0 1px 2px rgb(28 37 80 / 0.04), 0 12px 32px -8px rgb(28 37 80 / 0.12);
     --shadow-pop: 0 2px 6px rgb(28 37 80 / 0.08), 0 18px 40px -12px rgb(28 37 80 / 0.25);
+    --shadow-sheet: 0 1px 0 rgb(28 37 80 / 0.03), 0 2px 6px -2px rgb(28 37 80 / 0.06), 0 40px 80px -40px rgb(28 37 80 / 0.22);
 
     --animate-fade-up: fade-up 0.5s ease-out both;
 
@@ -265,6 +273,11 @@
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);
+    --shadow-sheet: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 40px 80px -40px rgb(0 0 0 / 0.7);
+
+    /* Under light text the swash is a glow, not a fill, so the figure stays readable. */
+    --color-marker: rgb(218 242 118 / 0.26);
+    --color-dot: rgb(170 180 215 / 0.09);
 }
 
 @layer base {
@@ -584,6 +597,170 @@
 
     .num {
         font-variant-numeric: tabular-nums;
+    }
+
+    /*
+     * The signed-in app: a notebook dot grid on the desk, one paper sheet per page,
+     * and sections inside it split by hairlines rather than boxed in cards.
+     */
+    .ledger-backdrop {
+        background-color: var(--color-page);
+        background-image: radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.5px);
+        background-size: 22px 22px;
+    }
+
+    .sheet {
+        border: 1px solid var(--color-border-light);
+        border-radius: 22px;
+        background: var(--color-card);
+        box-shadow: var(--shadow-sheet);
+    }
+
+    /* Section label: small caps with a hairline running to the section's action. */
+    .pane-title {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+        margin: 0;
+        font: 700 0.75rem/1.3 var(--font-sans);
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--color-foreground-secondary);
+        white-space: nowrap;
+    }
+
+    .pane-title::after {
+        content: "";
+        flex: 1;
+        min-width: 1rem;
+        height: 1px;
+        background: var(--color-border-light);
+    }
+
+    /* Main navigation: the current page is marked with a hand-drawn highlighter stroke. */
+    .nav-mark {
+        position: relative;
+        isolation: isolate;
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 0.95rem;
+        border-radius: var(--radius-control);
+        color: var(--color-foreground-secondary);
+        font-weight: 600;
+        font-size: 0.9375rem;
+        white-space: nowrap;
+        transition: color 0.15s ease;
+    }
+
+    .nav-mark:hover {
+        color: var(--color-ink);
+    }
+
+    .nav-mark::before {
+        content: "";
+        position: absolute;
+        inset: 0.45rem 0.25rem 0.4rem;
+        z-index: -1;
+        border-radius: 0.55rem 0.95rem 0.45rem 1rem / 0.9rem 0.45rem 1rem 0.6rem;
+        background: var(--color-highlight);
+        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.6);
+        opacity: 0;
+        transition: opacity 0.18s ease, transform 0.22s ease;
+    }
+
+    .nav-mark:hover::before {
+        opacity: 0.35;
+        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.9);
+    }
+
+    .nav-mark[aria-current="page"] {
+        color: var(--color-on-highlight);
+    }
+
+    .nav-mark[aria-current="page"]::before {
+        opacity: 1;
+        transform: rotate(-1.4deg) skewX(-8deg);
+    }
+
+    @media (forced-colors: active) {
+        .nav-mark[aria-current="page"] {
+            text-decoration: underline 3px;
+            text-underline-offset: 6px;
+        }
+    }
+
+    /* A highlighter swash under a headline figure. */
+    .marker-swash {
+        position: relative;
+        isolation: isolate;
+        display: inline-block;
+    }
+
+    .marker-swash::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        left: -0.1em;
+        right: -0.16em;
+        bottom: 0.06em;
+        height: 0.36em;
+        border-radius: 0.3em 0.6em 0.22em 0.5em;
+        background: var(--color-marker);
+        transform: rotate(-1.2deg);
+    }
+
+    /* A select that reads as part of a sentence: "Showing [this month ▾]". */
+    .inline-select {
+        appearance: none;
+        min-height: 2rem;
+        padding: 0 1.6rem 0.1rem 0.15rem;
+        border: 0;
+        border-bottom: 2px dashed var(--color-border-control);
+        border-radius: 0;
+        background: transparent;
+        color: var(--color-ink);
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .inline-select:hover {
+        border-bottom-color: var(--color-accent);
+    }
+
+    /* Rows in small menus (account menu). */
+    .menu-item {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        width: 100%;
+        min-height: 40px;
+        padding: 0 0.75rem;
+        border-radius: var(--radius-control);
+        color: var(--color-foreground);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .menu-item:hover {
+        background: var(--color-surface);
+        color: var(--color-ink);
+    }
+
+    kbd.key {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.35rem;
+        height: 1.35rem;
+        padding: 0 0.3rem;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        font: 600 0.7rem/1 var(--font-mono);
+        opacity: 0.75;
     }
 
     /* Soft wash behind the landing hero. */

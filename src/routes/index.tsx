@@ -1,10 +1,11 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { z } from 'zod'
 import Avatar from '~/components/auth/Avatar'
 import Login from '~/components/auth/Login'
 import Register from '~/components/auth/Register'
 import Card from '~/components/ui/Card'
+import { Icon } from '~/components/ui/Icon'
 import Illustration, { type IllustrationName } from '~/components/ui/Illustration'
 import { useAuth } from '~/hooks/useAuth'
 import { safeRedirectPath, type User } from '~/lib/auth'
@@ -105,6 +106,10 @@ function AuthPanel() {
           </div>
         </div>
         <div className="mt-6 flex flex-col gap-3">
+          <Link to="/dashboard" className="btn btn-primary w-full px-5 py-3">
+            Open your dashboard
+            <Icon name="arrow-right" className="size-4" />
+          </Link>
           <button type="button" onClick={() => void auth.logout()} className="btn btn-secondary w-full px-5 py-3">
             Sign out
           </button>

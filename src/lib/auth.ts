@@ -45,7 +45,7 @@ export const apiErrorSchema = z.object({
  * Only follow same-origin paths after sign-in: rejects absolute URLs and
  * protocol-relative ones ("//evil.com", "/\evil.com") to avoid open redirects.
  */
-export function safeRedirectPath(path: string | undefined, fallback = '/') {
+export function safeRedirectPath(path: string | undefined, fallback = '/dashboard') {
   if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
     return fallback
   }

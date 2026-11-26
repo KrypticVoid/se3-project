@@ -4,6 +4,9 @@ import { useAuth } from '~/hooks/useAuth'
 import { Icon } from './Icon'
 import ThemeToggle from './ThemeToggle'
 
+const navLink =
+  'min-h-10 items-center gap-2 rounded-control px-3 text-sm font-semibold text-foreground-secondary hover:bg-surface hover:text-ink aria-[current=page]:text-accent-text'
+
 /**
  * Site-wide header, rendered once in the root layout.
  * The logo sizes itself in em, so changing the link's font size scales the
@@ -24,7 +27,7 @@ export default function Header() {
     <header className="z-30 h-14 border-b border-border-light bg-card sm:h-16">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
         <Link
-          to="/"
+          to={signedIn ? '/dashboard' : '/'}
           className="inline-flex items-center gap-[0.3em] rounded-control text-xl leading-none font-bold text-ink sm:text-2xl"
         >
           <OroraMark className="h-[1.15em] w-auto shrink-0" />
@@ -33,6 +36,15 @@ export default function Header() {
         </Link>
 
         <nav aria-label="Primary" className="flex items-center gap-1">
+          {signedIn && (
+            <>
+              <Link to="/dashboard" className={`${navLink} hidden sm:inline-flex`} activeOptions={{ includeSearch: false }}>
+                <Icon name="chart" className="size-4" />
+                Dashboard
+              </Link>
+            </>
+          )}
+
           <ThemeToggle />
 
           {signedIn && (

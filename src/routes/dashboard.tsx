@@ -87,7 +87,13 @@ const ACTIVITY_TEXT: Record<Exclude<Activity, null>, string> = {
   building: 'Decrypting and crunching the numbers…',
 }
 
-type PageMeta = { title: string; period?: boolean; needsData: boolean }
+type PageMeta = {
+  title: string
+  period?: boolean
+  needsData: boolean
+  /** The page fills the height (a table that fits its rows) rather than sitting as tall as its content. */
+  fill?: boolean
+}
 
 function greeting(name: string) {
   const hour = new Date().getHours()
@@ -96,7 +102,7 @@ function greeting(name: string) {
 }
 
 function pageFor(pathname: string, name: string): PageMeta {
-  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true }
+  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true, fill: true }
   if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
   if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true }
   if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
@@ -104,9 +110,11 @@ function pageFor(pathname: string, name: string): PageMeta {
 }
 
 /**
- * The page: a quiet title row under the masthead, then the page itself on the
- * same open surface, filling whatever height is left. Pages scroll inside
- * their own sections, never here.
+ * The page: a quiet title row, then the page itself on the same open surface.
+ * On large screens the two sit together a little above the middle of the space
+ * under the masthead (two parts air above, three below), as tall as their
+ * content; a page that fills the height gets a fixed margin instead. Pages
+ * scroll inside their own sections, never here.
  */
 function AppPage() {
   const { dashboard, activity, error, user, retry, lost } = useSpending()
@@ -115,6 +123,7 @@ function AppPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div aria-hidden="true" className={page.fill ? 'shrink-0 lg:h-[clamp(0rem,3vh,2rem)]' : 'min-h-0 lg:flex-[2]'} />
       <header className="shrink-0">
         <div
           className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-3 pb-5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-6 lg:pb-8 lg:short:pt-3 lg:short:pb-5`}
@@ -129,7 +138,7 @@ function AppPage() {
         </div>
       </header>
 
-      <div className={`${FRAME} flex min-h-0 flex-1 flex-col`}>
+      <div className={`${FRAME} flex min-h-0 flex-col ${page.fill ? 'flex-1' : 'max-lg:flex-1'}`}>
         {!page.needsData ? (
           <Outlet />
         ) : error && !dashboard ? (
@@ -168,6 +177,7 @@ function AppPage() {
           </>
         )}
       </div>
+      <div aria-hidden="true" className={page.fill ? 'shrink-0 lg:h-[clamp(0rem,5vh,3rem)]' : 'min-h-0 lg:flex-[3]'} />
     </div>
   )
 }

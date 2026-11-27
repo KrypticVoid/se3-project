@@ -1,22 +1,25 @@
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import PaceLine, { bucketLabel, LineKey } from '~/components/charts/PaceLine'
+import { useQuickAdd, type QuickAddKind } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
 import { TabList, tabPanel } from '~/components/ui/Tabs'
+import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { formatWeekday } from '~/lib/dates'
 import { formatCount, formatMoney, formatMoneyWhole, formatPercent } from '~/lib/money'
-import { CATEGORY_LABELS } from '~/lib/spending/categories'
-import type { Dashboard, Insight, InsightTone } from '~/lib/spending/insights'
+import { usePreferences } from '~/lib/preferences'
+import { CATEGORY_LABELS, type SpendingCategory } from '~/lib/spending/categories'
+import type { Dashboard, Delta, GoalRow, Insight, InsightTone } from '~/lib/spending/insights'
 import type { Period } from '~/lib/spending/schema'
 import { cardLink, EmptyState } from './parts'
 
 type PaneProps = { dashboard: Dashboard; period: Period | undefined; className?: string }
 
-/** How many rows a breakdown shows before "Show all". */
-const FIRST_ROWS = 5
-
-/** Height of the chart and of its table view: wider than tall, the way a line over time reads best. */
-const CHART_HEIGHT = 'h-44 lg:h-48 lg:short:h-40'
+/**
+ * Height of the chart and of its table view: wider than tall, the way a line
+ * over time reads best, and a little taller on tall screens.
+ */
+const CHART_HEIGHT = 'h-48 lg:h-[clamp(8rem,calc(30.5vh-6.67rem),26rem)] lg:short:h-32'
 
 /** What the two lines are called, by period. */
 const LINE_NAMES: Record<Period, { current: string; previous: string }> = {
@@ -39,10 +42,12 @@ function PaneHeading({ id, children, action }: { id?: string; children: ReactNod
   )
 }
 
+/* ----------------------------------------------------------- at a glance */
+
 /** "25% more than the same days last month": the words carry the meaning, the colour only echoes it. */
 function ChangeSentence({ d }: { d: Dashboard }) {
   const change = d.totals.spent.change
-  const className = 'mt-3 text-base text-foreground-secondary'
+  const className = 'mt-2 text-[0.9375rem] text-foreground-secondary lg:short:mt-1.5'
   if (change === null) return <p className={className}>Nothing earlier to compare with yet.</p>
   const against = d.period === 'this-month' ? 'the same days last month' : d.window.previousLabel
   if (Math.abs(change) < 0.005) return <p className={className}>About the same as {against}.</p>
@@ -57,37 +62,63 @@ function ChangeSentence({ d }: { d: Dashboard }) {
   )
 }
 
-/** The one number, a sentence about it, and the few facts behind it on a single quiet line. */
-export function Lead({ dashboard: d, className = '' }: PaneProps) {
-  const recurring = Math.min(d.series.recurring, d.totals.spent.current)
-  const facts = [
-    { label: 'Money in', value: formatMoneyWhole(d.totals.income.current) },
-    { label: 'Per day', value: formatMoneyWhole(d.totals.dailyAverage.current) },
-    { label: 'Purchases', value: formatCount(d.totals.purchases.current) },
-    ...(recurring > 0 ? [{ label: 'Recurring', value: formatMoneyWhole(recurring) }] : []),
+/** "4% more", "2% less" or "About the same", against the same comparison as the headline. */
+function changeNote(delta: Delta) {
+  if (delta.change === null) return null
+  if (Math.abs(delta.change) < 0.005) return 'About the same'
+  return `${formatPercent(Math.abs(delta.change))} ${delta.change > 0 ? 'more' : 'less'}`
+}
+
+/**
+ * The period in one frosted band: what was spent and how that compares on the
+ * left, the four figures behind it on the right. Stacks on phones.
+ */
+export function Glance({ dashboard: d, className = '' }: PaneProps) {
+  const t = d.totals
+  const spent = t.spent.current
+  const recurring = Math.min(d.series.recurring, spent)
+  const stats = [
+    { label: 'Money in', value: formatMoneyWhole(t.income.current), note: changeNote(t.income) },
+    { label: 'Per day', value: formatMoneyWhole(t.dailyAverage.current), note: changeNote(t.dailyAverage) },
+    { label: 'Purchases', value: formatCount(t.purchases.current), note: changeNote(t.purchases) },
+    { label: 'Recurring', value: formatMoneyWhole(recurring), note: spent > 0 ? `${formatPercent(recurring / spent)} of spending` : null },
   ]
+
   return (
-    <section aria-labelledby="lead-title" className={`flex-col ${className}`}>
-      <h2 id="lead-title" className="pane-title">
-        Spent, {d.window.label}
-      </h2>
-      <p className="mt-1.5 font-display text-[3rem] leading-none font-normal tracking-tight text-ink sm:text-[3.75rem] sm:short:text-[3.25rem]">
-        {formatMoneyWhole(d.totals.spent.current)}
-      </p>
-      <ChangeSentence d={d} />
-      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
-        {facts.map((f) => (
-          <div key={f.label} className="flex items-baseline gap-1.5 whitespace-nowrap">
-            <dt className="text-foreground-muted">{f.label}</dt>
-            <dd className="num text-foreground">{f.value}</dd>
-          </div>
-        ))}
-      </dl>
+    <section aria-labelledby="glance-title" className={`glass flex-col px-5 py-4 sm:px-7 sm:py-5 lg:py-4 lg:short:py-3 ${className}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <h2 id="glance-title" className="pane-title">
+          At a glance
+        </h2>
+        <p className="text-sm text-foreground-muted">{d.window.label}</p>
+      </div>
+
+      <div className="mt-3 grid gap-y-5 lg:grid-cols-[minmax(0,auto)_1px_minmax(0,1fr)] lg:items-center lg:gap-x-10 lg:short:mt-2 xl:gap-x-14">
+        <div className="min-w-0">
+          <p className="text-sm text-foreground-muted">Spent</p>
+          <p className="mt-1 font-display text-[2.75rem] leading-none font-normal tracking-tight text-ink sm:text-[3.25rem] lg:short:text-[2.5rem]">
+            {formatMoneyWhole(spent)}
+          </p>
+          <ChangeSentence d={d} />
+        </div>
+        <span aria-hidden="true" className="hidden h-20 w-px bg-border-light lg:block" />
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label} className="min-w-0">
+              <dt className="text-sm text-foreground-muted">{s.label}</dt>
+              <dd className="num mt-1 text-xl whitespace-nowrap text-ink">{s.value}</dd>
+              {s.note && <dd className="mt-0.5 truncate text-xs text-foreground-muted">{s.note}</dd>}
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   )
 }
 
-/** How the spending added up over the period, against the period before. */
+/* ------------------------------------------------------------ the chart */
+
+/** How the spending added up over the period, against the period before. No card: the line sits on the page. */
 export function Pace({ dashboard: d, className = '' }: PaneProps) {
   const [asTable, setAsTable] = useState(false)
   const names = LINE_NAMES[d.period]
@@ -183,6 +214,8 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
   )
 }
 
+/* -------------------------------------------------------------- insights */
+
 const TONE: Record<InsightTone, { icon: IconName; label: string; className: string }> = {
   warning: { icon: 'alert', label: 'Heads up', className: 'text-warning-text' },
   positive: { icon: 'check', label: 'Good news', className: 'text-success-text' },
@@ -214,124 +247,174 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
 }
 
 /**
- * One note at a time, stepped through with the arrows on the title line. Every
- * note sits in the same grid cell, so the panel is as tall as the longest and
- * never jumps while stepping.
+ * Every note on a frosted panel beside the chart. On large screens the panel
+ * takes the chart's height (it adds none of its own) and scrolls inside.
  */
-export function Notes({ dashboard: d, period, className = '' }: PaneProps) {
-  const [index, setIndex] = useState(0)
+export function Insights({ dashboard: d, period, className = '' }: PaneProps) {
   const notes = d.insights
-  const count = notes.length
-  const at = Math.min(index, Math.max(0, count - 1))
-  const step = (by: number) => setIndex((at + by + count) % count)
-
   return (
-    <section aria-labelledby="notes-title" className={`glass shrink-0 flex-col px-5 pt-2.5 pb-4 lg:self-start ${className}`}>
+    <section aria-labelledby="insights-title" className={`glass min-w-0 flex-col px-5 pt-2.5 pb-1 ${className}`}>
       <PaneHeading
-        id="notes-title"
-        action={
-          count > 1 && (
-            <div className="-mr-2 flex items-center gap-0.5">
-              <span className="num mr-1 text-xs text-foreground-muted" aria-hidden="true">
-                {at + 1} of {count}
-              </span>
-              <button type="button" className="btn btn-ghost size-8 min-h-8 p-0" aria-label="Previous note" onClick={() => step(-1)}>
-                <Icon name="chevron-left" className="size-4" />
-              </button>
-              <button type="button" className="btn btn-ghost size-8 min-h-8 p-0" aria-label="Next note" onClick={() => step(1)}>
-                <Icon name="chevron-right" className="size-4" />
-              </button>
-            </div>
-          )
-        }
+        id="insights-title"
+        action={notes.length > 1 && <span className="num text-xs text-foreground-muted">{notes.length} notes</span>}
       >
         Worth knowing
       </PaneHeading>
-      {count === 0 ? (
-        <p className="mt-1 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
+      {notes.length === 0 ? (
+        <p className="mt-1 pb-3 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
       ) : (
-        <div className="mt-1.5 grid" aria-live="polite">
-          {notes.map((insight, i) => (
-            <div
-              key={insight.id}
-              className={`[grid-area:1/1] ${i === at ? '' : 'invisible'}`}
-              aria-hidden={i !== at}
-              {...(count > 1 && i === at ? { role: 'group', 'aria-label': `Note ${at + 1} of ${count}` } : {})}
-            >
+        <ul className="scroll-area -mr-3 mt-1 min-h-0 flex-1 divide-y divide-border-light pr-3 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.75rem),transparent)]">
+          {notes.map((insight) => (
+            <li key={insight.id} className="py-3 first:pt-1.5">
               <InsightItem insight={insight} period={period} />
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   )
 }
 
-/** Budgets and goals in a sentence, with the full plan a link away. */
-export function PlanLine({ dashboard: d, className = '' }: PaneProps) {
-  const active = d.budgets.rows.filter((r) => r.phase === 'active')
-  const over = active.filter((r) => r.status === 'over').length
-  const near = active.filter((r) => r.status === 'near').length
-  const goal = d.goals.find((g) => g.status !== 'done')
-
-  const parts: string[] = []
-  if (active.length) {
-    parts.push(
-      over
-        ? `${over} of ${active.length} ${active.length === 1 ? 'budget is' : 'budgets are'} over`
-        : near
-          ? `${near} ${near === 1 ? 'budget is' : 'budgets are'} close to the limit`
-          : `${active.length === 1 ? 'Your budget is' : `All ${active.length} budgets are`} on track`,
-    )
-  }
-  if (goal) parts.push(`${goal.goal.name} is ${formatPercent(goal.progress)} of the way there`)
-
-  return (
-    <section aria-labelledby="plan-title" className={`shrink-0 border-t border-border-light pt-3 ${className}`}>
-      <PaneHeading
-        id="plan-title"
-        action={
-          <Link to="/dashboard/budgets" className={cardLink}>
-            {parts.length ? 'Open' : 'Start'} <Icon name="arrow-right" className="size-4" />
-          </Link>
-        }
-      >
-        Your plan
-      </PaneHeading>
-      <p className="text-[0.9375rem] leading-relaxed text-foreground-secondary">
-        {parts.length ? `${parts.join('. ')}.` : 'Set a budget or a savings goal to track as you spend.'}
-      </p>
-    </section>
-  )
-}
+/* --------------------------------------------------------- where it went */
 
 type BreakdownTab = 'categories' | 'merchants' | 'recurring'
+type Part = { key: string; name: string; amount: number; detail: string; category?: SpendingCategory; rest?: boolean }
 
-/** One ranked bar: the name, a bar scaled to the biggest, and the amount at its tip. */
-function BarRow({ name, amount, ratio, title }: { name: ReactNode; amount: number; ratio: number; title?: string }) {
+/** Screens tall enough for the longer lists (more parts named, more goals). */
+const ROOMY = '(min-height: 960px)'
+
+/** The biggest few parts are named (more when there's room); the rest fold into one grey part. */
+function foldParts(
+  parts: Omit<Part, 'detail'>[],
+  total: number,
+  named: number,
+  detail?: (p: Omit<Part, 'detail'>) => string,
+): Part[] {
+  const share = (amount: number) => (total > 0 ? formatPercent(amount / total) : '')
+  const describe = detail ?? ((p) => share(p.amount))
+  const top = parts.slice(0, named).map((p) => ({ ...p, detail: describe(p) }))
+  const rest = parts.slice(named)
+  const restAmount = rest.reduce((sum, p) => sum + p.amount, 0)
+  if (restAmount <= 0) return top
+  return [...top, { key: 'rest', name: `${rest.length} more`, amount: restAmount, detail: share(restAmount), rest: true }]
+}
+
+/**
+ * The whole as one bar split into its parts, biggest first, each a deeper tint
+ * the bigger it is (one hue, so it stays calm), over a ranked list of the
+ * parts in two columns (down the first, then the second) with their amounts
+ * and shares. Pointing at a part picks out its row, and the other way round.
+ */
+function SplitBar({ parts, label, period, wideDetail }: { parts: Part[]; label: string; period: Period | undefined; wideDetail?: boolean }) {
+  const [active, setActive] = useState<string | null>(null)
+  const max = Math.max(1, ...parts.filter((p) => !p.rest).map((p) => p.amount))
+  const color = (p: Part) =>
+    p.rest
+      ? 'var(--color-chart-context)'
+      : `color-mix(in oklab, var(--color-chart-line) ${Math.round(38 + 62 * (p.amount / max))}%, var(--color-page))`
+  const dim = (p: Part) => active !== null && active !== p.key
+
   return (
-    <span className="grid h-9 grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-center gap-x-4" title={title}>
-      <span className="truncate text-[0.9375rem] text-foreground">{name}</span>
-      <span className="flex min-w-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="h-2 shrink-0 rounded-r-[4px] bg-chart-bar"
-          style={{ width: `max(3px, calc((100% - 5.5rem) * ${ratio}))` }}
-        />
-        <span className="num text-sm whitespace-nowrap text-ink">{formatMoneyWhole(amount)}</span>
-      </span>
-    </span>
+    // A container, so the list can drop the share column when its own columns get narrow.
+    <div className="@container" onPointerLeave={() => setActive(null)}>
+      <div role="img" aria-label={`${label}: ${parts.map((p) => `${p.name} ${p.detail}`).join(', ')}`} className="flex h-3 w-full gap-0.5">
+        {parts.map((p) => (
+          <span
+            key={p.key}
+            className={`h-full min-w-[3px] rounded-full transition-opacity duration-150 ${dim(p) ? 'opacity-35' : ''}`}
+            style={{ flex: `${p.amount} 1 0%`, background: color(p) }}
+            onPointerEnter={() => setActive(p.key)}
+          />
+        ))}
+      </div>
+
+      <ul
+        className="mt-4 flex flex-col sm:grid sm:grid-flow-col sm:grid-cols-2 sm:gap-x-8 lg:short:mt-3"
+        style={{ gridTemplateRows: `repeat(${Math.ceil(parts.length / 2)}, auto)` }}
+      >
+        {parts.map((p) => {
+          const body = (
+            <>
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: color(p) }} />
+              <span className="min-w-0 flex-1 truncate text-[0.9375rem] text-foreground @max-[26rem]:text-sm">{p.name}</span>
+              <span className="num shrink-0 text-sm text-ink">{formatMoneyWhole(p.amount)}</span>
+              {/* Narrow columns keep the names whole; the share is still in the bar and the row's tooltip. */}
+              <span
+                className={`hidden shrink-0 text-right text-xs text-foreground-muted max-sm:block @min-[31rem]:block ${wideDetail ? 'w-16' : 'num w-9'}`}
+              >
+                {p.detail}
+              </span>
+            </>
+          )
+          const itemClass = `-mx-2 flex h-9 min-w-0 items-center gap-2.5 rounded-control px-2 transition-opacity duration-150 lg:short:h-8 @max-[26rem]:gap-2 ${dim(p) ? 'opacity-50' : ''}`
+          const handlers = {
+            onPointerEnter: () => setActive(p.key),
+            onFocus: () => setActive(p.key),
+            onBlur: () => setActive(null),
+          }
+          return (
+            <li key={p.key} className="min-w-0">
+              {p.category ? (
+                <Link
+                  to="/dashboard/transactions"
+                  search={{ period, category: p.category }}
+                  className={`${itemClass} hover:bg-glass`}
+                  title={`${p.name} · ${formatMoneyWhole(p.amount)} · ${p.detail}. See the purchases.`}
+                  {...handlers}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div className={itemClass} title={`${p.name} · ${formatMoneyWhole(p.amount)} · ${p.detail}`} {...handlers}>
+                  {body}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
-/** Where the money went: the biggest few as ranked bars, by category, merchant or recurring payment. */
+/** Where the money went, as one split bar: by category, merchant or recurring payment. */
 export function WhereItWent({ dashboard: d, period, className = '' }: PaneProps) {
   const [tab, setTab] = useState<BreakdownTab>('categories')
-  const [all, setAll] = useState(false)
-  const total = { categories: d.categories.length, merchants: d.merchants.length, recurring: d.recurring.payments.length }[tab]
-  const shown = all ? Infinity : FIRST_ROWS
-  const maxCategory = Math.max(...d.categories.map((c) => c.spent), 1)
-  const maxMerchant = Math.max(...d.merchants.map((m) => m.spent), 1)
+  const named = useMediaQuery(ROOMY) ? 7 : 5
+  const merchantsTotal = d.merchants.reduce((sum, m) => sum + m.spent, 0)
+  const recurringTotal = d.recurring.payments.reduce((sum, p) => sum + p.amount, 0)
+
+  const parts: Record<BreakdownTab, Part[]> = {
+    categories: foldParts(
+      d.categories.map((c) => ({ key: c.category, name: CATEGORY_LABELS[c.category], amount: c.spent, category: c.category })),
+      d.totals.spent.current,
+      named,
+    ),
+    merchants: foldParts(
+      d.merchants.map((m) => ({ key: m.merchant, name: m.merchant, amount: m.spent })),
+      merchantsTotal,
+      named,
+    ),
+    recurring: foldParts(
+      d.recurring.payments.map((p) => ({ key: p.merchant, name: p.merchant, amount: p.amount })),
+      recurringTotal,
+      named,
+      (p) => {
+        const payment = d.recurring.payments.find((x) => x.merchant === p.key)
+        return payment ? `next ${formatWeekday(payment.nextDate)}` : ''
+      },
+    ),
+  }
+  const empty = {
+    categories: 'No spending in this period yet.',
+    merchants: 'No purchases in this period.',
+    recurring: 'No regular debit orders or subscriptions found yet.',
+  }[tab]
+  const label = {
+    categories: 'Spending by category',
+    merchants: 'Day-to-day spending by merchant',
+    recurring: `Recurring payments, ${formatMoneyWhole(d.recurring.monthlyTotal)} a month`,
+  }[tab]
 
   return (
     <section aria-labelledby="where-title" className={`min-w-0 flex-col ${className}`}>
@@ -343,10 +426,7 @@ export function WhereItWent({ dashboard: d, period, className = '' }: PaneProps)
             idPrefix="breakdown"
             label="Breakdown"
             value={tab}
-            onChange={(next) => {
-              setTab(next)
-              setAll(false)
-            }}
+            onChange={setTab}
             tabs={[
               { id: 'categories', label: 'Categories' },
               { id: 'merchants', label: 'Merchants' },
@@ -358,88 +438,146 @@ export function WhereItWent({ dashboard: d, period, className = '' }: PaneProps)
         Where it went
       </PaneHeading>
 
-      <div {...tabPanel('breakdown', tab)} className="mt-2">
-        {tab === 'categories' &&
-          (d.categories.length === 0 ? (
+      <div {...tabPanel('breakdown', tab)} className="mt-3 lg:short:mt-2">
+        {parts[tab].length === 0 ? (
+          tab === 'categories' ? (
             <EmptyState illustration="receipt" title="No spending yet" />
           ) : (
-            <ul className="-mx-2 flex flex-col">
-              {d.categories.slice(0, shown).map((row) => (
-                <li key={row.category}>
-                  <Link
-                    to="/dashboard/transactions"
-                    search={{ period, category: row.category }}
-                    className="block rounded-control px-2 hover:bg-glass"
-                    aria-label={`${CATEGORY_LABELS[row.category]}: ${formatMoneyWhole(row.spent)}, ${formatPercent(row.share)} of spending`}
-                  >
-                    <BarRow
-                      name={CATEGORY_LABELS[row.category]}
-                      amount={row.spent}
-                      ratio={row.spent / maxCategory}
-                      title={`${formatPercent(row.share)} of spending`}
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ))}
+            <p className="py-2 text-sm text-foreground-secondary">{empty}</p>
+          )
+        ) : (
+          <SplitBar parts={parts[tab]} label={label} period={period} wideDetail={tab === 'recurring'} />
+        )}
+      </div>
+    </section>
+  )
+}
 
-        {tab === 'merchants' &&
-          (d.merchants.length === 0 ? (
-            <p className="py-2 text-sm text-foreground-secondary">No purchases in this period.</p>
-          ) : (
-            <ol className="flex flex-col">
-              {d.merchants.slice(0, shown).map((m) => (
-                <li key={m.merchant}>
-                  <BarRow
-                    name={m.merchant}
-                    amount={m.spent}
-                    ratio={m.spent / maxMerchant}
-                    title={`${m.count} ${m.count === 1 ? 'visit' : 'visits'}`}
+/* ----------------------------------------------------------------- goals */
+
+const GOAL_STATUS: Record<GoalRow['status'], { label: string; className: string }> = {
+  done: { label: 'Done', className: 'text-success-text' },
+  'on-track': { label: 'On track', className: 'text-foreground-muted' },
+  behind: { label: 'Behind', className: 'text-warning-text' },
+  open: { label: 'No deadline', className: 'text-foreground-muted' },
+}
+
+/** The goals still in progress, each with how far along it is. The full list is a link away. */
+export function Goals({ dashboard: d, className = '' }: PaneProps) {
+  const open = d.goals.filter((g) => g.status !== 'done')
+  const shown = open.slice(0, useMediaQuery(ROOMY) ? 3 : 2)
+
+  return (
+    <section aria-labelledby="goals-title" className={`min-w-0 flex-col ${className}`}>
+      <PaneHeading
+        id="goals-title"
+        action={
+          <Link to="/dashboard/budgets" className={cardLink}>
+            {open.length > shown.length ? `All ${open.length}` : open.length ? 'Open' : 'Start one'} <Icon name="arrow-right" className="size-4" />
+          </Link>
+        }
+      >
+        Goals
+      </PaneHeading>
+
+      {shown.length === 0 ? (
+        <p className="mt-1 text-sm leading-relaxed text-foreground-secondary">Save up for something, or pay a debt down, and watch it move here.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-4">
+          {shown.map((row) => {
+            const saving = row.goal.kind === 'save'
+            const status = GOAL_STATUS[row.status]
+            return (
+              <li key={row.goal.id} className="min-w-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate text-[0.9375rem] text-foreground">{row.goal.name}</p>
+                  <p className="num shrink-0 text-sm text-ink">{formatPercent(row.progress)}</p>
+                </div>
+                <div
+                  className="mt-1.5 h-1.5 rounded-full bg-chart-track"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(row.progress * 100)}
+                  aria-label={`${row.goal.name} progress`}
+                >
+                  <div
+                    className="h-full rounded-full bg-chart-bar"
+                    style={{ width: `${Math.max(row.progress > 0 ? 2 : 0, row.progress * 100)}%` }}
                   />
-                </li>
-              ))}
-            </ol>
-          ))}
-
-        {tab === 'recurring' &&
-          (d.recurring.payments.length === 0 ? (
-            <p className="py-2 text-sm text-foreground-secondary">No regular debit orders or subscriptions found yet.</p>
-          ) : (
-            <ul className="flex flex-col">
-              {d.recurring.payments.slice(0, shown).map((p) => (
-                <li key={p.merchant} className="flex h-9 items-center gap-3">
-                  <span className="min-w-0 flex-1 truncate text-[0.9375rem] text-foreground">
-                    {p.merchant}{' '}
-                    <span className="text-sm text-foreground-muted">
-                      · next {formatWeekday(p.nextDate)}
-                      {p.previousAmount !== null && <span className="text-warning-text"> · was {formatMoneyWhole(p.previousAmount)}</span>}
-                    </span>
+                </div>
+                <p className="mt-1 truncate text-xs text-foreground-muted">
+                  <span className="num">
+                    {saving
+                      ? `${formatMoneyWhole(row.current)} of ${formatMoneyWhole(row.goal.target)}`
+                      : `${formatMoneyWhole(row.current)} still owed`}
                   </span>
-                  <span className="num text-sm text-ink">{formatMoneyWhole(p.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ))}
+                  {' · '}
+                  <span className={status.className}>{status.label}</span>
+                </p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
 
-        <div className="mt-1 flex min-h-8 items-center justify-between gap-3">
-          {total > FIRST_ROWS ? (
-            <button
-              type="button"
-              aria-expanded={all}
-              onClick={() => setAll((v) => !v)}
-              className="inline-flex min-h-8 items-center gap-1 text-sm font-medium text-accent-text hover:underline"
-            >
-              {all ? 'Show fewer' : `Show all ${total}`}
-              <Icon name="chevron-down" className={`size-4 transition-transform ${all ? 'rotate-180' : ''}`} />
-            </button>
-          ) : (
-            <span />
-          )}
-          {tab === 'recurring' && d.recurring.payments.length > 0 && (
-            <span className="text-sm text-foreground-muted">{formatMoneyWhole(d.recurring.monthlyTotal)} a month in all</span>
-          )}
-        </div>
+/* -------------------------------------------------------------- add tile */
+
+/** The kinds the add form handles, so the tile can open it already set to one. */
+const ADD_KINDS: { kind: QuickAddKind; label: string; icon: IconName }[] = [
+  { kind: 'spent', label: 'Spent', icon: 'shopping' },
+  { kind: 'received', label: 'Received', icon: 'income' },
+  { kind: 'saved', label: 'Saved', icon: 'savings' },
+  { kind: 'debt', label: 'Debt', icon: 'debt' },
+]
+
+/**
+ * A tile to add a transaction from the overview: the whole top opens the same
+ * form as Add in the masthead, and four quick buttons open it already set to
+ * money spent, received, saved or put towards debt.
+ */
+export function AddTile({ className = '' }: { className?: string }) {
+  const { openQuickAdd } = useQuickAdd()
+  const { shortcuts } = usePreferences()
+  return (
+    <section aria-label="Add a transaction" className={`glass min-w-0 flex-col justify-between gap-4 p-4 lg:short:gap-3 lg:short:p-3.5 ${className}`}>
+      <button
+        type="button"
+        onClick={() => openQuickAdd()}
+        aria-keyshortcuts={shortcuts ? 'N' : undefined}
+        className="group -m-1 flex items-center gap-3 rounded-control p-1 text-left"
+      >
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-page transition-transform duration-200 group-hover:scale-105">
+          <Icon name="plus" className="size-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[0.9375rem] font-medium text-ink group-hover:underline">Add a transaction</span>
+          <span className="mt-0.5 block truncate text-sm text-foreground-muted">
+            Cash, a card or a transfer
+            {shortcuts && (
+              <>
+                {' · '}
+                <kbd className="key">N</kbd>
+              </>
+            )}
+          </span>
+        </span>
+      </button>
+      <div className="grid grid-cols-2 gap-2">
+        {ADD_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            type="button"
+            onClick={() => openQuickAdd({ kind: k.kind })}
+            className="btn btn-secondary min-h-9 justify-start gap-2 px-3 text-sm lg:short:min-h-8"
+          >
+            <Icon name={k.icon} className="size-4 text-foreground-muted" />
+            {k.label}
+          </button>
+        ))}
       </div>
     </section>
   )

@@ -2,18 +2,17 @@ import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useRouter,
 import { useEffect } from 'react'
 import { z } from 'zod'
 import { AppShell, FRAME } from '~/components/app/AppShell'
+import { PeriodPicker } from '~/components/app/PeriodPicker'
 import { QuickAddProvider } from '~/components/dashboard/QuickAdd'
 import { Icon } from '~/components/ui/Icon'
 import Illustration from '~/components/ui/Illustration'
-import { Select } from '~/components/ui/Select'
 import { ToastProvider } from '~/components/ui/Toast'
 import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpending'
 import { useAuth } from '~/hooks/useAuth'
 import { ensureSession } from '~/lib/auth-client'
 import { formatRelativeTime } from '~/lib/dates'
 import { usePreferences } from '~/lib/preferences'
-import { PERIOD_OPTIONS } from '~/lib/spending/periods'
-import { periodSchema, type Period } from '~/lib/spending/schema'
+import { periodSchema } from '~/lib/spending/schema'
 
 export const Route = createFileRoute('/dashboard')({
   // The session and the encrypted vault both live in the browser, so the
@@ -91,8 +90,8 @@ type PageMeta = {
   title: string
   period?: boolean
   needsData: boolean
-  /** The page fills the height (a table that fits its rows) rather than sitting as tall as its content. */
-  fill?: boolean
+  /** The page places the period picker itself (the overview, just above its first card) instead of the title row. */
+  ownPeriod?: boolean
 }
 
 function greeting(name: string) {
@@ -102,19 +101,17 @@ function greeting(name: string) {
 }
 
 function pageFor(pathname: string, name: string): PageMeta {
-  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true, fill: true }
+  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true }
   if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
   if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true }
   if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
-  return { title: greeting(name), period: true, needsData: true }
+  return { title: greeting(name), period: true, needsData: true, ownPeriod: true }
 }
 
 /**
- * The page: a quiet title row, then the page itself on the same open surface.
- * On large screens the two sit together a little above the middle of the space
- * under the masthead (two parts air above, three below), as tall as their
- * content; a page that fills the height gets a fixed margin instead. Pages
- * scroll inside their own sections, never here.
+ * The page: the title, large and close to the masthead in the same place on
+ * every page, then the page itself on the same open surface, filling the rest.
+ * Pages scroll inside their own sections, never here.
  */
 function AppPage() {
   const { dashboard, activity, error, user, retry, lost } = useSpending()
@@ -123,22 +120,23 @@ function AppPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div aria-hidden="true" className={page.fill ? 'shrink-0 lg:h-[clamp(0rem,3vh,2rem)]' : 'min-h-0 lg:flex-[2]'} />
       <header className="shrink-0">
         <div
-          className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-3 pb-5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-6 lg:pb-8 lg:short:pt-3 lg:short:pb-5`}
+          className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-3.5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-2.5 ${
+            page.ownPeriod ? 'pb-5.5 lg:pb-3.5' : 'pb-7.5 lg:pb-8.5 lg:short:pb-4.5'
+          }`}
         >
           <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl leading-tight font-normal tracking-tight text-ink lg:text-[2.25rem] lg:short:text-[1.85rem]">
+            <h1 className="truncate font-display text-[2rem] leading-[1.1] font-normal tracking-tight text-ink sm:text-[2.5rem] lg:text-[3.25rem] lg:short:text-[2.75rem]">
               {page.title}
             </h1>
             <SyncStatus />
           </div>
-          {page.period && <PeriodSentence />}
+          {page.period && !page.ownPeriod && <PeriodPicker />}
         </div>
       </header>
 
-      <div className={`${FRAME} flex min-h-0 flex-col ${page.fill ? 'flex-1' : 'max-lg:flex-1'}`}>
+      <div className={`${FRAME} flex min-h-0 flex-1 flex-col`}>
         {!page.needsData ? (
           <Outlet />
         ) : error && !dashboard ? (
@@ -177,7 +175,7 @@ function AppPage() {
           </>
         )}
       </div>
-      <div aria-hidden="true" className={page.fill ? 'shrink-0 lg:h-[clamp(0rem,5vh,3rem)]' : 'min-h-0 lg:flex-[3]'} />
+      {!page.ownPeriod && <div aria-hidden="true" className="shrink-0 lg:h-[clamp(0rem,3vh,2rem)]" />}
     </div>
   )
 }
@@ -213,33 +211,6 @@ function SyncStatus() {
 }
 
 /** The period, chosen inside a sentence: "Showing [this month ▾]". It scopes everything on the page. */
-function PeriodSentence() {
-  const { period } = useSpending()
-  const { defaultPeriod } = usePreferences()
-  const navigate = useNavigate()
-  const choose = (next: Period) =>
-    void navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, period: next === defaultPeriod ? undefined : next, page: undefined }),
-      replace: true,
-    })
-
-  return (
-    <div className="flex items-baseline gap-2 text-base text-foreground-muted lg:text-lg">
-      {/* The control is named "Showing" itself, so screen readers hear the sentence once. */}
-      <span aria-hidden="true">Showing</span>
-      <Select
-        variant="inline"
-        aria-label="Showing"
-        label="Periods"
-        value={period}
-        onChange={choose}
-        options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label.charAt(0).toLowerCase() + o.label.slice(1) }))}
-      />
-    </div>
-  )
-}
-
 function FirstLoad({ activity }: { activity: Activity }) {
   const steps = [
     { key: 'syncing', label: 'Fetch your transactions and seal them with your key' },

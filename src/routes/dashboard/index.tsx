@@ -1,8 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Lead, Notes, Pace, PlanLine, WhereItWent } from '~/components/dashboard/Overview'
-import { TabList } from '~/components/ui/Tabs'
-import { useMediaQuery } from '~/hooks/useMediaQuery'
+import { PeriodPicker } from '~/components/app/PeriodPicker'
+import { AddTile, Glance, Goals, Insights, Pace, WhereItWent } from '~/components/dashboard/Overview'
 import { useDashboard } from '~/hooks/useSpending'
 
 export const Route = createFileRoute('/dashboard/')({
@@ -10,50 +8,37 @@ export const Route = createFileRoute('/dashboard/')({
   component: OverviewPage,
 })
 
-const SECTIONS = [
-  { id: 'summary', label: 'Summary' },
-  { id: 'details', label: 'Details' },
-] as const
-type Section = (typeof SECTIONS)[number]['id']
-
 /**
- * Two rows that line up across two columns: the period's number beside the
- * note that matters, then how the spending added up beside where it went (and
- * the plan under it). The page sits as tall as its content; phones show one
- * column at a time.
+ * Three bands on one grid of three columns (5 : 3 : 4), so their edges line up:
+ *   1. "At a glance": the period's figures in one frosted card, full width,
+ *      with the period picker just above it.
+ *   2. How the spending added up (no card) across two thirds, the notes in the
+ *      last third at the chart's height.
+ *   3. Where it went and the goals under the chart, a tile to add a
+ *      transaction under the notes.
+ * The bands start close under the greeting; the chart and the gaps between
+ * bands grow with the window. Phones stack everything in one column that
+ * scrolls inside the page.
  */
 function OverviewPage() {
   const dashboard = useDashboard()
   const { period } = Route.useSearch()
-  const wide = useMediaQuery('(min-width: 1024px)')
-  const [section, setSection] = useState<Section>('summary')
   const props = { dashboard, period }
-  const only = (s: Section) => (section === s ? 'flex' : 'hidden lg:flex')
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <h2 className="sr-only">Overview for {dashboard.window.label}</h2>
-      <TabList
-        idPrefix="overview"
-        panelId="overview-panel"
-        label="Overview section"
-        className="mx-5 mb-4 shrink-0 sm:mx-7 lg:hidden"
-        value={section}
-        onChange={setSection}
-        tabs={SECTIONS.map((s) => ({ id: s.id, label: s.label }))}
-      />
-
-      <div
-        {...(wide ? {} : { role: 'tabpanel', id: 'overview-panel', 'aria-labelledby': `overview-tab-${section}` })}
-        className="scroll-area flex min-h-0 flex-1 flex-col gap-9 px-5 pb-6 sm:px-7 lg:grid lg:pb-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:content-start lg:gap-x-16 lg:gap-y-11 lg:px-10 lg:short:gap-y-8 xl:gap-x-24"
-      >
-        <Lead {...props} className={`${only('summary')} lg:col-start-1 lg:row-start-1`} />
-        <Pace {...props} className={`${only('summary')} lg:col-start-1 lg:row-start-2`} />
-        <Notes {...props} className={`${only('details')} lg:col-start-2 lg:row-start-1`} />
-        <div className={`${only('details')} min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-2 lg:short:gap-4`}>
-          <WhereItWent {...props} className="flex" />
-          <PlanLine {...props} />
+      <div className="scroll-area flex min-h-0 flex-1 flex-col gap-8 px-5 pb-6 sm:px-7 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,4fr)] lg:content-start lg:gap-x-10 lg:gap-y-[clamp(2rem,calc(7vh-1.75rem),4.5rem)] lg:px-10 lg:pt-2 lg:pb-2 lg:short:gap-y-4 lg:short:pt-0 lg:short:pb-0 xl:gap-x-12">
+        <div className="flex flex-col gap-2 lg:col-span-3 lg:short:gap-1">
+          <PeriodPicker className="self-start sm:self-end lg:short:text-base" />
+          <Glance {...props} className="flex" />
         </div>
+        <Pace {...props} className="flex lg:col-span-2" />
+        {/* Takes the chart's height on large screens instead of adding its own. */}
+        <Insights {...props} className="flex lg:col-start-3 lg:h-0 lg:min-h-full" />
+        <WhereItWent {...props} className="flex lg:col-start-1" />
+        <Goals {...props} className="flex" />
+        <AddTile className="hidden lg:flex" />
       </div>
     </div>
   )

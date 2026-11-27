@@ -77,6 +77,35 @@ describe('buildDashboard', () => {
   })
 })
 
+describe('spending over time', () => {
+  const d = buildDashboard(
+    input([
+      tx('rent', '2026-11-01', -800_000, 'home'),
+      tx('shop', '2026-11-03', -10_000, 'groceries'),
+      tx('save', '2026-11-04', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
+      tx('oct-rent', '2026-10-01', -800_000, 'home'),
+      tx('oct-shop', '2026-10-20', -5_000, 'groceries'),
+      tx('oct-late', '2026-10-31', -7_000, 'groceries'),
+    ]),
+  )
+  const buckets = d.series.buckets
+
+  it('keeps a running total that ends at the headline figure, recurring payments included', () => {
+    assert.equal(buckets.length, 30)
+    assert.equal(buckets[0]?.total, 800_000)
+    assert.equal(buckets[2]?.total, 810_000)
+    assert.equal(buckets[19]?.total, d.totals.spent.current)
+    // 21 November is after asOf.
+    assert.equal(buckets[20]?.total, null)
+  })
+
+  it('runs last month alongside, matching the comparison on the same day', () => {
+    assert.equal(buckets[19]?.previous, d.totals.spent.previous)
+    // The days still to come show where last month went; 31 October has no partner.
+    assert.equal(buckets[29]?.previous, 805_000)
+  })
+})
+
 describe('recurring payments', () => {
   it('finds a monthly subscription and its price rise', () => {
     const months = ['06', '07', '08', '09', '10', '11']

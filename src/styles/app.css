@@ -196,6 +196,9 @@
     --color-chart-grid: #edf0f7;
     --color-chart-axis: #cdd4e4;
     --color-chart-track: #e9edf6;
+    /* Lines: the period in a deeper indigo than the bars, the period before in grey (validated as a pair). */
+    --color-chart-line: #4f63cc;
+    --color-chart-context: #8f98ad;
 
     /*
      * Calm type: "bold" is a semibold and "semibold" a medium, everywhere, so
@@ -285,6 +288,8 @@
     --color-chart-grid: #1a2240;
     --color-chart-axis: #323c5c;
     --color-chart-track: #222b4c;
+    --color-chart-line: #8193f0;
+    --color-chart-context: #5a6483;
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);

@@ -54,6 +54,10 @@ export type SeriesBucket = {
   count: number
   /** Days after today in a month-to-date chart: drawn as empty slots. */
   future: boolean
+  /** Spent from the start of the period to the end of this step; null for days still to come. */
+  total: number | null
+  /** The same running total at the matching step of the period before; null when there's nothing to compare. */
+  previous: number | null
 }
 
 export type CategoryRow = {
@@ -144,8 +148,12 @@ export type Dashboard = {
   window: PeriodWindow
   comparable: boolean
   totals: { spent: Delta; income: Delta; dailyAverage: Delta; purchases: Delta }
-  /** Day-to-day spending over time: recurring payments are left out so they don't drown it. */
-  series: { granularity: Granularity; buckets: SeriesBucket[]; average: number; excludedRecurring: number }
+  /**
+   * How spending built up over the period, a day, week or month at a time,
+   * beside the period before. Recurring payments are included, so the last
+   * running total is the headline figure.
+   */
+  series: { granularity: Granularity; buckets: SeriesBucket[]; recurring: number }
   categories: CategoryRow[]
   merchants: MerchantRow[]
   recurring: { payments: RecurringPayment[]; monthlyTotal: number; cancelled: CancelledPayment[] }
@@ -239,8 +247,9 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const recurringIds = new Set(recurring.chargeIds)
   const dayToDay = currentSpends.filter((t) => !recurringIds.has(t.id))
   const series = {
-    ...buildSeries(window, asOf, dayToDay),
-    excludedRecurring: sum(currentSpends.filter((t) => recurringIds.has(t.id)).map(spendOf)),
+    granularity: window.granularity,
+    buckets: buildSeries(window, asOf, transactions, comparable),
+    recurring: sum(currentSpends.filter((t) => recurringIds.has(t.id)).map(spendOf)),
   }
   const categories = buildCategories(currentSpends, previousSpends, spent, comparable)
   // Debit orders already have their own list; merchants is about where purchases happen.
@@ -273,31 +282,42 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   return dashboard
 }
 
-function buildSeries(window: PeriodWindow, asOf: IsoDate, spends: Transaction[]) {
+/** The steps of a chart range: days, Monday-start weeks clipped to the range, or months. */
+function bucketsFor(range: DateRange, granularity: Granularity, asOf: IsoDate): SeriesBucket[] {
   const buckets: SeriesBucket[] = []
-  const { chart, granularity } = window
+  const bucket = (key: string, label: string, from: IsoDate, to: IsoDate): SeriesBucket => ({
+    key,
+    label,
+    from,
+    to,
+    spent: 0,
+    count: 0,
+    future: from > asOf,
+    total: null,
+    previous: null,
+  })
 
   if (granularity === 'day') {
-    for (let day = chart.from; day <= chart.to; day = addDays(day, 1)) {
-      buckets.push({ key: day, label: String(dayOfMonth(day)), from: day, to: day, spent: 0, count: 0, future: day > asOf })
-    }
+    for (let day = range.from; day <= range.to; day = addDays(day, 1)) buckets.push(bucket(day, String(dayOfMonth(day)), day, day))
   } else if (granularity === 'week') {
-    // Monday-start weeks, clipped to the period so the first and last can be short.
-    let start = addDays(chart.from, -weekday(chart.from))
-    while (start <= chart.to) {
-      const from = start < chart.from ? chart.from : start
+    let start = addDays(range.from, -weekday(range.from))
+    while (start <= range.to) {
+      const from = start < range.from ? range.from : start
       const end = addDays(start, 6)
-      const to = end > chart.to ? chart.to : end
-      buckets.push({ key: from, label: formatDay(from), from, to, spent: 0, count: 0, future: false })
+      buckets.push(bucket(from, formatDay(from), from, end > range.to ? range.to : end))
       start = addDays(start, 7)
     }
   } else {
-    for (const month of monthsBetween(chart.from, chart.to)) {
+    for (const month of monthsBetween(range.from, range.to)) {
       const from = `${month}-01`
-      buckets.push({ key: month, label: formatMonthShort(month), from, to: endOfMonth(from), spent: 0, count: 0, future: false })
+      buckets.push(bucket(month, formatMonthShort(month), from, endOfMonth(from)))
     }
   }
+  return buckets
+}
 
+/** Adds each spend to its step and returns the running total at the end of every step. */
+function fill(buckets: SeriesBucket[], spends: Transaction[]) {
   for (const t of spends) {
     const bucket = buckets.find((b) => t.date >= b.from && t.date <= b.to)
     if (bucket) {
@@ -305,10 +325,33 @@ function buildSeries(window: PeriodWindow, asOf: IsoDate, spends: Transaction[])
       bucket.count += 1
     }
   }
+  let running = 0
+  return buckets.map((b) => (running += b.spent))
+}
 
-  const elapsed = buckets.filter((b) => !b.future)
-  const average = elapsed.length ? Math.round(sum(elapsed.map((b) => b.spent)) / elapsed.length) : 0
-  return { granularity, buckets, average }
+/**
+ * The period step by step with its running total, and the period before's
+ * running total at the same step. Month-to-date compares with the whole of
+ * last month, so the line for the days still to come shows where it ended.
+ */
+function buildSeries(window: PeriodWindow, asOf: IsoDate, transactions: Transaction[], comparable: boolean) {
+  const spends = transactions.filter(isSpend)
+  const within = (range: DateRange) => spends.filter((t) => inRange(t.date, range))
+
+  const buckets = bucketsFor(window.chart, window.granularity, asOf)
+  const totals = fill(buckets, within(window.range))
+
+  // Day-by-day periods are single months: compare with the whole month before.
+  const previousRange =
+    window.granularity === 'day' ? { from: window.previous.from, to: endOfMonth(window.previous.from) } : window.previous
+  const before = bucketsFor(previousRange, window.granularity, previousRange.to)
+  const previousTotals = comparable ? fill(before, within(previousRange)) : []
+
+  return buckets.map((b, i) => ({
+    ...b,
+    total: b.future ? null : (totals[i] ?? null),
+    previous: previousTotals[i] ?? null,
+  }))
 }
 
 function totalsByCategory(spends: Transaction[]) {

@@ -17,9 +17,10 @@ const SECTIONS = [
 type Section = (typeof SECTIONS)[number]['id']
 
 /**
- * Two columns with room to breathe: the period's one number and its story on
- * the left, the note that matters and where the money went on the right.
- * Phones show one at a time.
+ * Two columns with room to breathe: the period's one number, its chart and the
+ * plan on the left; the note that matters and where the money went on the
+ * right. Both are as tall as their content, so the page ends where the data
+ * does. Phones show one at a time.
  */
 function OverviewPage() {
   const dashboard = useDashboard()
@@ -46,7 +47,7 @@ function OverviewPage() {
         {...(wide ? {} : { role: 'tabpanel', id: 'overview-panel', 'aria-labelledby': `overview-tab-${section}` })}
         className="min-h-0 flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
       >
-        <SpendLead {...props} className={`lg:border-r lg:border-border-light ${only('summary')}`} />
+        <SpendLead {...props} className={only('summary')} />
         <Glance {...props} className={only('details')} />
       </div>
     </div>

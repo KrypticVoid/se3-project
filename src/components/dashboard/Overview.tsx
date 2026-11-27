@@ -21,7 +21,7 @@ const FIRST_ROWS = 5
 /** A quiet section label, with an optional action at the end of the line. */
 function PaneHeading({ id, children, action }: { id?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex min-h-9 shrink-0 items-center justify-between gap-3">
+    <div className="flex min-h-8 shrink-0 items-center justify-between gap-3">
       <h2 id={id} className="pane-title">
         {children}
       </h2>
@@ -33,12 +33,12 @@ function PaneHeading({ id, children, action }: { id?: string; children: ReactNod
 /** "13% more than the same days last month": the words carry the meaning, the colour only echoes it. */
 function ChangeSentence({ d }: { d: Dashboard }) {
   const change = d.totals.spent.change
-  if (change === null) return <p className="mt-3 text-base text-foreground-muted">Nothing earlier to compare with yet.</p>
+  if (change === null) return <p className="mt-2 text-base text-foreground-muted">Nothing earlier to compare with yet.</p>
   const against = d.period === 'this-month' ? 'the same days last month' : d.window.previousLabel
-  if (Math.abs(change) < 0.005) return <p className="mt-3 text-base text-foreground-secondary">About the same as {against}.</p>
+  if (Math.abs(change) < 0.005) return <p className="mt-2 text-base text-foreground-secondary">About the same as {against}.</p>
   const up = change > 0
   return (
-    <p className="mt-3 text-base text-foreground-secondary">
+    <p className="mt-2 text-base text-foreground-secondary">
       <span className={`font-medium ${up ? 'text-danger-text' : 'text-success-text'}`}>
         {formatPercent(Math.abs(change))} {up ? 'more' : 'less'}
       </span>{' '}
@@ -48,10 +48,18 @@ function ChangeSentence({ d }: { d: Dashboard }) {
 }
 
 /**
- * The summary column: one number, one sentence about it, three quiet figures,
- * and spending over time. Everything else lives one tap away.
+ * Height of the chart (and of its table view). Fixed rather than stretched to
+ * fill the column: a column chart reads best wider than tall, and the page
+ * ends where the data does.
  */
-export function SpendLead({ dashboard: d, className = '' }: PaneProps) {
+const CHART_HEIGHT = 'h-44 sm:h-52 lg:h-56 lg:short:h-40'
+
+/**
+ * The summary column: one number with a sentence about it and three quiet
+ * figures beside it, spending over time, and the plan in a line. Everything
+ * else lives one tap away.
+ */
+export function SpendLead({ dashboard: d, period, className = '' }: PaneProps) {
   const [asTable, setAsTable] = useState(false)
   const total = d.totals.spent.current
   const recurring = Math.min(d.series.excludedRecurring, total)
@@ -64,26 +72,30 @@ export function SpendLead({ dashboard: d, className = '' }: PaneProps) {
   const chartTitle = `Day-to-day spending each ${unit}`
 
   return (
-    <section aria-labelledby="lead-title" className={`scroll-area min-h-0 flex-col pt-1 pb-6 lg:pt-3 lg:pb-8 ${PAD} ${className}`}>
-      <PaneHeading id="lead-title">Spent, {d.window.label}</PaneHeading>
-      <p className="num mt-1 font-display text-[3.25rem] leading-none font-normal tracking-tight text-ink sm:text-[4.25rem] sm:short:text-[3.5rem]">
-        {formatMoneyWhole(total)}
-      </p>
-      <ChangeSentence d={d} />
-      {recurring > 0 && (
-        <p className="mt-1 text-sm text-foreground-muted">Including {formatMoneyWhole(recurring)} in recurring payments.</p>
-      )}
+    <section aria-labelledby="lead-title" className={`scroll-area min-h-0 flex-col pb-6 lg:pb-8 lg:short:pb-5 ${PAD} ${className}`}>
+      {/* The figure and its sentence, with the three quiet figures beside them when there's room (below when not). */}
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        <div className="min-w-0">
+          <PaneHeading id="lead-title">Spent, {d.window.label}</PaneHeading>
+          <p className="num font-display text-[3rem] leading-none font-normal tracking-tight text-ink sm:text-[3.75rem] sm:short:text-[3.25rem]">
+            {formatMoneyWhole(total)}
+          </p>
+          <ChangeSentence d={d} />
+          {recurring > 0 && (
+            <p className="mt-0.5 text-sm text-foreground-muted">Including {formatMoneyWhole(recurring)} in recurring payments.</p>
+          )}
+        </div>
+        <dl className="flex gap-x-8">
+          {stats.map((s) => (
+            <div key={s.label} className="min-w-0">
+              <dt className="text-sm whitespace-nowrap text-foreground-muted">{s.label}</dt>
+              <dd className="num mt-0.5 text-lg whitespace-nowrap text-ink">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
 
-      <dl className="mt-7 flex shrink-0 flex-wrap gap-x-10 gap-y-4 short:mt-5">
-        {stats.map((s) => (
-          <div key={s.label} className="min-w-0">
-            <dt className="text-sm text-foreground-muted">{s.label}</dt>
-            <dd className="num mt-0.5 text-lg text-ink">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="mt-9 flex min-h-0 flex-1 flex-col short:mt-6">
+      <div className="mt-7 flex shrink-0 flex-col short:mt-5">
         <PaneHeading
           action={
             <button
@@ -107,7 +119,7 @@ export function SpendLead({ dashboard: d, className = '' }: PaneProps) {
           )}
         </PaneHeading>
         {asTable ? (
-          <div className="scroll-area mt-2 max-h-80 min-h-0 flex-1 lg:max-h-none">
+          <div className={`scroll-area mt-1 ${CHART_HEIGHT}`}>
             <table className="w-full text-sm">
               <caption className="sr-only">
                 {chartTitle}, {d.window.label}
@@ -141,7 +153,7 @@ export function SpendLead({ dashboard: d, className = '' }: PaneProps) {
             </table>
           </div>
         ) : (
-          <div className="mt-3 h-56 min-h-0 w-full lg:h-auto lg:flex-1">
+          <div className={`mt-2 w-full ${CHART_HEIGHT}`}>
             <SpendColumns
               buckets={d.series.buckets}
               average={d.series.average}
@@ -151,20 +163,21 @@ export function SpendLead({ dashboard: d, className = '' }: PaneProps) {
           </div>
         )}
       </div>
+
+      <PlanLine dashboard={d} period={period} />
     </section>
   )
 }
 
 /**
  * The details column, in reading order: the one note that matters most (the
- * rest folded away), where the money went, and the plan in a sentence.
+ * rest folded away), then where the money went.
  */
 export function Glance({ dashboard: d, period, className = '' }: PaneProps) {
   return (
-    <div className={`scroll-area min-h-0 flex-col gap-9 pt-1 pb-6 lg:pt-3 lg:pb-8 short:gap-7 ${PAD} ${className}`}>
+    <div className={`scroll-area min-h-0 flex-col gap-7 pb-6 lg:pb-8 short:gap-6 lg:short:pb-5 ${PAD} ${className}`}>
       <Notes dashboard={d} period={period} />
       <WhereItWent dashboard={d} period={period} />
-      <PlanLine dashboard={d} period={period} />
     </div>
   )
 }
@@ -179,10 +192,10 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
   const tone = TONE[insight.tone]
   return (
     <div className="flex gap-3">
-      <Icon name={tone.icon} className={`mt-1 size-4 shrink-0 ${tone.className}`} title={tone.label} />
+      <Icon name={tone.icon} className={`mt-0.5 size-4 shrink-0 ${tone.className}`} title={tone.label} />
       <div className="min-w-0">
         <p className="text-[0.9375rem] leading-snug font-medium text-ink">{insight.title}</p>
-        <p className="mt-1 text-sm leading-relaxed text-foreground-secondary">
+        <p className="mt-0.5 text-sm leading-relaxed text-foreground-secondary">
           {insight.body}{' '}
           {insight.category && (
             <Link
@@ -199,44 +212,48 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
   )
 }
 
-/** The most important note on a frosted panel; the others wait behind "more notes". */
+/** The most important note on a frosted panel; the others wait behind "more notes" on the title line. */
 function Notes({ dashboard: d, period }: PaneProps) {
   const [open, setOpen] = useState(false)
   const moreId = useId()
   const [first, ...rest] = d.insights
 
   return (
-    <section aria-labelledby="notes-title" className="glass shrink-0 px-5 py-4">
-      <h2 id="notes-title" className="pane-title">
+    <section aria-labelledby="notes-title" className="glass shrink-0 px-5 pt-2.5 pb-4">
+      <PaneHeading
+        id="notes-title"
+        action={
+          rest.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={moreId}
+              onClick={() => setOpen((v) => !v)}
+              className="-mr-1 inline-flex min-h-8 items-center gap-1 rounded-control px-1 text-sm font-medium text-accent-text hover:underline"
+            >
+              {open ? 'Show less' : `${rest.length} more ${rest.length === 1 ? 'note' : 'notes'}`}
+              <Icon name="chevron-down" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          )
+        }
+      >
         Worth knowing
-      </h2>
+      </PaneHeading>
       {!first ? (
-        <p className="mt-2 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
+        <p className="mt-1 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
       ) : (
         <>
-          <div className="mt-3">
+          <div className="mt-1.5">
             <InsightItem insight={first} period={period} />
           </div>
           {rest.length > 0 && (
-            <>
-              <ul id={moreId} hidden={!open} className="mt-4 flex flex-col gap-4 border-t border-border-light pt-4">
-                {rest.map((insight) => (
-                  <li key={insight.id}>
-                    <InsightItem insight={insight} period={period} />
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={moreId}
-                onClick={() => setOpen((v) => !v)}
-                className="mt-3 inline-flex min-h-8 items-center gap-1 text-sm font-medium text-accent-text hover:underline"
-              >
-                {open ? 'Show less' : `${rest.length} more ${rest.length === 1 ? 'note' : 'notes'}`}
-                <Icon name="chevron-down" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-              </button>
-            </>
+            <ul id={moreId} hidden={!open} className="mt-3.5 flex flex-col gap-3.5 border-t border-border-light pt-3.5">
+              {rest.map((insight) => (
+                <li key={insight.id}>
+                  <InsightItem insight={insight} period={period} />
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}
@@ -257,25 +274,30 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
 
   return (
     <section aria-labelledby="where-title" className="flex shrink-0 flex-col">
-      <PaneHeading id="where-title">Where it went</PaneHeading>
-      <TabList
-        variant="pill"
-        idPrefix="breakdown"
-        label="Breakdown"
-        className="mt-1 shrink-0 self-start"
-        value={tab}
-        onChange={(next) => {
-          setTab(next)
-          setAll(false)
-        }}
-        tabs={[
-          { id: 'categories', label: 'Categories' },
-          { id: 'merchants', label: 'Merchants' },
-          { id: 'recurring', label: 'Recurring' },
-        ]}
-      />
+      {/* The tabs share the title's line; on a narrow column they drop below it. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="where-title" className="pane-title">
+          Where it went
+        </h2>
+        <TabList
+          variant="pill"
+          idPrefix="breakdown"
+          label="Breakdown"
+          className="shrink-0"
+          value={tab}
+          onChange={(next) => {
+            setTab(next)
+            setAll(false)
+          }}
+          tabs={[
+            { id: 'categories', label: 'Categories' },
+            { id: 'merchants', label: 'Merchants' },
+            { id: 'recurring', label: 'Recurring' },
+          ]}
+        />
+      </div>
 
-      <div {...tabPanel('breakdown', tab)} className="mt-3">
+      <div {...tabPanel('breakdown', tab)} className="mt-2">
         {tab === 'categories' &&
           (d.categories.length === 0 ? (
             <EmptyState illustration="receipt" title="No spending yet" />
@@ -286,18 +308,20 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
                   <Link
                     to="/dashboard/transactions"
                     search={{ period, category: row.category }}
-                    className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5 rounded-control px-2 py-2 hover:bg-glass"
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-control px-2 py-1.5 hover:bg-glass"
                   >
-                    <CategoryIcon category={row.category} className="row-span-2 size-8" />
-                    <span className="truncate text-[0.9375rem] text-foreground">{CATEGORY_LABELS[row.category]}</span>
+                    <CategoryIcon category={row.category} className="row-span-2 size-7" />
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="truncate text-[0.9375rem] text-foreground">{CATEGORY_LABELS[row.category]}</span>
+                      <span className="num shrink-0 text-xs text-foreground-muted">{formatPercent(row.share)}</span>
+                    </span>
                     <span className="num text-right text-[0.9375rem] text-ink">{formatMoneyWhole(row.spent)}</span>
-                    <span className="h-1 rounded-full bg-chart-track" aria-hidden="true">
+                    <span className="col-span-2 mt-1 h-1 rounded-full bg-chart-track" aria-hidden="true">
                       <span
                         className="block h-full rounded-full bg-chart-bar"
                         style={{ width: `${Math.max(1.5, (row.spent / maxCategory) * 100)}%` }}
                       />
                     </span>
-                    <span className="num text-right text-xs text-foreground-muted">{formatPercent(row.share)}</span>
                   </Link>
                 </li>
               ))}
@@ -310,7 +334,7 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
           ) : (
             <ol className="flex flex-col">
               {d.merchants.slice(0, shown).map((m) => (
-                <li key={m.merchant} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-2">
+                <li key={m.merchant} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1.5">
                   <span className="truncate text-[0.9375rem] text-foreground">
                     {m.merchant}{' '}
                     <span className="text-sm text-foreground-muted">
@@ -318,7 +342,7 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
                     </span>
                   </span>
                   <span className="num text-right text-[0.9375rem] text-ink">{formatMoneyWhole(m.spent)}</span>
-                  <span className="col-span-2 h-1 rounded-full bg-chart-track" aria-hidden="true">
+                  <span className="col-span-2 mt-1 h-1 rounded-full bg-chart-track" aria-hidden="true">
                     <span className="block h-full rounded-full bg-chart-bar" style={{ width: `${Math.max(2, (m.spent / maxMerchant) * 100)}%` }} />
                   </span>
                 </li>
@@ -336,11 +360,11 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
               </p>
               <ul className="mt-1 flex flex-col">
                 {d.recurring.payments.slice(0, shown).map((p) => (
-                  <li key={p.merchant} className="flex items-center gap-3 py-2">
-                    <CategoryIcon category={p.category} className="size-8" />
+                  <li key={p.merchant} className="flex items-center gap-3 py-1.5">
+                    <CategoryIcon category={p.category} className="size-7" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[0.9375rem] text-foreground">{p.merchant}</p>
-                      <p className="text-sm text-foreground-muted">
+                      <p className="truncate text-[0.9375rem] leading-snug text-foreground">{p.merchant}</p>
+                      <p className="text-sm leading-snug text-foreground-muted">
                         Next {formatWeekday(p.nextDate)}
                         {p.previousAmount !== null && <span className="text-warning-text"> · was {formatMoneyWhole(p.previousAmount)}</span>}
                       </p>
@@ -357,7 +381,7 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
             type="button"
             aria-expanded={all}
             onClick={() => setAll((v) => !v)}
-            className="mt-2 inline-flex min-h-8 items-center gap-1 text-sm font-medium text-accent-text hover:underline"
+            className="mt-1 inline-flex min-h-8 items-center gap-1 text-sm font-medium text-accent-text hover:underline"
           >
             {all ? 'Show fewer' : `Show all ${total}`}
             <Icon name="chevron-down" className={`size-4 transition-transform ${all ? 'rotate-180' : ''}`} />
@@ -368,7 +392,7 @@ function WhereItWent({ dashboard: d, period }: PaneProps) {
   )
 }
 
-/** Budgets and goals in one sentence, with the full plan a link away. */
+/** Budgets and goals in a sentence under the chart, with the full plan a link away. */
 function PlanLine({ dashboard: d }: PaneProps) {
   const active = d.budgets.rows.filter((r) => r.phase === 'active')
   const over = active.filter((r) => r.status === 'over').length
@@ -388,7 +412,7 @@ function PlanLine({ dashboard: d }: PaneProps) {
   if (goal) parts.push(`${goal.goal.name} is ${formatPercent(goal.progress)} of the way there`)
 
   return (
-    <section aria-labelledby="plan-title" className="shrink-0">
+    <section aria-labelledby="plan-title" className="mt-6 shrink-0 border-t border-border-light pt-3 short:mt-5">
       <PaneHeading
         id="plan-title"
         action={
@@ -399,7 +423,7 @@ function PlanLine({ dashboard: d }: PaneProps) {
       >
         Your plan
       </PaneHeading>
-      <p className="mt-1 text-[0.9375rem] leading-relaxed text-foreground-secondary">
+      <p className="text-[0.9375rem] leading-relaxed text-foreground-secondary">
         {parts.length ? `${parts.join('. ')}.` : 'Set a budget or a savings goal, and we’ll track it as you spend.'}
       </p>
     </section>

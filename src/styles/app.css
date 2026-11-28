@@ -85,6 +85,8 @@
 
 /* Short screens (small laptops, landscape tablets): tighter vertical rhythm so the data keeps its room. */
 @custom-variant short (@media (max-height: 820px));
+/* Windows with height to spare for extras such as the site footer inside the app. */
+@custom-variant tall (@media (min-height: 1020px));
 
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

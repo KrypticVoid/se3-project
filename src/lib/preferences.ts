@@ -7,10 +7,17 @@ import { periodSchema, type Period } from './spending/schema'
 
 const KEY = 'orora.prefs'
 
-/** `shortcuts`: the single-key N shortcut for adding a transaction (WCAG 2.1.4 needs an off switch). */
-export type Preferences = { defaultPeriod: Period; shortcuts: boolean }
+/** How many transactions a page of the table shows; a short page by default, so the list doesn't run off the screen. */
+export const ROWS_PER_PAGE = [10, 25, 50] as const
+export type RowsPerPage = (typeof ROWS_PER_PAGE)[number]
 
-const DEFAULTS: Preferences = { defaultPeriod: DEFAULT_PERIOD, shortcuts: true }
+/**
+ * `shortcuts`: the single-key N shortcut for adding a transaction (WCAG 2.1.4 needs an off switch).
+ * `rowsPerPage`: the transactions table's page size, as last chosen under the table.
+ */
+export type Preferences = { defaultPeriod: Period; shortcuts: boolean; rowsPerPage: RowsPerPage }
+
+const DEFAULTS: Preferences = { defaultPeriod: DEFAULT_PERIOD, shortcuts: true, rowsPerPage: 10 }
 const listeners = new Set<() => void>()
 let cached: Preferences | null = null
 
@@ -22,6 +29,7 @@ function read(): Preferences {
     cached = {
       defaultPeriod: period.success ? period.data : DEFAULTS.defaultPeriod,
       shortcuts: typeof raw.shortcuts === 'boolean' ? raw.shortcuts : DEFAULTS.shortcuts,
+      rowsPerPage: ROWS_PER_PAGE.find((n) => n === raw.rowsPerPage) ?? DEFAULTS.rowsPerPage,
     }
   } catch {
     cached = DEFAULTS

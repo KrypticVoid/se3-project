@@ -6,11 +6,11 @@ import { EmptyState } from '~/components/dashboard/parts'
 import { CategoryIcon, Icon } from '~/components/ui/Icon'
 import { Select } from '~/components/ui/Select'
 import { useSafeAction, useToast } from '~/components/ui/Toast'
-import { useElementSize } from '~/hooks/useElementSize'
 import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { useDashboard, useSpending } from '~/hooks/useSpending'
 import { formatDay, formatWeekday } from '~/lib/dates'
 import { formatCount, formatMoneyWhole, formatSignedMoney } from '~/lib/money'
+import { ROWS_PER_PAGE, setPreferences, usePreferences, type RowsPerPage } from '~/lib/preferences'
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -41,9 +41,6 @@ export const Route = createFileRoute('/dashboard/transactions')({
   component: TransactionsPage,
 })
 
-/** Fixed row heights let the table work out exactly how many rows fit. */
-const ROW_HEIGHT = { table: 54, list: 72 }
-
 /** Older entries stored "Added by you" as their note; the badge already says that. */
 const showDescription = (t: DashboardTransaction) =>
   Boolean(t.description) && !(t.source === 'manual' && /^added by you$/i.test(t.description ?? ''))
@@ -67,9 +64,7 @@ function TransactionsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const wide = useMediaQuery('(min-width: 768px)')
-  const [bodyRef, { height }] = useElementSize<HTMLDivElement>()
-  // The header row's real height (taller with touch-size controls), so the row maths is exact.
-  const headHeight = bodyRef.current?.querySelector('thead')?.getBoundingClientRect().height ?? 40
+  const { rowsPerPage } = usePreferences()
   const { q = '', category, flow, account, source, sort = 'date', dir = 'desc', page = 1 } = search
   const [query, setQuery] = useState(q)
 
@@ -109,8 +104,8 @@ function TransactionsPage() {
     return [...list].sort((a, b) => factor * compare[sort](a, b))
   }, [d.transactions, query, category, flow, account, source, sort, dir])
 
-  // As many rows as the space allows; recomputed when the window resizes.
-  const pageSize = Math.max(3, Math.floor((height - (wide ? headHeight : 0)) / (wide ? ROW_HEIGHT.table : ROW_HEIGHT.list)))
+  // A short page by default (the customer can choose a longer one), so the list ends well before the bottom of a tall screen.
+  const pageSize = rowsPerPage
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const current = Math.min(page, pages)
   const first = (current - 1) * pageSize
@@ -132,7 +127,8 @@ function TransactionsPage() {
   }
 
   return (
-    <section aria-labelledby="transactions-title" className="flex min-h-0 flex-1 flex-col border-t border-border-light">
+    // As tall as its rows, not the screen; a page that's longer than the space scrolls inside, under a header that stays put.
+    <section aria-labelledby="transactions-title" className="flex min-h-0 flex-col border-t border-border-light">
       <h2 id="transactions-title" className="sr-only">
         Transactions, {d.window.label}
       </h2>
@@ -146,18 +142,21 @@ function TransactionsPage() {
           <>
             <FilterSelect
               label="Category"
+              width="lg:w-40 xl:w-44"
               value={category ?? ''}
               onChange={(v) => update({ category: v ? categorySchema.parse(v) : undefined })}
               options={[{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
             />
             <FilterSelect
               label="Type"
+              width="lg:w-40"
               value={flow ?? ''}
               onChange={(v) => update({ flow: (v || undefined) as typeof flow })}
               options={[{ value: '', label: 'All types' }, ...Object.entries(FLOW_LABELS).map(([value, label]) => ({ value, label }))]}
             />
             <FilterSelect
               label="Account"
+              width="lg:w-44 xl:w-52"
               value={account ?? ''}
               onChange={(v) => update({ account: v || undefined })}
               options={[
@@ -167,6 +166,7 @@ function TransactionsPage() {
             />
             <FilterSelect
               label="Source"
+              width="lg:w-40"
               value={source ?? ''}
               onChange={(v) => update({ source: (v || undefined) as typeof source })}
               options={[
@@ -179,7 +179,7 @@ function TransactionsPage() {
         }
       />
 
-      <div ref={bodyRef} tabIndex={-1} className="scroll-area min-h-0 flex-1 focus-visible:outline-offset-[-3px]" aria-label="Transactions list">
+      <div tabIndex={-1} className="scroll-area min-h-0 focus-visible:outline-offset-[-3px]" aria-label="Transactions list">
         {visible.length === 0 ? (
           <EmptyState
             illustration="magnifier"
@@ -217,7 +217,16 @@ function TransactionsPage() {
             </span>
           )}
         </p>
-        {pages > 1 && <Pager current={current} pages={pages} onPage={(p) => update({ page: p > 1 ? p : undefined })} />}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <RowsPerPageSelect
+            value={rowsPerPage}
+            onChange={(next) => {
+              setPreferences({ rowsPerPage: next })
+              update({})
+            }}
+          />
+          {pages > 1 && <Pager current={current} pages={pages} onPage={(p) => update({ page: p > 1 ? p : undefined })} />}
+        </div>
       </footer>
     </section>
   )
@@ -240,13 +249,16 @@ function Filters({
   return (
     <div className="relative shrink-0 border-b border-border-light px-4 py-3 sm:px-6 lg:px-9">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-48 flex-1">
+        {/* A set width (not "whatever's left"), so nothing after it moves when filters change. */}
+        <label className="relative min-w-48 flex-1 lg:w-48 lg:flex-none xl:w-72">
           <span className="sr-only">Search transactions</span>
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-muted" />
           <input
             type="search"
             className="field-input min-h-10 py-2 pr-9 pl-9"
-            placeholder="Search merchant, category or amount"
+            placeholder="Search"
+            aria-description="Matches the merchant, category, note or amount"
+            title="Search by merchant, category, note or amount"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
           />
@@ -266,7 +278,8 @@ function Filters({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="dialog"
-          className="btn btn-secondary min-h-10 px-3 text-sm lg:hidden"
+          // A set width, so the count appearing doesn't squeeze the search box.
+          className="btn btn-secondary min-h-10 w-[7.5rem] justify-center px-3 text-sm lg:hidden"
         >
           <Icon name="filter" className="size-4" />
           Filters
@@ -274,11 +287,18 @@ function Filters({
             <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4 text-on-accent">{activeCount}</span>
           )}
         </button>
-        {activeCount > 0 && (
-          <button type="button" onClick={onClear} className="btn btn-ghost min-h-10 px-3 text-sm">
-            Clear
-          </button>
-        )}
+        {/* Always laid out on large screens, and only shown with something to clear, so its arrival
+            doesn't push anything. Phones clear from the Filters dialog instead. */}
+        <button
+          type="button"
+          onClick={onClear}
+          disabled={activeCount === 0}
+          aria-hidden={activeCount === 0}
+          tabIndex={activeCount === 0 ? -1 : undefined}
+          className={`btn btn-ghost hidden min-h-10 px-3 text-sm lg:inline-flex ${activeCount === 0 ? 'lg:invisible' : ''}`}
+        >
+          Clear
+        </button>
       </div>
       <Dialog open={open} onClose={() => setOpen(false)} title="Filter transactions">
         <DialogBody>
@@ -299,13 +319,16 @@ function Filters({
   )
 }
 
+/** A filter dropdown with a set width on large screens, so picking a longer option doesn't move the others. */
 function FilterSelect({
   label,
+  width,
   value,
   onChange,
   options,
 }: {
   label: string
+  width: string
   value: string
   onChange: (value: string) => void
   options: { value: string; label: string }[]
@@ -316,8 +339,26 @@ function FilterSelect({
       value={value}
       onChange={onChange}
       options={options}
-      className={`min-h-10 py-2 text-sm lg:w-auto lg:max-w-44 ${value ? 'border-accent font-semibold text-accent-text' : ''}`}
+      className={`min-h-10 py-2 text-sm ${width} ${value ? 'border-accent text-accent-text' : ''}`}
     />
+  )
+}
+
+/** "Rows per page" under the table; the choice is remembered on this device. */
+function RowsPerPageSelect({ value, onChange }: { value: RowsPerPage; onChange: (value: RowsPerPage) => void }) {
+  return (
+    <div className="flex items-center gap-2 text-sm text-foreground-secondary">
+      {/* The control carries the name itself, so screen readers hear it once. */}
+      <span aria-hidden="true">Rows per page</span>
+      <Select
+        aria-label="Rows per page"
+        size="sm"
+        value={String(value)}
+        onChange={(next) => onChange(ROWS_PER_PAGE.find((n) => String(n) === next) ?? 10)}
+        options={ROWS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
+        className="num min-h-9 w-[4.75rem] py-1.5 text-sm"
+      />
+    </div>
   )
 }
 

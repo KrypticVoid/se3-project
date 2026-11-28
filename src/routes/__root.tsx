@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
+import { SiteFooter } from '~/components/app/SiteFooter'
 import Illustration from '~/components/ui/Illustration'
 import { themeInitScript } from '~/lib/theme'
 
@@ -72,7 +73,7 @@ function RootLayout() {
   if (pathname.startsWith('/dashboard')) return <Outlet />
   return (
     // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll.
-    <div className="aurora grid h-dvh grid-rows-[auto_1fr] overflow-hidden">
+    <div className="aurora grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -81,6 +82,8 @@ function RootLayout() {
       <main id="main" className="relative min-h-0 min-w-0 overflow-hidden">
         <Outlet />
       </main>
+      {/* Same width as the public header, so the two line up. */}
+      <SiteFooter frame="max-w-7xl px-3 sm:px-5 lg:px-6" />
     </div>
   )
 }

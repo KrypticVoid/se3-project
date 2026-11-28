@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
+import { SiteFooter } from '~/components/app/SiteFooter'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { useQuickAdd } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
@@ -37,6 +38,8 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
       <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-clip outline-none">
         {children}
       </main>
+      {/* Large screens with height to spare; phones have the bottom bar there instead. */}
+      <SiteFooter signedIn className="hidden lg:tall:block" />
       <BottomNav />
     </div>
   )

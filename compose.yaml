@@ -1,0 +1,16 @@
+# Run the production build locally:  docker compose up --build  ->  http://localhost:3000
+# Put ORORA_VAULT_SECRET in .env first (copy .env.example; generate with `openssl rand -base64 48`).
+services:
+  orora:
+    build:
+      context: .
+      args:
+        VITE_ENABLE_MSW: ${VITE_ENABLE_MSW:-true}
+    image: orora:local
+    init: true
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      ORORA_VAULT_SECRET: ${ORORA_VAULT_SECRET:?Set ORORA_VAULT_SECRET in .env (openssl rand -base64 48)}
+      ORORA_VAULT_PREVIOUS_SECRETS: ${ORORA_VAULT_PREVIOUS_SECRETS:-}
+    restart: unless-stopped

@@ -1,0 +1,22 @@
+# Render Blueprint: ORORA as one free Docker web service.
+# In the Render dashboard: New > Blueprint > pick this repository and the branch to deploy.
+#
+# Free services sleep after 15 minutes without visitors and take about a minute to wake.
+# Nothing is lost when they do: each customer's data lives sealed in their own browser.
+services:
+  - type: web
+    name: orora
+    runtime: docker
+    plan: free
+    # Closest Render region to South Africa. It can't be changed after creation.
+    region: frankfurt
+    # Every push to this branch redeploys the site.
+    branch: dev
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # Seals every customer's data. Render generates it once, when the Blueprint is created.
+      # Changing it later makes existing data unreadable; rotate it instead (src/server/README.md).
+      - key: ORORA_VAULT_SECRET
+        generateValue: true

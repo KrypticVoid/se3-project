@@ -53,7 +53,7 @@ function Masthead({ user }: { user: User }) {
       <div className={`${FRAME} grid h-14 grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:short:h-16`}>
         <Link
           to="/dashboard"
-          className="flex items-center gap-2 justify-self-start rounded-control text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl"
+          className="flex min-h-11 items-center gap-2 justify-self-start rounded-control text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl"
         >
           <OroraMark className="h-[1.15em] w-auto shrink-0" />
           ORORA
@@ -183,14 +183,16 @@ function AccountMenu({ user }: { user: User }) {
   )
 }
 
-/** Phone navigation: four destinations with Add in the middle, where the thumb rests. */
+/** Phone navigation: four destinations with Add in the middle, where the thumb rests. The current one sits on a soft pill. */
 function BottomNav() {
   const { openQuickAdd } = useQuickAdd()
   const link =
-    'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-foreground-muted aria-[current=page]:text-accent-text'
+    'group flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-foreground-muted aria-[current=page]:text-accent-text'
   const render = (item: NavItem) => (
     <Link key={item.to} to={item.to} activeOptions={{ exact: item.exact ?? false, includeSearch: false }} className={link}>
-      <Icon name={item.icon} className="size-5" />
+      <span className="flex h-7 w-14 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent-bg">
+        <Icon name={item.icon} className="size-5" />
+      </span>
       {item.short}
     </Link>
   )

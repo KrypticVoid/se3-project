@@ -239,8 +239,13 @@ function AccountList({ accounts }: { accounts: Account[] }) {
     <ul className="mt-3 ml-[3.25rem] flex flex-col gap-1.5">
       {accounts.map((a) => (
         <li key={a.id} className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate text-foreground">
-            {a.name} <span className="text-foreground-muted">· {KIND_LABELS[a.kind]} ·· {a.mask}</span>
+          {/* Phones put the account type and number under the name instead of cutting both off. */}
+          <span className="min-w-0 text-foreground sm:truncate">
+            <span className="block truncate sm:inline">{a.name}</span>{' '}
+            <span className="block truncate text-xs text-foreground-muted sm:inline sm:text-sm">
+              <span className="hidden sm:inline">· </span>
+              {KIND_LABELS[a.kind]} ·· {a.mask}
+            </span>
           </span>
           {a.balance !== null && (
             <span className={`num shrink-0 font-semibold ${a.balance < 0 ? 'text-danger-text' : 'text-ink'}`}>

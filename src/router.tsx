@@ -16,6 +16,9 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    // Phones scroll the whole page in this element (src/routes/dashboard.tsx): each new page starts
+    // at its top, and Back returns to where it was. Other scrolled panels keep their place.
+    scrollToTopSelectors: ['[data-page-scroller]'],
     // Preload route code + loaders on link hover/focus for near-instant navigations.
     defaultPreload: 'intent',
     // Inline scripts the router writes carry the nonce, so a strict CSP lets them run.

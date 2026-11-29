@@ -473,7 +473,7 @@ function QuickAddForm({
               onChange={setAccountId}
               options={d.accounts
                 .filter((a) => a.origin !== 'statement')
-                .map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` }))}
+                .map((a) => ({ value: a.id, label: a.name, detail: `·· ${a.mask}` }))}
             />
           </div>
         )}
@@ -751,7 +751,8 @@ export function Segmented({
   label: string
   value: string
   onChange: (value: string) => void
-  options: { value: string; label: string }[]
+  /** `detail` is a quieter second line, e.g. an account number under its name. */
+  options: { value: string; label: string; detail?: string }[]
 }) {
   const name = useId()
   return (
@@ -759,9 +760,20 @@ export function Segmented({
       <legend className="text-sm font-semibold text-ink">{label}</legend>
       <div className="segmented mt-1 flex w-full">
         {options.map((o) => (
-          <label key={o.value} className="segmented-option flex-1 basis-0 text-center" title={o.label}>
+          <label
+            key={o.value}
+            className={`segmented-option flex-1 basis-0 text-center ${o.detail ? 'py-1.5' : ''}`}
+            title={o.detail ? `${o.label} ${o.detail}` : o.label}
+          >
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            <span className="min-w-0 truncate">{o.label}</span>
+            {o.detail ? (
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate">{o.label}</span>
+                <span className="num truncate text-xs font-normal text-foreground-muted">{o.detail}</span>
+              </span>
+            ) : (
+              <span className="min-w-0 truncate">{o.label}</span>
+            )}
           </label>
         ))}
       </div>

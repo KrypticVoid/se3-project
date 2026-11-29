@@ -1,15 +1,15 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { TabList, tabPanel } from '~/components/ui/Tabs'
-import { useMediaQuery } from '~/hooks/useMediaQuery'
+import { useEffect, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import { EmptyState } from '~/components/dashboard/parts'
-import { BudgetDialog, BudgetItem, GoalDialog, GoalItem, suggestedBudgets } from '~/components/dashboard/Plan'
+import { BudgetDialog, BudgetItem, GoalDialog, GoalItem, PlanGlance, suggestedBudgets } from '~/components/dashboard/Plan'
 import { useQuickAdd } from '~/components/dashboard/QuickAdd'
 import { Icon } from '~/components/ui/Icon'
+import { TabList, tabPanel } from '~/components/ui/Tabs'
 import { useSafeAction, useToast } from '~/components/ui/Toast'
+import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { useDashboard, useSpending } from '~/hooks/useSpending'
-import { formatMonthLong } from '~/lib/dates'
+import { budgetName, type BudgetRow } from '~/lib/spending/insights'
 import type { Budget, Goal } from '~/lib/spending/schema'
 
 export const Route = createFileRoute('/dashboard/budgets')({
@@ -22,6 +22,52 @@ export const Route = createFileRoute('/dashboard/budgets')({
 type BudgetEditor = { budget?: Budget } | null
 type GoalEditor = { goal?: Goal; kind?: 'save' | 'debt' } | null
 
+/** A quiet section label with its actions at the end of the line, as on the overview. */
+function PaneHeading({ id, children, action }: { id: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h2 id={id} className="pane-title">
+        {children}
+      </h2>
+      {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
+    </div>
+  )
+}
+
+const quietButton = 'btn btn-ghost min-h-8 px-2 text-sm whitespace-nowrap'
+
+const ATTENTION: Record<BudgetRow['status'], number> = { over: 0, near: 1, ok: 2 }
+
+/**
+ * The budgets that need attention first, in the order the summary counts them:
+ * over (most over first), then close to the limit, then the rest (fullest
+ * first), with any not started yet at the end.
+ */
+function byAttention(a: BudgetRow, b: BudgetRow) {
+  const rank = (r: BudgetRow) => (r.phase === 'upcoming' ? 3 : ATTENTION[r.status])
+  return rank(a) - rank(b) || (a.status === 'over' ? b.spent - b.limit - (a.spent - a.limit) : b.ratio - a.ratio)
+}
+
+/** The budgets as a grid of rows: two columns when their space is wide enough. */
+function BudgetGrid({ rows, onEdit }: { rows: BudgetRow[]; onEdit: (row: BudgetRow) => void }) {
+  return (
+    <ul className="grid gap-x-8 @min-[34rem]:grid-cols-2">
+      {[...rows].sort(byAttention).map((row) => (
+        <BudgetItem key={row.id} row={row} onEdit={() => onEdit(row)} />
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Budgets & goals, laid out like the overview:
+ *   1. "This month": how the month's budgets are going, in one frosted card.
+ *   2. The budgets on the page (no card), two columns of rows, with the goals
+ *      beside them on a frosted panel, the way the overview's notes sit beside
+ *      its chart.
+ * Each list scrolls inside itself on large screens; phones stack the card and
+ * one list at a time (tabs), all in one column that scrolls inside the page.
+ */
 function PlanPage() {
   const d = useDashboard()
   const { changeBudgets, changeGoals } = useSpending()
@@ -62,138 +108,154 @@ function PlanPage() {
     })
   }
 
-  const accountLabel = (id?: string) => {
-    const account = d.accounts.find((a) => a.id === id)
-    return account ? `${account.name} ·· ${account.mask}` : undefined
+  async function deleteBudget(budget: Budget) {
+    await changeBudgets({ op: 'remove', ids: [budget.id] })
+    notify({
+      message: `Deleted the ${budgetName(budget)} budget`,
+      action: { label: 'Undo', onClick: () => void safely(() => changeBudgets({ op: 'upsert', items: [budget] })) },
+    })
   }
+
+  async function deleteGoal(goal: Goal) {
+    await changeGoals({ op: 'remove', ids: [goal.id] })
+    notify({
+      message: `Deleted the ${goal.name} goal`,
+      action: { label: 'Undo', onClick: () => void safely(() => changeGoals({ op: 'upsert', items: [goal] })) },
+    })
+  }
+
+  const rows = d.budgets.rows
+  const monthly = rows.filter((r) => r.budget.period.kind === 'monthly')
+  const dated = rows.filter((r) => r.budget.period.kind === 'dates')
+  const editBudget = (row: BudgetRow) => setBudgetEditor({ budget: row.budget })
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <TabList
-        idPrefix="plan"
-        label="Budgets or goals"
-        className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
-        value={panel}
-        onChange={setPanel}
-        tabs={[
-          { id: 'budgets', label: `Budgets (${d.budgets.rows.length})` },
-          { id: 'goals', label: `Goals (${d.goals.length})` },
-        ]}
-      />
+      <div className="scroll-area flex min-h-0 flex-1 flex-col gap-6 px-5 pb-6 sm:px-7 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-[clamp(1.75rem,calc(6vh-1.25rem),4.5rem)] lg:overflow-hidden lg:px-10 lg:pb-6 lg:short:gap-y-5 lg:short:pb-4 xl:gap-x-12">
+        <PlanGlance
+          dashboard={d}
+          onSuggest={suggestions.length > 0 ? () => void addSuggested() : undefined}
+          className="shrink-0 lg:col-span-2"
+        />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 border-t border-border-light lg:grid-cols-2 lg:divide-x lg:divide-border-light">
+        <TabList
+          idPrefix="plan"
+          label="Budgets or goals"
+          className="shrink-0 lg:hidden"
+          value={panel}
+          onChange={setPanel}
+          tabs={[
+            { id: 'budgets', label: `Budgets (${rows.length})` },
+            { id: 'goals', label: `Goals (${d.goals.length})` },
+          ]}
+        />
+
         <section
           {...tabPanel('plan', 'budgets', !wide)}
           aria-labelledby="budgets-title"
-          className={`min-h-0 flex-col ${panel === 'budgets' ? 'flex' : 'hidden lg:flex'}`}
+          className={`min-w-0 flex-col lg:min-h-0 lg:pt-2.75 ${panel === 'budgets' ? 'flex' : 'hidden lg:flex'}`}
         >
-          <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-2 sm:px-7 lg:px-10 lg:pt-7">
-            <div>
-              <h2 id="budgets-title" className="font-display text-xl font-bold text-ink">
-                Budgets
-              </h2>
-              <p className="text-sm text-foreground-secondary">
-                {formatMonthLong(d.budgets.month)} · day {d.budgets.day} of {d.budgets.daysInMonth}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              {suggestions.length > 0 && d.budgets.rows.length > 0 && (
-                <button type="button" onClick={() => void addSuggested()} className="btn btn-ghost px-3 text-sm">
-                  <Icon name="sparkle" className="size-4" />
-                  Suggest more
+          <PaneHeading
+            id="budgets-title"
+            action={
+              <>
+                {suggestions.length > 0 && rows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void addSuggested()}
+                    className={quietButton}
+                    title={`Add budgets for ${suggestions.length} more ${suggestions.length === 1 ? 'category' : 'categories'} from your 3-month averages`}
+                  >
+                    <Icon name="sparkle" className="size-4" />
+                    Suggest more
+                  </button>
+                )}
+                <button type="button" onClick={() => setBudgetEditor({})} className={quietButton}>
+                  <Icon name="plus" className="size-4" />
+                  New budget
                 </button>
+              </>
+            }
+          >
+            Budgets
+          </PaneHeading>
+
+          {rows.length === 0 ? (
+            <EmptyState
+              illustration="jar"
+              title="No budgets yet"
+              action={
+                <button type="button" onClick={() => setBudgetEditor({})} className="btn btn-secondary px-4 text-sm">
+                  <Icon name="plus" className="size-4" />
+                  New budget
+                </button>
+              }
+            >
+              Set a monthly limit per category, or a budget for something specific, like a trip.
+            </EmptyState>
+          ) : (
+            // Scrolls inside itself on large screens, fading out at the foot while there's more below.
+            <div className="@container scroll-area -mx-2 mt-1 min-h-0 flex-1 px-2 lg:pb-5 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
+              {dated.length > 0 && monthly.length > 0 && <h3 className="pt-1 text-xs text-foreground-muted">Every month</h3>}
+              <BudgetGrid rows={monthly} onEdit={editBudget} />
+              {dated.length > 0 && (
+                <>
+                  <h3 className={`pt-1 text-xs text-foreground-muted ${monthly.length > 0 ? 'mt-4' : ''}`}>Between dates</h3>
+                  <BudgetGrid rows={dated} onEdit={editBudget} />
+                </>
               )}
-              <button type="button" onClick={() => setBudgetEditor({})} className="btn btn-primary px-3 text-sm">
-                <Icon name="plus" className="size-4" />
-                New budget
-              </button>
             </div>
-          </header>
-          <div className="scroll-area min-h-0 flex-1 px-5 pb-4 sm:px-7 lg:px-10">
-            {d.budgets.rows.length === 0 ? (
-              <EmptyState
-                illustration="jar"
-                title="No budgets yet"
-                action={
-                  suggestions.length > 0 && (
-                    <button type="button" onClick={() => void addSuggested()} className="btn btn-secondary px-4 text-sm">
-                      <Icon name="sparkle" className="size-4" />
-                      Create from my averages
-                    </button>
-                  )
-                }
-              >
-                Set a monthly limit per category, or a budget for something specific, like a trip.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y divide-border-light">
-                {d.budgets.rows.map((row) => (
-                  <BudgetItem
-                    key={row.id}
-                    row={row}
-                    onEdit={() => setBudgetEditor({ budget: row.budget })}
-                    onDelete={() => void safely(() => changeBudgets({ op: 'remove', ids: [row.id] }))}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
+          )}
         </section>
 
         <section
           {...tabPanel('plan', 'goals', !wide)}
           aria-labelledby="goals-title"
-          className={`min-h-0 flex-col ${panel === 'goals' ? 'flex' : 'hidden lg:flex'}`}
+          className={`glass min-w-0 flex-col px-5 pt-2.5 pb-1 lg:max-h-full lg:min-h-0 lg:self-start ${panel === 'goals' ? 'flex' : 'hidden lg:flex'}`}
         >
-          <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-2 sm:px-7 lg:px-10 lg:pt-7">
-            <div>
-              <h2 id="goals-title" className="font-display text-xl font-bold text-ink">
-                Goals
-              </h2>
-              <p className="text-sm text-foreground-secondary">Savings to build and debt to pay down</p>
-            </div>
-            <button type="button" onClick={() => setGoalEditor({})} className="btn btn-primary px-3 text-sm">
-              <Icon name="plus" className="size-4" />
-              New goal
-            </button>
-          </header>
-          <div className="scroll-area min-h-0 flex-1 px-5 pb-4 sm:px-7 lg:px-10">
-            {d.goals.length === 0 ? (
-              <EmptyState
-                illustration="padlock"
-                title="No goals yet"
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <button type="button" onClick={() => setGoalEditor({ kind: 'save' })} className="btn btn-secondary px-4 text-sm">
-                      <Icon name="savings" className="size-4" />
-                      Save up
-                    </button>
-                    <button type="button" onClick={() => setGoalEditor({ kind: 'debt' })} className="btn btn-secondary px-4 text-sm">
-                      <Icon name="debt" className="size-4" />
-                      Pay off debt
-                    </button>
-                  </div>
-                }
-              >
-                Save for something, or track a debt as you pay it off.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y divide-border-light">
-                {d.goals.map((row) => (
-                  <GoalItem
-                    key={row.goal.id}
-                    row={row}
-                    accountLabel={accountLabel(row.goal.accountId)}
-                    onMove={(direction) =>
-                      openQuickAdd({ kind: row.goal.kind === 'save' ? 'saved' : 'debt', goalId: row.goal.id, direction })
-                    }
-                    onEdit={() => setGoalEditor({ goal: row.goal })}
-                    onDelete={() => void safely(() => changeGoals({ op: 'remove', ids: [row.goal.id] }))}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
+          <PaneHeading
+            id="goals-title"
+            action={
+              <button type="button" onClick={() => setGoalEditor({})} className={`${quietButton} -mr-2`}>
+                <Icon name="plus" className="size-4" />
+                New goal
+              </button>
+            }
+          >
+            Goals
+          </PaneHeading>
+
+          {d.goals.length === 0 ? (
+            <EmptyState
+              illustration="padlock"
+              title="No goals yet"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => setGoalEditor({ kind: 'save' })} className="btn btn-secondary px-4 text-sm">
+                    <Icon name="savings" className="size-4" />
+                    Save up
+                  </button>
+                  <button type="button" onClick={() => setGoalEditor({ kind: 'debt' })} className="btn btn-secondary px-4 text-sm">
+                    <Icon name="debt" className="size-4" />
+                    Pay off debt
+                  </button>
+                </div>
+              }
+            >
+              Save for something, or track a debt as you pay it off.
+            </EmptyState>
+          ) : (
+            <ul className="scroll-area -mr-3 mt-1 min-h-0 flex-1 pr-3 lg:pb-3 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
+              {d.goals.map((row) => (
+                <GoalItem
+                  key={row.goal.id}
+                  row={row}
+                  onMove={() => openQuickAdd({ kind: row.goal.kind === 'save' ? 'saved' : 'debt', goalId: row.goal.id, direction: 'toward' })}
+                  onEdit={() => setGoalEditor({ goal: row.goal })}
+                />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -203,6 +265,7 @@ function PlanPage() {
         dashboard={d}
         onClose={() => setBudgetEditor(null)}
         onSave={(budget) => changeBudgets({ op: 'upsert', items: [budget] })}
+        onDelete={deleteBudget}
       />
       <GoalDialog
         open={goalEditor !== null}
@@ -211,6 +274,7 @@ function PlanPage() {
         dashboard={d}
         onClose={() => setGoalEditor(null)}
         onSave={(goal) => changeGoals({ op: 'upsert', items: [goal] })}
+        onDelete={deleteGoal}
       />
     </div>
   )

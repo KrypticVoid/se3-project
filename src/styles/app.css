@@ -715,6 +715,27 @@
         }
     }
 
+    /*
+     * A button that makes its whole row clickable: an overlay covers the row (its
+     * nearest positioned ancestor) and the focus ring is drawn around the row.
+     * Other controls in the row sit above it with `relative z-10`.
+     */
+    .row-action {
+        outline: none;
+    }
+
+    .row-action::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-control);
+    }
+
+    .row-action:focus-visible::after {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 1px;
+    }
+
     /* Frosted panel for the one note that matters most. */
     .glass {
         border: 1px solid var(--color-glass-line);

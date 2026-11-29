@@ -1,8 +1,9 @@
-import { createMiddleware, createStart } from '@tanstack/react-start'
+import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 
-// Global server behaviour: security headers on every response, a size cap on
-// server-function requests, and server-function errors logged on the server
-// but never shown to the browser in raw form.
+// Global server behaviour: security headers on every response, server functions
+// answered only for this site's own pages (CSRF), a size cap on server-function
+// requests, and server-function errors logged on the server but never shown to
+// the browser in raw form.
 
 /** Largest server-function request: a full vault (25 sealed months + settings) is well under this. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -55,6 +56,25 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   return { ...result, response }
 })
 
+/**
+ * Server functions are this site's own RPC endpoints, so they only answer its own
+ * pages: the browser's Sec-Fetch-Site must say same-origin (or, from browsers that
+ * don't send it, the Origin or Referer must be this site). Anything else gets 403.
+ * Defining a start instance switches off Start's built-in copy of this check.
+ */
+const sameOriginServerFns = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === 'serverFn',
+  // Behind an HTTPS proxy (as on Render) this server sees its own URL as http://, so
+  // an https:// Origin would never match it. Accept this host over https too when
+  // the proxy says so. Pages on other sites can't set these headers without a CORS
+  // preflight, which this server never grants, so they still can't pass.
+  origin: (origin, { request }) => {
+    const own = new URL(request.url)
+    const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+    return origin === own.origin || (proto === 'https' && origin === `https://${own.host}`)
+  },
+})
+
 /** Thrown to the browser instead of internal details. */
 export class PublicError extends Error {}
 
@@ -74,6 +94,7 @@ const serverFnErrors = createMiddleware({ type: 'function' }).server(async ({ ne
 })
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [securityHeaders],
+  // The CSRF check runs inside securityHeaders, so a refusal still carries the headers.
+  requestMiddleware: [securityHeaders, sameOriginServerFns],
   functionMiddleware: [serverFnErrors],
 }))

@@ -87,10 +87,13 @@ function TransactionsPage() {
   } = search;
   const [query, setQuery] = useState(q);
 
+  // Same page, new filters or page number: the page handles its own scrolling (see below),
+  // so the router neither jumps to the top nor puts back an old scroll position.
   const update = (patch: Partial<typeof search>) =>
     void navigate({
       search: (prev) => ({ ...prev, page: undefined, ...patch }),
       replace: true,
+      resetScroll: false,
     });
 
   // Results update as you type; the URL catches up after a short pause.
@@ -129,12 +132,29 @@ function TransactionsPage() {
     return [...list].sort((a, b) => factor * compare[sort](a, b));
   }, [d.transactions, query, category, flow, account, source, sort, dir]);
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
   // A short page by default (the customer can choose a longer one), so the list ends well before the bottom of a tall screen.
   const pageSize = rowsPerPage;
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages);
   const first = (current - 1) * pageSize;
   const visible = filtered.slice(first, first + pageSize);
+
+  // A new page starts at its first row, once it has rendered: the list scrolls inside itself on
+  // large screens, and on phones the whole page scrolls, so bring the search bar back to the top.
+  const shownPage = useRef(current);
+  useEffect(() => {
+    if (shownPage.current === current) return;
+    shownPage.current = current;
+    listRef.current?.scrollTo({ top: 0 });
+    const section = sectionRef.current;
+    const scroller = section?.closest<HTMLElement>("[data-page-scroller]");
+    if (!section || !scroller) return;
+    const above = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (above < 0) scroller.scrollTop += above;
+  }, [current]);
   const moneyOut = filtered
     .filter((t) => t.amount < 0 && isSpendingCategory(t.category))
     .reduce((s, t) => s - t.amount, 0);
@@ -172,6 +192,7 @@ function TransactionsPage() {
   return (
     // As tall as its rows, not the screen; a page that's longer than the space scrolls inside, under a header that stays put.
     <section
+      ref={sectionRef}
       aria-labelledby="transactions-title"
       className="flex min-h-0 flex-col border-t border-border-light"
     >
@@ -247,6 +268,7 @@ function TransactionsPage() {
       />
 
       <div
+        ref={listRef}
         tabIndex={-1}
         className="scroll-area min-h-0 focus-visible:outline-offset-[-3px]"
         aria-label="Transactions list"
@@ -300,13 +322,16 @@ function TransactionsPage() {
           )}
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <RowsPerPageSelect
-            value={rowsPerPage}
-            onChange={(next) => {
-              setPreferences({ rowsPerPage: next });
-              update({});
-            }}
-          />
+          {/* Phones keep the default page length: the choice would take a line of its own. */}
+          <div className="hidden sm:block">
+            <RowsPerPageSelect
+              value={rowsPerPage}
+              onChange={(next) => {
+                setPreferences({ rowsPerPage: next });
+                update({});
+              }}
+            />
+          </div>
           {pages > 1 && (
             <Pager
               current={current}
@@ -335,7 +360,8 @@ function Filters({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative shrink-0 border-b border-border-light px-4 py-3 sm:px-6 lg:px-9">
+    // On phones the page scrolls as a whole, so search and filters stay pinned at the top of it.
+    <div className="relative shrink-0 border-b border-border-light px-4 py-3 sm:px-6 lg:px-9 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-page/90 max-lg:backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-2">
         {/* A set width (not "whatever's left"), so nothing after it moves when filters change. */}
         <label className="relative min-w-48 flex-1 lg:w-48 lg:flex-none xl:w-72">

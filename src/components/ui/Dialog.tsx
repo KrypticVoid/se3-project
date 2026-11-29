@@ -17,8 +17,9 @@ type DialogProps = {
  * Modal built on the native <dialog>: focus is trapped and restored by the
  * browser, Escape closes it, and a click that starts and ends on the backdrop
  * closes it too (dragging out of a field doesn't). The panel never outgrows the
- * viewport; its body scrolls inside it. Mark the field that should take focus
- * on open with `data-autofocus`.
+ * viewport; its body scrolls inside it. On phones it's a sheet across the
+ * bottom of the screen, where the thumb already is. Mark the field that should
+ * take focus on open with `data-autofocus`.
  */
 export default function Dialog({ open, onClose, title, description, children, size = 'md', dirty = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -58,12 +59,12 @@ export default function Dialog({ open, onClose, title, description, children, si
         if (event.target === ref.current && pressedBackdrop.current) requestClose()
         pressedBackdrop.current = false
       }}
-      className={`m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay ${
+      className={`m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:max-h-[calc(100dvh-2.5rem)] max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
         size === 'wide' ? 'max-w-xl' : 'max-w-lg'
       }`}
     >
       {open && (
-        <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">
+        <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col max-sm:max-h-[calc(100dvh-2.5rem)]">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-light px-5 py-4">
             <div className="min-w-0">
               <h2 id={titleId} className="font-display text-lg font-bold text-ink">
@@ -104,7 +105,7 @@ export function DialogBody({ children }: { children: ReactNode }) {
 
 export function DialogFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border-light bg-card px-5 py-3">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border-light bg-card px-5 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {children}
     </div>
   )

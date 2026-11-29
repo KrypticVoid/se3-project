@@ -93,6 +93,8 @@ const ACTIVITY_TEXT: Record<Exclude<Activity, null>, string> = {
 
 type PageMeta = {
   title: string
+  /** A shorter title for phones, where the long one would be cut off. */
+  short?: string
   period?: boolean
   needsData: boolean
   /** The page places the period picker itself (the overview, just above its first card) instead of the title row. */
@@ -108,7 +110,7 @@ function greeting(name: string) {
 function pageFor(pathname: string, name: string): PageMeta {
   if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true }
   if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
-  if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', needsData: true }
+  if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', short: 'Accounts', needsData: true }
   if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
   return { title: greeting(name), period: true, needsData: true, ownPeriod: true }
 }
@@ -116,7 +118,9 @@ function pageFor(pathname: string, name: string): PageMeta {
 /**
  * The page: the title, large and close to the masthead in the same place on
  * every page, then the page itself on the same open surface, filling the rest.
- * Pages scroll inside their own sections, never here.
+ * On large screens pages scroll inside their own sections, never here. Phones
+ * scroll the whole page as one column instead, title included, so the content
+ * gets the screen between the masthead and the bottom bar.
  */
 function AppPage() {
   const { dashboard, activity, error, user, retry, lost } = useSpending()
@@ -124,16 +128,28 @@ function AppPage() {
   const page = pageFor(pathname, user.name)
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // The router starts each new page at the top of this (scrollToTopSelectors in src/router.tsx), and
+    // restores it on Back. overflow-anchor: none, so content swapping in never drags the position along.
+    <div
+      data-page-scroller
+      className="flex h-full min-h-0 flex-col max-lg:block max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[overflow-anchor:none]"
+    >
       <header className="shrink-0">
         <div
           className={`${FRAME} flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-5 pt-3.5 sm:px-7 lg:flex-nowrap lg:px-10 lg:pt-2.5 ${
-            page.ownPeriod ? 'pb-5.5 lg:pb-3.5' : 'pb-7.5 lg:pb-8.5 lg:short:pb-4.5'
+            page.ownPeriod ? 'pb-5.5 lg:pb-3.5' : 'pb-6 sm:pb-7.5 lg:pb-8.5 lg:short:pb-4.5'
           }`}
         >
           <div className="min-w-0">
             <h1 className="truncate font-display text-[2rem] leading-[1.1] font-normal tracking-tight text-ink sm:text-[2.5rem] lg:text-[3.25rem] lg:short:text-[2.75rem]">
-              {page.title}
+              {page.short ? (
+                <>
+                  <span className="lg:hidden">{page.short}</span>
+                  <span className="hidden lg:inline">{page.title}</span>
+                </>
+              ) : (
+                page.title
+              )}
             </h1>
             <SyncStatus />
           </div>

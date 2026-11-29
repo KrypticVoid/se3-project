@@ -146,7 +146,7 @@ function PreferencesCard() {
           options={[
             { value: 'light', label: 'Light' },
             { value: 'dark', label: 'Dark' },
-            { value: 'system', label: 'Match device' },
+            { value: 'system', label: 'Auto' },
           ]}
         />
       </div>
@@ -157,7 +157,8 @@ function PreferencesCard() {
         onChange={(v) => setPreferences({ defaultPeriod: v as Period })}
         options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
       />
-      <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm">
+      {/* Touch screens have no keyboard to press it on. */}
+      <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm pointer-coarse:hidden">
         <input
           type="checkbox"
           checked={shortcuts}

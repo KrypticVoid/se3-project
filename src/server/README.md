@@ -22,7 +22,7 @@ can't read anyone's data (there is none; the wrapped keys need the password).
 | File | Role |
 | --- | --- |
 | `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate. Creates the demo account on first use. |
-| `auth.server.ts` | Hashing auth keys (scrypt N=2^14 over an HMAC with the server secret), sessions (30 days, sliding), and the session cookie. |
+| `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |

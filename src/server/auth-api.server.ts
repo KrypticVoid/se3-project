@@ -16,7 +16,7 @@ import {
 } from '~/lib/auth'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
-import { burn, clearedCookie, currentSession, hashKey, sessionCookie, startSession, verifyKey, type ActiveSession } from './auth.server'
+import { burn, clearedCookie, currentSession, hashKey, knowsSecretOf, sessionCookie, startSession, verifyKey, type ActiveSession } from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 import { keyedHash } from './secret.server'
 import { accountStore, type AccountStore, type UserRecord } from './store.server'
@@ -117,9 +117,16 @@ export function store(): Promise<AccountStore> {
   return ready
 }
 
-/** The demo account is made like any other, from its public password. Nobody is given its recovery code. */
+/**
+ * The demo account is made like any other, from its public password. Nobody is
+ * given its recovery code. If the server secret was replaced (not rotated), its
+ * hash can never match again, so it's made afresh; demo data on devices then
+ * syncs again from the mock bank.
+ */
 async function ensureDemoAccount(s: AccountStore) {
-  if (await s.userByEmail(DEMO_CREDENTIALS.email)) return
+  const existing = await s.userByEmail(DEMO_CREDENTIALS.email)
+  if (existing && knowsSecretOf(existing.authHash)) return
+  if (existing) await s.deleteUser(existing.id)
   const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
   const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
   const recovery = await recoveryKeys(newRecoveryCode())

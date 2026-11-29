@@ -1,4 +1,5 @@
 import { apiErrorSchema, type FieldErrors } from './auth'
+import { ensureMocking, isMocked } from './mocking'
 
 // Fetch wrapper for ORORA's API: /api/auth/* is the real server; the bank
 // endpoints are answered by the MSW mock API while banks are mocked.
@@ -17,6 +18,7 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path: string, init?: RequestInit): Promise<unknown> {
+  if (isMocked(path)) await ensureMocking()
   let response: Response
   try {
     response = await fetch(path, {

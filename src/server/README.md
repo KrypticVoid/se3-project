@@ -25,6 +25,7 @@ can't read anyone's data (there is none; the wrapped keys need the password).
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
+| `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |
 | `../start.ts` | Request middleware: security headers, a per-request CSP nonce (production builds), and CSRF checks for server functions and every `/api/` request that changes something (403 when `Sec-Fetch-Site` isn't same-origin, or, without it, when the `Origin`/`Referer` is another site). |
 | `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. |

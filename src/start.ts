@@ -2,8 +2,9 @@ import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/r
 
 // Global server behaviour: security headers on every response, server functions
 // and API changes answered only for this site's own pages (CSRF), a size cap on
-// server-function requests, and server-function errors logged on the server but
-// never shown to the browser in raw form.
+// server-function requests, server-function errors logged on the server but
+// never shown to the browser in raw form, and (on Render) keeping the free
+// instance awake.
 
 /** Largest server-function request: a full vault (25 sealed months + settings) is well under this. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -27,7 +28,18 @@ function contentSecurityPolicy(nonce: string) {
   ].join('; ')
 }
 
+/** Whether the keep-awake visits have been started (src/server/keep-awake.server.ts). */
+let awake = false
+
 const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ request, next, handlerType }) => {
+  // The first request after start-up (Render's health check, right after a deploy) starts them.
+  if (!awake) {
+    awake = true
+    void import('./server/keep-awake.server')
+      .then((m) => m.keepAwake())
+      .catch((error: unknown) => console.warn('[keep-awake] couldn’t start:', error))
+  }
+
   if (handlerType === 'serverFn' && request.method === 'POST') {
     const length = request.headers.get('content-length')
     if (length === null) return Response.json({ error: 'Length required' }, { status: 411 })

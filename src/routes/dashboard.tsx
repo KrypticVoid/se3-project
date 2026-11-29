@@ -11,6 +11,7 @@ import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpendin
 import { RecoveryCodeDialog } from '~/components/auth/RecoveryCode'
 import { useAuth } from '~/hooks/useAuth'
 import { ensureSession } from '~/lib/auth-client'
+import { ensureMocking } from '~/lib/mocking'
 import { formatRelativeTime } from '~/lib/dates'
 import { usePreferences } from '~/lib/preferences'
 import { periodSchema } from '~/lib/spending/schema'
@@ -21,6 +22,8 @@ export const Route = createFileRoute('/dashboard')({
   ssr: false,
   validateSearch: z.object({ period: periodSchema.optional().catch(undefined) }),
   beforeLoad: async ({ location }) => {
+    // Warm up the mock bank while the session is checked; the dashboard needs it.
+    void ensureMocking()
     const user = await ensureSession()
     if (!user) throw redirect({ to: '/', search: { redirect: location.href } })
     return { user }

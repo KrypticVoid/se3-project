@@ -17,7 +17,7 @@ on the page.
 - **Adding endpoints:** write handlers next to `handlers.ts` and spread them into `handlers`.
   Validate request bodies with the shared zod schemas in `src/lib` so mock and client stay in sync.
 
-Mocked endpoints (≈450 ms simulated latency):
+Mocked endpoints (≈150 ms simulated latency; 300 ms for transactions):
 
 | Method | Path                 | Success            | Errors                                  |
 | ------ | -------------------- | ------------------ | --------------------------------------- |

@@ -13,39 +13,59 @@ import type { AccountStore, SessionRecord, UserRecord } from './store.server'
 
 const scryptAsync = promisify(scrypt) as (password: Buffer, salt: Buffer, keylen: number, options: object) => Promise<Buffer>
 
-// The auth key is already stretched by 600 000 PBKDF2 rounds in the browser, so
-// this only has to make a stolen hash expensive to test, not slow every sign-in.
-const SCRYPT = { N: 2 ** 14, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
+// The auth key is already stretched by 600 000 PBKDF2 rounds in the browser, and
+// can't be tested without the server secret, so this only has to make a stolen
+// hash expensive to test, not slow every sign-in. 2^12 (4 MiB) takes ~10 ms of
+// CPU: about a tenth of a second on a free-plan server's tenth of a core.
+const LOG_N = 12
+const scryptOptions = (logN: number) => ({ N: 2 ** logN, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
 const HASH_BYTES = 32
 
 const pepper = (value: string, secret: Buffer) => createHmac('sha256', secret).update(value).digest()
 
-/** "s1$<secret id>$<salt>$<hash>": scrypt over the auth key, peppered with the server secret. */
+/** "s2$<secret id>$<log2 N>$<salt>$<hash>": scrypt over the auth key, peppered with the server secret. */
 export async function hashKey(authKey: string): Promise<string> {
   const { current } = secrets()
   const salt = randomBytes(16)
-  const hash = await scryptAsync(pepper(authKey, current.value), salt, HASH_BYTES, SCRYPT)
-  return ['s1', current.id, salt.toString('base64'), hash.toString('base64')].join('$')
+  const hash = await scryptAsync(pepper(authKey, current.value), salt, HASH_BYTES, scryptOptions(LOG_N))
+  return ['s2', current.id, String(LOG_N), salt.toString('base64'), hash.toString('base64')].join('$')
 }
 
-/** Whether the key matches, and whether the hash should be re-made with the current secret. */
+/** Reads "s2$id$logN$salt$hash", and the older "s1$id$salt$hash" (always 2^14). */
+function parse(stored: string) {
+  const parts = stored.split('$')
+  if (parts[0] === 's1' && parts.length === 4) return { secretId: parts[1]!, logN: 14, salt: parts[2]!, hash: parts[3]! }
+  if (parts[0] === 's2' && parts.length === 5) {
+    const logN = Number(parts[2])
+    if (Number.isInteger(logN) && logN >= 10 && logN <= 20) return { secretId: parts[1]!, logN, salt: parts[3]!, hash: parts[4]! }
+  }
+  return null
+}
+
+/** Whether a hash was made with a secret this server still has (if not, nothing can ever match it). */
+export function knowsSecretOf(stored: string) {
+  const parsed = parse(stored)
+  return !!parsed && secrets().all.some((s) => s.id === parsed.secretId)
+}
+
+/** Whether the key matches, and whether the hash should be re-made (older secret or settings). */
 export async function verifyKey(authKey: string, stored: string): Promise<{ ok: boolean; stale: boolean }> {
-  const [version, secretId, salt, hash] = stored.split('$')
+  const parsed = parse(stored)
   const { current, all } = secrets()
-  const secret = all.find((s) => s.id === secretId)
-  if (version !== 's1' || !secret || !salt || !hash) {
+  const secret = parsed && all.find((s) => s.id === parsed.secretId)
+  if (!parsed || !secret) {
     await burn()
     return { ok: false, stale: false }
   }
-  const expected = Buffer.from(hash, 'base64')
-  const actual = await scryptAsync(pepper(authKey, secret.value), Buffer.from(salt, 'base64'), expected.length, SCRYPT)
+  const expected = Buffer.from(parsed.hash, 'base64')
+  const actual = await scryptAsync(pepper(authKey, secret.value), Buffer.from(parsed.salt, 'base64'), expected.length, scryptOptions(parsed.logN))
   const ok = actual.length === expected.length && timingSafeEqual(actual, expected)
-  return { ok, stale: ok && secret.id !== current.id }
+  return { ok, stale: ok && (secret.id !== current.id || parsed.logN !== LOG_N) }
 }
 
 /** The same work as a real check, for emails with no account, so timing doesn't reveal which exist. */
 export async function burn() {
-  await scryptAsync(Buffer.alloc(32), Buffer.alloc(16), HASH_BYTES, SCRYPT)
+  await scryptAsync(Buffer.alloc(32), Buffer.alloc(16), HASH_BYTES, scryptOptions(LOG_N))
 }
 
 /* ----------------------------------------------------------------- sessions */

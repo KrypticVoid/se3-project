@@ -25,6 +25,17 @@ describe('key hashes', () => {
     assert.notEqual(await hashKey(authKey), stored, 'salted')
   })
 
+  it('still read the older, slower format, and ask to be re-made', async () => {
+    useSecrets(OLD)
+    const { createHash, createHmac, scryptSync } = await import('node:crypto')
+    const id = createHash('sha256').update(OLD).digest('hex').slice(0, 8)
+    const salt = Buffer.alloc(16, 3)
+    const hash = scryptSync(createHmac('sha256', OLD).update(authKey).digest(), salt, 32, { N: 2 ** 14, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+    const s1 = ['s1', id, salt.toString('base64'), hash.toString('base64')].join('$')
+    assert.deepEqual(await verifyKey(authKey, s1), { ok: true, stale: true })
+    assert.match(await hashKey(authKey), /^s2\$[0-9a-f]{8}\$12\$/)
+  })
+
   it('keep working through a secret rotation, and ask to be re-made', async () => {
     useSecrets(OLD)
     const stored = await hashKey(authKey)

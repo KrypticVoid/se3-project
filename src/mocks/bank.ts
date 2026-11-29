@@ -326,7 +326,7 @@ const querySchema = z.object({ from: isoDateSchema, to: isoDateSchema })
 
 export const bankHandlers = [
   http.get('/api/transactions', async ({ request }) => {
-    await delay(LATENCY_MS + 350)
+    await delay(LATENCY_MS + 150)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
 

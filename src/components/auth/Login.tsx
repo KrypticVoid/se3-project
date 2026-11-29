@@ -6,14 +6,15 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { loginInputSchema, type User } from '~/lib/auth'
 import { login } from '~/lib/auth-client'
 import { mocksEnabled } from '~/lib/env'
-import { DEMO_CREDENTIALS } from '~/mocks/fixtures'
+import { DEMO_CREDENTIALS } from '~/lib/demo'
 
 type LoginProps = {
   onSuccess: (user: User) => void
   onSwitchToRegister: () => void
+  onForgotPassword: () => void
 }
 
-export default function Login({ onSuccess, onSwitchToRegister }: LoginProps) {
+export default function Login({ onSuccess, onSwitchToRegister, onForgotPassword }: LoginProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(loginInputSchema, async (values) => {
     onSuccess(await login(values))
@@ -40,14 +41,19 @@ export default function Login({ onSuccess, onSwitchToRegister }: LoginProps) {
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-4">
         <FormAlert message={formError} />
         <Field id="email" label="Email" type="email" autoComplete="email" required error={errorFor('email')} />
-        <Field
-          id="password"
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          required
-          error={errorFor('password')}
-        />
+        <div>
+          <Field
+            id="password"
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            required
+            error={errorFor('password')}
+          />
+          <button type="button" onClick={onForgotPassword} className="mt-1.5 text-xs font-semibold text-accent-text hover:underline">
+            Forgot your password?
+          </button>
+        </div>
         <button type="submit" className="btn btn-primary mt-2 w-full px-5 py-3" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'}
         </button>
@@ -63,7 +69,7 @@ export default function Login({ onSuccess, onSwitchToRegister }: LoginProps) {
       {mocksEnabled && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3.5 py-2.5 text-xs text-foreground-secondary">
           <span>
-            Mock API · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
+            Demo · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
           </span>
           <button type="button" onClick={fillDemoAccount} className="font-semibold text-accent-text hover:underline">
             Use demo account

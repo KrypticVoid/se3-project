@@ -1,11 +1,15 @@
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 
-// IndexedDB is the app's database on the device. Everything in it is sealed by
-// the server (AES-256-GCM, per-customer key), so a copy of this database on its
-// own reveals nothing but record counts and dates. Browser only.
+// IndexedDB is the app's database on the device. Everything in it is sealed in
+// this browser with the account's data key (AES-256-GCM, src/lib/crypto), which
+// only the account's password or recovery code can unlock, so a copy of this
+// database reveals nothing but record counts and dates. Browser only.
 
-const DB_NAME = 'orora-vault'
+const DB_NAME = 'orora-vault-2'
 const DB_VERSION = 1
+
+/** Before end-to-end encryption, records were sealed by the server under a key it held; they can't be opened now. */
+const LEGACY_DB_NAME = 'orora-vault'
 
 type MonthRecord = SealedMonth & { userId: string }
 type SettingRecord = { userId: string; name: SettingName; envelope: Envelope; savedAt: string }
@@ -33,6 +37,13 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === 'undefined') return Promise.reject(new VaultUnavailableError())
+  if (!dbPromise) {
+    try {
+      indexedDB.deleteDatabase(LEGACY_DB_NAME)
+    } catch {
+      // Nothing to remove.
+    }
+  }
   dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {

@@ -1,5 +1,6 @@
 # Run the production build locally:  docker compose up --build  ->  http://localhost:3000
 # Put ORORA_VAULT_SECRET in .env first (copy .env.example; generate with `openssl rand -base64 48`).
+# Accounts are kept in a SQLite file on the `orora-data` volume, so they survive restarts.
 services:
   orora:
     build:
@@ -13,4 +14,12 @@ services:
     environment:
       ORORA_VAULT_SECRET: ${ORORA_VAULT_SECRET:?Set ORORA_VAULT_SECRET in .env (openssl rand -base64 48)}
       ORORA_VAULT_PREVIOUS_SECRETS: ${ORORA_VAULT_PREVIOUS_SECRETS:-}
+      # Point at Postgres instead of the volume with DATABASE_URL in .env.
+      DATABASE_URL: ${DATABASE_URL:-}
+      ORORA_DATA_DIR: /app/.data
+    volumes:
+      - orora-data:/app/.data
     restart: unless-stopped
+
+volumes:
+  orora-data:

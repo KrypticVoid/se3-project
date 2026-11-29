@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
+import { RecoveryCodePanel } from '~/components/auth/RecoveryCode'
 import { Segmented, SelectField } from '~/components/dashboard/QuickAdd'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import Field from '~/components/ui/Field'
@@ -12,7 +13,8 @@ import { useAuth } from '~/hooks/useAuth'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { useSpending } from '~/hooks/useSpending'
 import { deleteAccountSchema, passwordChangeSchema, profileUpdateSchema, type User } from '~/lib/auth'
-import { changePassword, deleteAccount, sessionCount, signOutOtherSessions, updateProfile } from '~/lib/auth-client'
+import { changePassword, deleteAccount, makeRecoveryCode, sessionCount, signOutOtherSessions, updateProfile } from '~/lib/auth-client'
+import { mocksEnabled } from '~/lib/env'
 import { formatDayYear, formatRelativeTime, todayIso } from '~/lib/dates'
 import { formatCount } from '~/lib/money'
 import { setPreferences, usePreferences } from '~/lib/preferences'
@@ -44,8 +46,8 @@ function ProfilePage() {
           <PreferencesCard />
         </div>
         <div className="flex flex-col divide-y divide-border-light">
-          <SecurityCard />
-          <DangerCard userId={user.id} />
+          <SecurityCard user={user} />
+          <DangerCard user={user} />
         </div>
         <DataCard userId={user.id} />
       </div>
@@ -85,10 +87,11 @@ function ProfileCard({ user }: { user: User }) {
           <dd className="truncate font-mono text-xs leading-5 font-semibold text-ink">{user.id}</dd>
         </div>
       </dl>
-      <button type="button" onClick={() => setEditing(true)} className="btn btn-secondary mt-4 px-4 text-sm">
+      <button type="button" onClick={() => setEditing(true)} disabled={user.demo} className="btn btn-secondary mt-4 px-4 text-sm">
         <Icon name="pencil" className="size-4" />
         Edit details
       </button>
+      {user.demo && <DemoNote />}
       <Dialog open={editing} onClose={() => setEditing(false)} title="Edit your details">
         {editing && <EditProfileForm user={user} onDone={() => setEditing(false)} />}
       </Dialog>
@@ -172,11 +175,17 @@ function PreferencesCard() {
   )
 }
 
-function SecurityCard() {
+/** Shared demo accounts can't be changed: say so where the controls are turned off. */
+function DemoNote() {
+  return <p className="mt-2 text-xs text-foreground-muted">This is the shared demo account, so it can’t be changed. Create your own account to try this.</p>
+}
+
+function SecurityCard({ user }: { user: User }) {
   const { notify } = useToast()
   const auth = useAuth()
   const navigate = useNavigate()
   const [changing, setChanging] = useState(false)
+  const [renewing, setRenewing] = useState(false)
   const [devices, setDevices] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -213,9 +222,19 @@ function SecurityCard() {
             <p className="font-semibold text-ink">Password</p>
             <p className="text-foreground-secondary">Use at least 8 characters.</p>
           </div>
-          <button type="button" onClick={() => setChanging(true)} className="btn btn-secondary shrink-0 px-3 text-sm">
+          <button type="button" onClick={() => setChanging(true)} disabled={user.demo} className="btn btn-secondary shrink-0 px-3 text-sm">
             <Icon name="key" className="size-4" />
             Change
+          </button>
+        </li>
+        <li className="flex items-center justify-between gap-3 py-3">
+          <div>
+            <p className="font-semibold text-ink">Recovery code</p>
+            <p className="text-foreground-secondary">Resets your password if you forget it.</p>
+          </div>
+          <button type="button" onClick={() => setRenewing(true)} disabled={user.demo} className="btn btn-secondary shrink-0 px-3 text-sm">
+            <Icon name="refresh" className="size-4" />
+            New code
           </button>
         </li>
         <li className="flex items-center justify-between gap-3 py-3">
@@ -228,7 +247,7 @@ function SecurityCard() {
           <button
             type="button"
             onClick={() => void signOutOthers()}
-            disabled={busy || devices === 1}
+            disabled={busy || devices === 1 || user.demo}
             className="btn btn-secondary shrink-0 px-3 text-sm"
           >
             {busy ? 'Signing out…' : 'Sign out others'}
@@ -246,9 +265,13 @@ function SecurityCard() {
           </button>
         </li>
       </ul>
+      {user.demo && <DemoNote />}
       {error && <p className="mt-2 text-sm text-danger-text">{error}</p>}
       <Dialog open={changing} onClose={() => setChanging(false)} title="Change your password">
         {changing && <ChangePasswordForm onDone={() => setChanging(false)} />}
+      </Dialog>
+      <Dialog open={renewing} onClose={() => setRenewing(false)} title="New recovery code">
+        {renewing && <NewRecoveryCodeForm email={user.email} onDone={() => setRenewing(false)} />}
       </Dialog>
     </Section>
   )
@@ -258,9 +281,13 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
   const { notify } = useToast()
   const [mismatch, setMismatch] = useState<string | null>(null)
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(passwordChangeSchema, async (values) => {
-    await changePassword(values)
+    const ended = await changePassword(values)
     onDone()
-    notify({ message: 'Password changed' })
+    notify({
+      message: ended
+        ? `Password changed. ${ended} other ${ended === 1 ? 'device was' : 'devices were'} signed out.`
+        : 'Password changed',
+    })
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget)
@@ -296,6 +323,47 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         </button>
         <button type="submit" disabled={pending} className="btn btn-primary px-5">
           {pending ? 'Saving…' : 'Change password'}
+        </button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+/** Asks for the password, then shows a new recovery code once. The old code stops working. */
+function NewRecoveryCodeForm({ email, onDone }: { email: string; onDone: () => void }) {
+  const [code, setCode] = useState<string | null>(null)
+  const { handleSubmit, errorFor, formError, pending } = useAuthForm(deleteAccountSchema, async ({ password }) => {
+    setCode(await makeRecoveryCode(password))
+  })
+  if (code) {
+    return (
+      <>
+        <DialogBody>
+          <RecoveryCodePanel code={code} email={email} />
+        </DialogBody>
+        <DialogFooter>
+          <button type="button" onClick={onDone} className="btn btn-primary px-5">
+            Done
+          </button>
+        </DialogFooter>
+      </>
+    )
+  }
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <DialogBody>
+        <div className="flex flex-col gap-4">
+          <FormAlert message={formError} />
+          <p className="text-sm text-foreground-secondary">Your old recovery code will stop working. Enter your password to make a new one.</p>
+          <Field id="password" label="Password" type="password" autoComplete="current-password" required error={errorFor('password')} data-autofocus />
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <button type="button" onClick={onDone} className="btn btn-ghost px-4">
+          Cancel
+        </button>
+        <button type="submit" disabled={pending} className="btn btn-primary px-5">
+          {pending ? 'Making…' : 'Make a new code'}
         </button>
       </DialogFooter>
     </form>
@@ -376,8 +444,8 @@ function DataCard({ userId }: { userId: string }) {
 
       <ul className="mt-3 flex flex-col gap-1.5 text-sm text-foreground-secondary">
         {[
-          'Sealed with AES-256-GCM, a fresh nonce for every record',
-          'Your key lives on ORORA’s server and never in this browser',
+          'Encrypted in this browser with AES-256-GCM before it’s stored',
+          'Only your password or recovery code can unlock it; ORORA’s server never sees them, your key or your data',
           'Each record is bound to your account and slot, so it can’t be swapped or altered unnoticed',
         ].map((point) => (
           <li key={point} className="flex gap-2">
@@ -443,16 +511,18 @@ function DataCard({ userId }: { userId: string }) {
   )
 }
 
-function DangerCard({ userId }: { userId: string }) {
+function DangerCard({ user }: { user: User }) {
+  const userId = user.id
   const [open, setOpen] = useState(false)
   return (
     <Section id="danger-title" title="Close your account">
       <p className="mt-1 text-sm text-foreground-secondary">
         Deletes your ORORA profile, disconnects your banks and removes everything stored on this device.
       </p>
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-danger mt-3 px-4 text-sm">
+      <button type="button" onClick={() => setOpen(true)} disabled={user.demo} className="btn btn-danger mt-3 px-4 text-sm">
         Close account
       </button>
+      {user.demo && <DemoNote />}
       <Dialog open={open} onClose={() => setOpen(false)} title="Close your account?" description="This can’t be undone.">
         {open && <DeleteAccountForm userId={userId} onCancel={() => setOpen(false)} />}
       </Dialog>
@@ -466,6 +536,7 @@ function DeleteAccountForm({ userId, onCancel }: { userId: string; onCancel: () 
     await deleteAccount(password)
     // The server confirmed the password and removed the account; now clear this device too.
     await vaultDb.clear(userId).catch(() => undefined)
+    if (mocksEnabled) (await import('~/mocks/db')).mockDb.forgetUser(userId)
     await navigate({ to: '/', replace: true })
   })
   return (

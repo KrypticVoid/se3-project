@@ -2,6 +2,9 @@
 # In the Render dashboard: New > Blueprint > pick this repository and the branch to deploy.
 #
 # Free services sleep after 15 minutes without visitors and take about a minute to wake.
+# This one visits itself every 10 minutes so it never does (src/server/keep-awake.server.ts),
+# which uses about 730 of the workspace's 750 free instance hours a month. Add
+# ORORA_KEEP_AWAKE=false below to let it sleep again.
 # Their disk is wiped whenever they restart, which is why accounts live in Postgres.
 # Customer data never reaches the server: it stays on each device, encrypted with a key
 # only the customer's password or recovery code can unlock.

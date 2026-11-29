@@ -1,35 +1,48 @@
+import { z } from 'zod'
 import { apiRequest } from '~/lib/api'
+import { open, seal, VaultError } from '~/lib/crypto/envelope'
 import { monthKey, monthsBetween, todayIso } from '~/lib/dates'
+import { vaultKey } from '~/lib/keyring'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
-import {
-  addManualTransaction,
-  changeBudgets,
-  changeGoals,
-  changeOverride,
-  exportTransactions,
-  findDuplicates,
-  getDashboard,
-  importStatement as importStatementFn,
-  removeManualTransaction,
-  removeStatement as removeStatementFn,
-  sealSync,
-} from '~/server/spending.functions'
 import type { SpendingCategory } from './categories'
-import type { Dashboard } from './insights'
+import { buildDashboard, type Dashboard } from './insights'
 import { historyStart } from './periods'
-import { transactionsResponseSchema, type Budget, type Goal, type Period, type Statement, type Transaction } from './schema'
+import {
+  accountSchema,
+  goalsSchema,
+  manualTransactionsSchema,
+  overridesSchema,
+  statementsSchema,
+  storedBudgetsSchema,
+  transactionSchema,
+  transactionsResponseSchema,
+  type Account,
+  type Budget,
+  type Envelope,
+  type Goal,
+  type Period,
+  type SealedMonth,
+  type SettingName,
+  type Statement,
+  type Transaction,
+} from './schema'
 
 // Browser-side orchestration. The flow, every time:
 //
-//   bank API (MSW) ──plaintext──▶ server: sealSync ──envelopes──▶ IndexedDB
-//   IndexedDB ──envelopes──▶ server: getDashboard ──view model──▶ React (memory only)
+//   bank API (MSW) ──plaintext──▶ seal here ──envelopes──▶ IndexedDB
+//   IndexedDB ──envelopes──▶ open here ──▶ insights ──▶ React (memory only)
 //
-// Plaintext transactions are never written to browser storage.
+// Records are sealed and opened in this browser with the account's data key
+// (src/lib/keyring.ts), which only the password or recovery code unlocks. No
+// server ever sees them: plaintext transactions are never stored or sent.
 
 /** Re-pull from the bank when the copy on the device is older than this, or from another day. */
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 
-/** The device copy was sealed under a key the server no longer has (or was tampered with). */
+/** Most budgets, goals and own transactions an account can keep. */
+const LIMITS = { budgets: 60, goals: 30, ownTransactions: 20_000 }
+
+/** The device copy won't open with this account's key (or was tampered with). */
 export class VaultUnreadableError extends Error {
   constructor() {
     super('The data on this device can’t be opened any more.')
@@ -45,10 +58,31 @@ export class VaultFullError extends Error {
   }
 }
 
-type Outcome = { ok: true } | { ok: false; reason: 'unreadable' | 'full' }
-function check<T extends Outcome>(response: T, what: string): asserts response is Extract<T, { ok: true }> {
-  if (response.ok) return
-  throw response.reason === 'full' ? new VaultFullError(what) : new VaultUnreadableError()
+const monthSlot = (month: string) => `month:${month}`
+const settingSlot = (name: SettingName) => `setting:${name}`
+
+const sealSetting = (userId: string, name: SettingName, value: unknown) => seal(vaultKey(userId), userId, settingSlot(name), value)
+
+/** Open a sealed setting; one that won't open stops the change instead of overwriting it. */
+async function openSetting<T>(userId: string, name: SettingName, envelope: Envelope | undefined, schema: z.ZodType<T>, fallback: T) {
+  if (!envelope) return fallback
+  try {
+    return await open(vaultKey(userId), userId, settingSlot(name), envelope, schema)
+  } catch (error) {
+    if (error instanceof VaultError) throw new VaultUnreadableError()
+    throw error
+  }
+}
+
+async function openMonths(userId: string, months: SealedMonth[]): Promise<Transaction[]> {
+  const key = vaultKey(userId)
+  try {
+    const opened = await Promise.all(months.map((m) => open(key, userId, monthSlot(m.month), m.envelope, z.array(transactionSchema))))
+    return opened.flat()
+  } catch (error) {
+    if (error instanceof VaultError) throw new VaultUnreadableError()
+    throw error
+  }
 }
 
 /**
@@ -86,18 +120,20 @@ async function runSync(userId: string): Promise<VaultMeta> {
   const byMonth = new Map<string, Transaction[]>(monthsBetween(from, asOf).map((m) => [m, []]))
   for (const t of transactions) byMonth.get(monthKey(t.date))?.push(t)
 
-  const sealed = await sealSync({
-    data: { userId, accounts, months: [...byMonth].map(([month, list]) => ({ month, transactions: list })) },
-  })
+  const key = vaultKey(userId)
+  const months: SealedMonth[] = await Promise.all(
+    [...byMonth].map(async ([month, list]) => ({ month, count: list.length, envelope: await seal(key, userId, monthSlot(month), list) })),
+  )
+  const sealedAccounts = await sealSetting(userId, 'accounts', accounts)
 
   const meta = {
     syncedAt: new Date().toISOString(),
     asOf,
     historyFrom: from,
-    months: sealed.months.length,
+    months: months.length,
     transactions: transactions.length,
   }
-  await vaultDb.replaceSync(userId, sealed.months, sealed.accounts, meta)
+  await vaultDb.replaceSync(userId, months, sealedAccounts, meta)
   void requestPersistence()
   return { ...meta, userId }
 }
@@ -111,18 +147,63 @@ export async function ensureVault(userId: string, force = false): Promise<VaultM
 
 export type LoadedDashboard = {
   dashboard: Dashboard
-  /** Settings that couldn't be opened and were left out (e.g. sealed under a retired secret). */
+  /** Settings that couldn't be opened and were left out. */
   lost: string[]
 }
 
-/** Send everything on the device to the server and get the dashboard for a period back. */
+type SettingEnvelopes = Partial<Record<SettingName, Envelope>>
+
+/**
+ * Open every setting on its own: one that can't be opened (tampered with) is
+ * reported and set aside instead of taking the whole dashboard down with it.
+ */
+async function openSettings(userId: string, settings: SettingEnvelopes) {
+  const lost: string[] = []
+  const read = async <T,>(name: SettingName, schema: z.ZodType<T>, fallback: T): Promise<T> => {
+    try {
+      return await openSetting(userId, name, settings[name], schema, fallback)
+    } catch (error) {
+      if (!(error instanceof VaultUnreadableError)) throw error
+      lost.push(name)
+      return fallback
+    }
+  }
+  const [budgets, goals, overrides, accounts, manual, statements] = await Promise.all([
+    read('budgets', storedBudgetsSchema, []),
+    read('goals', goalsSchema, []),
+    read('overrides', overridesSchema, {}),
+    read('accounts', z.array(accountSchema), [] as Account[]),
+    read('manual', manualTransactionsSchema, []),
+    read('statements', statementsSchema, []),
+  ])
+  return { budgets, goals, overrides, accounts, manual, statements, lost }
+}
+
+/**
+ * Open everything on the device and work out the dashboard for a period. Every
+ * month is opened: goals and date-range budgets add up their whole history, so
+ * the result can't depend on which period is on screen.
+ */
 export async function loadDashboard(userId: string, period: Period, meta: VaultMeta): Promise<LoadedDashboard> {
   const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
-  const response = await getDashboard({
-    data: { userId, period, asOf: meta.asOf, historyFrom: meta.historyFrom, months, settings },
-  })
-  if (!response.ok) throw new VaultUnreadableError()
-  return { dashboard: response.dashboard, lost: response.lost }
+  const [banked, s] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
+  // Accounts known only from uploaded statements join the bank's own list.
+  const accounts = [...s.accounts]
+  for (const st of s.statements) if (!accounts.some((a) => a.id === st.account.id)) accounts.push(st.account)
+  return {
+    lost: s.lost,
+    dashboard: buildDashboard({
+      period,
+      asOf: meta.asOf,
+      historyFrom: meta.historyFrom,
+      transactions: [...banked, ...s.manual],
+      budgets: s.budgets,
+      goals: s.goals,
+      overrides: s.overrides,
+      accounts,
+      statements: s.statements,
+    }),
+  }
 }
 
 /**
@@ -142,22 +223,33 @@ function queued<T>(key: string, task: () => Promise<T>): Promise<T> {
 
 type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
 
+function applyChange<T extends { id: string }>(list: T[], change: Change<T>): T[] {
+  if (change.op === 'remove') return list.filter((x) => !change.ids.includes(x.id))
+  const next = [...list]
+  for (const item of change.items) {
+    const at = next.findIndex((x) => x.id === item.id)
+    if (at === -1) next.push(item)
+    else next[at] = item
+  }
+  return next
+}
+
 export function changeBudgetList(userId: string, change: Change<Budget>) {
   return queued(`${userId}:budgets`, async () => {
-    const envelope = (await vaultDb.getSettings(userId)).budgets
-    const response = await changeBudgets({ data: { userId, envelope, change } })
-    check(response, 'budgets')
-    await vaultDb.putSetting(userId, 'budgets', response.envelope)
+    const current = await openSetting(userId, 'budgets', (await vaultDb.getSettings(userId)).budgets, storedBudgetsSchema, [])
+    const next = applyChange(current, change)
+    if (next.length > LIMITS.budgets) throw new VaultFullError('budgets')
+    await vaultDb.putSetting(userId, 'budgets', await sealSetting(userId, 'budgets', next))
     void requestPersistence()
   })
 }
 
 export function changeGoalList(userId: string, change: Change<Goal>) {
   return queued(`${userId}:goals`, async () => {
-    const envelope = (await vaultDb.getSettings(userId)).goals
-    const response = await changeGoals({ data: { userId, envelope, change } })
-    check(response, 'goals')
-    await vaultDb.putSetting(userId, 'goals', response.envelope)
+    const current = await openSetting(userId, 'goals', (await vaultDb.getSettings(userId)).goals, goalsSchema, [])
+    const next = applyChange(current, change)
+    if (next.length > LIMITS.goals) throw new VaultFullError('goals')
+    await vaultDb.putSetting(userId, 'goals', await sealSetting(userId, 'goals', next))
     void requestPersistence()
   })
 }
@@ -165,23 +257,25 @@ export function changeGoalList(userId: string, change: Change<Goal>) {
 /** Move a purchase to another category, or back to the bank's category with `null`. */
 export function recategorize(userId: string, transactionId: string, category: SpendingCategory | null) {
   return queued(`${userId}:overrides`, async () => {
-    const envelope = (await vaultDb.getSettings(userId)).overrides
-    const response = await changeOverride({ data: { userId, envelope, transactionId, category } })
-    check(response, 'category changes')
-    await vaultDb.putSetting(userId, 'overrides', response.envelope)
+    const overrides = await openSetting(userId, 'overrides', (await vaultDb.getSettings(userId)).overrides, overridesSchema, {})
+    if (category) overrides[transactionId] = category
+    else delete overrides[transactionId]
+    await vaultDb.putSetting(userId, 'overrides', await sealSetting(userId, 'overrides', overrides))
   })
 }
 
 /** A fresh id for a hand-entered transaction. */
 export const newManualId = () => `man_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
 
-/** Store a transaction the customer typed in. The server appends it to their sealed list. */
+const openOwn = (userId: string, envelope: Envelope | undefined) => openSetting(userId, 'manual', envelope, manualTransactionsSchema, [])
+
+/** Store a transaction the customer typed in, appended to their sealed list. */
 export function addTransaction(userId: string, transaction: Transaction) {
   return queued(`${userId}:manual`, async () => {
-    const envelope = (await vaultDb.getSettings(userId)).manual
-    const response = await addManualTransaction({ data: { userId, envelope, transaction: { ...transaction, source: 'manual' } } })
-    check(response, 'added transactions')
-    await vaultDb.putSetting(userId, 'manual', response.envelope)
+    const list = await openOwn(userId, (await vaultDb.getSettings(userId)).manual)
+    const next = [...list.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
+    if (next.length > LIMITS.ownTransactions) throw new VaultFullError('added transactions')
+    await vaultDb.putSetting(userId, 'manual', await sealSetting(userId, 'manual', next))
     void requestPersistence()
   })
 }
@@ -191,9 +285,8 @@ export function removeTransaction(userId: string, id: string) {
   return queued(`${userId}:manual`, async () => {
     const envelope = (await vaultDb.getSettings(userId)).manual
     if (!envelope) return
-    const response = await removeManualTransaction({ data: { userId, envelope, id } })
-    check(response, 'added transactions')
-    await vaultDb.putSetting(userId, 'manual', response.envelope)
+    const next = (await openOwn(userId, envelope)).filter((t) => t.id !== id)
+    await vaultDb.putSetting(userId, 'manual', await sealSetting(userId, 'manual', next))
   })
 }
 
@@ -201,17 +294,14 @@ export function removeTransaction(userId: string, id: string) {
 export function importStatement(userId: string, statement: Statement, transactions: Transaction[]) {
   return queued(`${userId}:manual`, async () => {
     const settings = await vaultDb.getSettings(userId)
-    const response = await importStatementFn({
-      data: {
-        userId,
-        manual: settings.manual,
-        statements: settings.statements,
-        statement,
-        transactions: transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id })),
-      },
+    const rows = transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id }))
+    const own = [...(await openOwn(userId, settings.manual)).filter((t) => t.statementId !== statement.id), ...rows]
+    if (own.length > LIMITS.ownTransactions) throw new VaultFullError('imported transactions')
+    const statements = await openSetting(userId, 'statements', settings.statements, statementsSchema, [])
+    await vaultDb.putSettings(userId, {
+      manual: await sealSetting(userId, 'manual', own),
+      statements: await sealSetting(userId, 'statements', [...statements.filter((s) => s.id !== statement.id), statement]),
     })
-    check(response, 'imported transactions')
-    await vaultDb.putSettings(userId, { manual: response.manual, statements: response.statements })
     void requestPersistence()
   })
 }
@@ -221,29 +311,73 @@ export function removeStatement(userId: string, statementId: string) {
   return queued(`${userId}:manual`, async () => {
     const settings = await vaultDb.getSettings(userId)
     if (!settings.statements) return
-    const response = await removeStatementFn({
-      data: { userId, manual: settings.manual, statements: settings.statements, statementId },
+    const statements = await openSetting(userId, 'statements', settings.statements, statementsSchema, [])
+    const own = await openOwn(userId, settings.manual)
+    await vaultDb.putSettings(userId, {
+      manual: await sealSetting(userId, 'manual', own.filter((t) => t.statementId !== statementId)),
+      statements: await sealSetting(userId, 'statements', statements.filter((s) => s.id !== statementId)),
     })
-    check(response, 'statements')
-    await vaultDb.putSettings(userId, { manual: response.manual, statements: response.statements })
   })
 }
 
-/** Decrypt everything on the device into a CSV, via the server (the browser holds no key). */
-export async function exportCsv(userId: string): Promise<{ csv: string; count: number }> {
-  const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
-  const response = await exportTransactions({ data: { userId, months, settings } })
-  if (!response.ok) throw new VaultUnreadableError()
-  return { csv: response.csv, count: response.count }
+const csvCell = (value: string | number) => {
+  const text = String(value)
+  if (/^-?\d+(\.\d+)?$/.test(text)) return text
+  // Quote everything that could break a row, and defuse spreadsheet formulas (=, +, -, @ at the start).
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+  return /[",\n\r]/.test(safe) || safe !== text ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
-/** Indexes of statement rows that look like transactions already on the device. */
+/** Every transaction on the device, decrypted here into a CSV the customer can download. */
+export async function exportCsv(userId: string): Promise<{ csv: string; count: number }> {
+  const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
+  const [banked, s] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
+  const accountName = new Map<string, string>(
+    [...s.accounts, ...s.statements.map((st) => st.account)].map((a) => [
+      a.id,
+      `${a.name.startsWith(a.institution) ? a.name : `${a.institution} ${a.name}`} ··${a.mask}`,
+    ]),
+  )
+  const rows = [...banked, ...s.manual]
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+    .map((t) =>
+      [
+        t.date,
+        t.merchant,
+        t.description,
+        (t.amount < 0 && s.overrides[t.id]) || t.category,
+        (t.amount / 100).toFixed(2),
+        accountName.get(t.accountId) ?? t.accountId,
+        t.source ?? 'bank',
+      ]
+        .map(csvCell)
+        .join(','),
+    )
+  const header = 'Date,Merchant,Description,Category,Amount (ZAR),Account,Source'
+  return { csv: [header, ...rows].join('\r\n'), count: rows.length }
+}
+
+/**
+ * Indexes of statement rows that look like transactions already on the device
+ * (same day, same amount), so the review step can leave them unticked. Each
+ * existing transaction matches at most one row.
+ */
 export async function checkDuplicates(userId: string, rows: { date: string; amount: number }[]): Promise<Set<number>> {
   if (!rows.length) return new Set()
   const dates = rows.map((r) => r.date).sort()
   const wanted = monthsBetween(dates[0]!, dates.at(-1)!)
   const [months, settings] = await Promise.all([vaultDb.getMonths(userId, wanted), vaultDb.getSettings(userId)])
-  const response = await findDuplicates({ data: { userId, months, manual: settings.manual, rows } })
-  if (!response.ok) throw new VaultUnreadableError()
-  return new Set(response.duplicates)
+  const existing = [...(await openMonths(userId, months)), ...(await openOwn(userId, settings.manual))]
+  const pool = new Map<string, number>()
+  for (const t of existing) pool.set(`${t.date}|${t.amount}`, (pool.get(`${t.date}|${t.amount}`) ?? 0) + 1)
+  const duplicates = new Set<number>()
+  rows.forEach((row, index) => {
+    const key = `${row.date}|${row.amount}`
+    const left = pool.get(key) ?? 0
+    if (left > 0) {
+      duplicates.add(index)
+      pool.set(key, left - 1)
+    }
+  })
+  return duplicates
 }

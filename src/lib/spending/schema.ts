@@ -140,14 +140,13 @@ export type Period = z.infer<typeof periodSchema>
 export const userIdSchema = z.string().regex(/^usr_[A-Za-z0-9_-]{1,40}$/)
 
 /**
- * Ciphertext as stored in IndexedDB. AES-256-GCM: `iv` is the 12-byte nonce,
- * `ct` is ciphertext followed by the 16-byte auth tag, both base64.
- * The plaintext never touches the browser's storage.
+ * Ciphertext as stored in IndexedDB, sealed in the browser with the account's
+ * data key (src/lib/crypto/envelope.ts). AES-256-GCM: `iv` is the 12-byte
+ * nonce, `ct` is ciphertext followed by the 16-byte auth tag, both base64.
+ * The plaintext never touches the browser's storage or the server.
  */
 export const envelopeSchema = z.object({
-  v: z.literal(1),
-  /** Which server key sealed it, so keys can be rotated without losing data. Absent on old envelopes. */
-  k: z.string().regex(/^[0-9a-f]{8}$/).optional(),
+  v: z.literal(2),
   iv: z.string().max(32),
   /** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
   ct: z.string().max(1_500_000),

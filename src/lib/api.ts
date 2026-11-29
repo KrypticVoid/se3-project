@@ -1,26 +1,9 @@
 import { apiErrorSchema, type FieldErrors } from './auth'
 
-// Fetch wrapper for the ORORA API (answered by the MSW mock API while the backend is mocked).
-// The session token lives in localStorage and goes out as a Bearer header.
-
-export const TOKEN_KEY = 'orora.auth.token'
-
-export function readToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null
-  }
-}
-
-export function writeToken(token: string | null) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // Storage blocked: the session lasts until the page is closed.
-  }
-}
+// Fetch wrapper for ORORA's API: /api/auth/* is the real server; the bank
+// endpoints are answered by the MSW mock API while banks are mocked.
+// Sessions ride in an HttpOnly cookie, which page scripts can't read or send
+// anywhere else; the browser attaches it to these same-origin requests itself.
 
 export class ApiError extends Error {
   constructor(
@@ -34,15 +17,15 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path: string, init?: RequestInit): Promise<unknown> {
-  const token = readToken()
   let response: Response
   try {
     response = await fetch(path, {
       ...init,
+      credentials: 'same-origin',
+      cache: 'no-store',
       headers: {
         // FormData (file uploads) sets its own multipart boundary.
         ...(!(init?.body instanceof FormData) && { 'Content-Type': 'application/json' }),
-        ...(token && { Authorization: `Bearer ${token}` }),
       },
     })
   } catch {

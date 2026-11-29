@@ -33,9 +33,9 @@ import type { MerchantHint } from './classify'
 import { periodWindow, type Granularity, type PeriodWindow } from './periods'
 import type { Account, Budget, Budgets, Goal, Goals, Overrides, Period, Statement, Transaction } from './schema'
 
-// Pure functions: transactions in, dashboard view model out. The server runs
-// this after decrypting the customer's vault (see src/server/spending.functions.ts),
-// so the browser only ever receives the summary it needs to render.
+// Pure functions: transactions in, dashboard view model out. The browser runs
+// this after opening the customer's vault with their key (src/lib/spending/client.ts);
+// no server ever sees the transactions.
 
 export type Delta = {
   current: number

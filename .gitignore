@@ -20,6 +20,9 @@ dist-ssr/
 *.local
 vite.config.ts.timestamp-*
 
+# Local accounts database (SQLite, used when DATABASE_URL is unset)
+.data/
+
 # Environment variables (secrets stay server-side and out of git)
 .env
 .env.*

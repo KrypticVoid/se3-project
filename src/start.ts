@@ -1,9 +1,9 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 
 // Global server behaviour: security headers on every response, server functions
-// answered only for this site's own pages (CSRF), a size cap on server-function
-// requests, and server-function errors logged on the server but never shown to
-// the browser in raw form.
+// and API changes answered only for this site's own pages (CSRF), a size cap on
+// server-function requests, and server-function errors logged on the server but
+// never shown to the browser in raw form.
 
 /** Largest server-function request: a full vault (25 sealed months + settings) is well under this. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -56,14 +56,21 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   return { ...result, response }
 })
 
+/** Requests that change something: any server function, and any /api/ call other than a read. */
+function changesState(handlerType: string, request: Request) {
+  if (handlerType === 'serverFn') return true
+  return new URL(request.url).pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+}
+
 /**
- * Server functions are this site's own RPC endpoints, so they only answer its own
- * pages: the browser's Sec-Fetch-Site must say same-origin (or, from browsers that
- * don't send it, the Origin or Referer must be this site). Anything else gets 403.
- * Defining a start instance switches off Start's built-in copy of this check.
+ * Server functions and the API only answer this site's own pages: the browser's
+ * Sec-Fetch-Site must say same-origin (or, from browsers that don't send it, the
+ * Origin or Referer must be this site). Anything else gets 403. This backs up the
+ * session cookie's SameSite=Strict. Defining a start instance switches off
+ * Start's built-in copy of this check (which covers server functions only).
  */
 const sameOriginServerFns = createCsrfMiddleware({
-  filter: (ctx) => ctx.handlerType === 'serverFn',
+  filter: (ctx) => changesState(ctx.handlerType, ctx.request),
   // Behind an HTTPS proxy (as on Render) this server sees its own URL as http://, so
   // an https:// Origin would never match it. Accept this host over https too when
   // the proxy says so. Pages on other sites can't set these headers without a CORS

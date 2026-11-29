@@ -1,8 +1,23 @@
-# Render Blueprint: ORORA as one free Docker web service.
+# Render Blueprint: ORORA as one free Docker web service, plus a free Postgres for accounts.
 # In the Render dashboard: New > Blueprint > pick this repository and the branch to deploy.
 #
 # Free services sleep after 15 minutes without visitors and take about a minute to wake.
-# Nothing is lost when they do: each customer's data lives sealed in their own browser.
+# Their disk is wiped whenever they restart, which is why accounts live in Postgres.
+# Customer data never reaches the server: it stays on each device, encrypted with a key
+# only the customer's password or recovery code can unlock.
+#
+# Render deletes free Postgres databases 30 days after they're created (with 14 days'
+# grace to upgrade), and they have no backups. Upgrade the database, or point
+# DATABASE_URL at another Postgres (Neon's free plan doesn't expire), to keep accounts.
+databases:
+  - name: orora-db
+    plan: free
+    # Same region as the web service, so they talk over Render's private network.
+    region: frankfurt
+    databaseName: orora
+    # No connections from outside Render.
+    ipAllowList: []
+
 services:
   - type: web
     name: orora
@@ -16,7 +31,12 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
-      # Seals every customer's data. Render generates it once, when the Blueprint is created.
-      # Changing it later makes existing data unreadable; rotate it instead (src/server/README.md).
+      # Peppers the stored password hashes. Render generates it once, when the Blueprint is created.
+      # Changing it later makes every password stop working; rotate it instead (src/server/README.md).
       - key: ORORA_VAULT_SECRET
         generateValue: true
+      # Accounts and sessions.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: orora-db
+          property: connectionString

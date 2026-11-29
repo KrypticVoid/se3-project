@@ -4,6 +4,7 @@ import { z } from 'zod'
 import Avatar from '~/components/auth/Avatar'
 import Login from '~/components/auth/Login'
 import Register from '~/components/auth/Register'
+import Recover from '~/components/auth/Recover'
 import Card from '~/components/ui/Card'
 import { Icon } from '~/components/ui/Icon'
 import Illustration, { type IllustrationName } from '~/components/ui/Illustration'
@@ -30,7 +31,7 @@ const FEATURES: { illustration: IllustrationName; title: string; body: string }[
   {
     illustration: 'padlock',
     title: 'Private by design',
-    body: 'Your data is encrypted on this device. Only ORORA’s server holds the key.',
+    body: 'Your data is encrypted on this device with a key only your password unlocks. Not even ORORA can read it.',
   },
 ]
 
@@ -87,7 +88,7 @@ function AuthPanel() {
   const auth = useAuth()
   const { redirect } = Route.useSearch()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login')
 
   const handleSuccess = (_user: User) => {
     void navigate({ href: safeRedirectPath(redirect), replace: true })
@@ -118,8 +119,9 @@ function AuthPanel() {
     )
   }
 
+  if (mode === 'recover') return <Recover onSuccess={handleSuccess} onBack={() => setMode('login')} />
   return mode === 'login' ? (
-    <Login onSuccess={handleSuccess} onSwitchToRegister={() => setMode('register')} />
+    <Login onSuccess={handleSuccess} onSwitchToRegister={() => setMode('register')} onForgotPassword={() => setMode('recover')} />
   ) : (
     <Register onSuccess={handleSuccess} onSwitchToLogin={() => setMode('login')} />
   )

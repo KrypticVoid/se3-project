@@ -14,3 +14,4 @@ floorplan
 .env
 .env.*
 !.env.example
+.data

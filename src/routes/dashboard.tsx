@@ -8,6 +8,7 @@ import { Icon } from '~/components/ui/Icon'
 import Illustration from '~/components/ui/Illustration'
 import { ToastProvider } from '~/components/ui/Toast'
 import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpending'
+import { RecoveryCodeDialog } from '~/components/auth/RecoveryCode'
 import { useAuth } from '~/hooks/useAuth'
 import { ensureSession } from '~/lib/auth-client'
 import { formatRelativeTime } from '~/lib/dates'
@@ -75,6 +76,7 @@ function DashboardLayout() {
           <AppShell user={user}>
             <AppPage />
           </AppShell>
+          <RecoveryCodeDialog email={user.email} />
         </QuickAddProvider>
       </ToastProvider>
     </SpendingProvider>
@@ -213,8 +215,8 @@ function SyncStatus() {
 /** The period, chosen inside a sentence: "Showing [this month ▾]". It scopes everything on the page. */
 function FirstLoad({ activity }: { activity: Activity }) {
   const steps = [
-    { key: 'syncing', label: 'Fetch your transactions and seal them with your key' },
-    { key: 'building', label: 'Open them on the server and work out your insights' },
+    { key: 'syncing', label: 'Fetch your transactions and lock them with your key' },
+    { key: 'building', label: 'Unlock them here and work out your insights' },
   ] as const
   const current = steps.findIndex((s) => s.key === activity)
   return (
@@ -222,7 +224,7 @@ function FirstLoad({ activity }: { activity: Activity }) {
       <Illustration name="padlock" className="w-28" />
       <h2 className="mt-3 font-display text-xl font-bold text-ink">Getting your insights ready</h2>
       <p className="mt-1 text-sm text-foreground-secondary">
-        Your transactions are stored encrypted on this device. Only ORORA’s server holds the key.
+        Your transactions are encrypted on this device with a key only your password can unlock.
       </p>
       <ol className="mt-6 flex w-full flex-col gap-3 text-left text-sm">
         {steps.map((step, i) => {

@@ -1,0 +1,372 @@
+import '@tanstack/react-start/server-only'
+import { randomBytes } from 'node:crypto'
+import { z } from 'zod'
+import {
+  deleteRequestSchema,
+  loginRequestSchema,
+  passwordRequestSchema,
+  preloginRequestSchema,
+  profileUpdateSchema,
+  recoveryFinishSchema,
+  recoveryRotateSchema,
+  recoveryStartSchema,
+  registerRequestSchema,
+  type FieldErrors,
+  type User,
+} from '~/lib/auth'
+import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
+import { DEMO_CREDENTIALS } from '~/lib/demo'
+import { burn, clearedCookie, currentSession, hashKey, sessionCookie, startSession, verifyKey, type ActiveSession } from './auth.server'
+import { clientIp, limiter, RULES } from './rate-limit.server'
+import { keyedHash } from './secret.server'
+import { accountStore, type AccountStore, type UserRecord } from './store.server'
+
+/*
+ * /api/auth/*: accounts and sessions. The browser proves passwords and
+ * recovery codes with keys derived from them (src/lib/crypto/keys.ts); this
+ * side never sees either, nor the data key, only copies of it wrapped by them.
+ */
+
+const MAX_BODY_BYTES = 16 * 1024
+
+/* -------------------------------------------------------------- responses */
+
+function json(body: unknown, status = 200, extra?: { cookie?: string; retryAfter?: number }) {
+  const headers = new Headers({ 'Cache-Control': 'no-store' })
+  if (extra?.cookie) headers.append('Set-Cookie', extra.cookie)
+  if (extra?.retryAfter) headers.set('Retry-After', String(extra.retryAfter))
+  return Response.json(body, { status, headers })
+}
+
+function empty(cookie?: string) {
+  const headers = new Headers({ 'Cache-Control': 'no-store' })
+  if (cookie) headers.append('Set-Cookie', cookie)
+  return new Response(null, { status: 204, headers })
+}
+
+const fail = (status: number, code: string, message: string, fields?: FieldErrors) =>
+  json({ error: { code, message, ...(fields && { fields }) } }, status)
+
+const unauthorized = () => fail(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+const demoLocked = () => fail(403, 'demo_locked', 'The demo account can’t be changed. Create your own account to try this.')
+
+function tooMany(seconds: number) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  return json(
+    { error: { code: 'rate_limited', message: `Too many attempts. Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` } },
+    429,
+    { retryAfter: seconds },
+  )
+}
+
+/** Parse and validate a JSON body, or the response to send instead. */
+async function read<T>(request: Request, schema: z.ZodType<T>): Promise<{ data: T } | { response: Response }> {
+  const length = Number(request.headers.get('content-length') ?? 0)
+  if (length > MAX_BODY_BYTES) return { response: fail(413, 'too_large', 'That request is too large.') }
+  const text = await request.text()
+  if (text.length > MAX_BODY_BYTES) return { response: fail(413, 'too_large', 'That request is too large.') }
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return { response: fail(400, 'validation_error', 'That request wasn’t valid.') }
+  }
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) {
+    return {
+      response: fail(400, 'validation_error', 'Check the highlighted fields.', z.flattenError(parsed.error).fieldErrors as FieldErrors),
+    }
+  }
+  return { data: parsed.data }
+}
+
+const publicUser = (u: UserRecord): User => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  createdAt: new Date(u.createdAt).toISOString(),
+  ...(u.demo && { demo: true }),
+})
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+/**
+ * Made-up PBKDF2 settings for an email with no account: the same every time and
+ * shaped like real ones, so asking doesn't reveal which emails have accounts.
+ */
+const fakeKdf = (email: string) => ({
+  salt: keyedHash(`kdf-salt|${email}`).subarray(0, 16).toString('base64'),
+  iterations: PBKDF2_ITERATIONS,
+})
+
+/* ------------------------------------------------------------------- store */
+
+let ready: Promise<AccountStore> | null = null
+
+/** The accounts database, with the demo account created on first use (unless ORORA_DEMO_ACCOUNT=false). */
+export function store(): Promise<AccountStore> {
+  ready ??= accountStore()
+    .then(async (s) => {
+      if (process.env.ORORA_DEMO_ACCOUNT !== 'false') await ensureDemoAccount(s)
+      return s
+    })
+    .catch((error: unknown) => {
+      ready = null
+      throw error
+    })
+  return ready
+}
+
+/** The demo account is made like any other, from its public password. Nobody is given its recovery code. */
+async function ensureDemoAccount(s: AccountStore) {
+  if (await s.userByEmail(DEMO_CREDENTIALS.email)) return
+  const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
+  const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
+  const recovery = await recoveryKeys(newRecoveryCode())
+  const raw = newDataKey()
+  await s.insertUser({
+    id: 'usr_demo',
+    email: DEMO_CREDENTIALS.email,
+    name: DEMO_CREDENTIALS.name,
+    createdAt: Date.parse('2026-01-15T09:00:00.000Z'),
+    authHash: await hashKey(keys.authKey),
+    kdfSalt: kdf.salt,
+    kdfIterations: kdf.iterations,
+    passwordKey: await wrapKey(raw, keys.wrapKey, 'password'),
+    recoveryHash: await hashKey(recovery.authKey),
+    recoveryKey: await wrapKey(raw, recovery.wrapKey, 'recovery'),
+    demo: true,
+  })
+}
+
+let lastSweep = 0
+function sweepExpired(s: AccountStore, now: number) {
+  if (now - lastSweep < 60 * 60 * 1000) return
+  lastSweep = now
+  void s.deleteExpiredSessions(now).catch((error: unknown) => console.error('[auth] sweeping sessions failed', error))
+}
+
+/* ---------------------------------------------------------------- handlers */
+
+type Context = { request: Request; s: AccountStore; ip: string }
+
+/**
+ * Checks a key against a stored hash, counting failures against the account.
+ * Returns null when it matches, or the response to send.
+ */
+async function prove(ctx: Context, user: UserRecord, key: string, stored: string, wrong: () => Response) {
+  const accountKey = `fail|${user.id}`
+  const wait = limiter.blocked(accountKey, RULES.accountFailures)
+  if (wait) return tooMany(wait)
+  const { ok, stale } = await verifyKey(key, stored)
+  if (!ok) {
+    limiter.fail(accountKey, RULES.accountFailures)
+    return wrong()
+  }
+  limiter.clear(accountKey)
+  // Made with a previous server secret: re-make it with the current one while we have the key.
+  if (stale) await ctx.s.updateUser(user.id, stored === user.authHash ? { authHash: await hashKey(key) } : { recoveryHash: await hashKey(key) })
+  return null
+}
+
+async function signedIn(ctx: Context, user: UserRecord, status: number, extra: Record<string, unknown> = {}) {
+  const now = Date.now()
+  const { token, session } = await startSession(ctx.s, user.id, now)
+  sweepExpired(ctx.s, now)
+  return json({ user: publicUser(user), deviceKey: session.deviceKey, ...extra }, status, {
+    cookie: sessionCookie(ctx.request, token, session.expiresAt),
+  })
+}
+
+const invalidCredentials = () => fail(401, 'invalid_credentials', 'That email and password don’t match our records.')
+const wrongCode = () =>
+  fail(400, 'wrong_code', 'That recovery code doesn’t match this email.', { code: ['That recovery code doesn’t match this email'] })
+
+/** Sign-in and recovery attempts from one address, right or wrong. */
+const attempt = (ctx: Context) => limiter.take(`try|${ctx.ip}`, RULES.addressAttempts)
+
+const routes: Record<string, (ctx: Context) => Promise<Response>> = {
+  async 'POST prelogin'(ctx) {
+    const input = await read(ctx.request, preloginRequestSchema)
+    if ('response' in input) return input.response
+    const email = normalizeEmail(input.data.email)
+    const user = await ctx.s.userByEmail(email)
+    return json({ kdf: user ? { salt: user.kdfSalt, iterations: user.kdfIterations } : fakeKdf(email) })
+  },
+
+  async 'POST register'(ctx) {
+    const wait = limiter.take(`register|${ctx.ip}`, RULES.registrations)
+    if (wait) return tooMany(wait)
+    const input = await read(ctx.request, registerRequestSchema)
+    if ('response' in input) return input.response
+    const d = input.data
+    const user: UserRecord = {
+      id: `usr_${randomBytes(9).toString('base64url')}`,
+      email: normalizeEmail(d.email),
+      name: d.name.trim(),
+      createdAt: Date.now(),
+      authHash: await hashKey(d.authKey),
+      kdfSalt: d.kdf.salt,
+      kdfIterations: d.kdf.iterations,
+      passwordKey: d.passwordKey,
+      recoveryHash: await hashKey(d.recoveryAuthKey),
+      recoveryKey: d.recoveryKey,
+      demo: false,
+    }
+    if (!(await ctx.s.insertUser(user))) {
+      return fail(409, 'email_taken', 'An account with this email already exists.', { email: ['An account with this email already exists'] })
+    }
+    return signedIn(ctx, user, 201)
+  },
+
+  async 'POST login'(ctx) {
+    const wait = attempt(ctx)
+    if (wait) return tooMany(wait)
+    const input = await read(ctx.request, loginRequestSchema)
+    if ('response' in input) return input.response
+    const user = await ctx.s.userByEmail(normalizeEmail(input.data.email))
+    if (!user) {
+      await burn()
+      return invalidCredentials()
+    }
+    const refused = await prove(ctx, user, input.data.authKey, user.authHash, invalidCredentials)
+    if (refused) return refused
+    return signedIn(ctx, user, 200, { passwordKey: user.passwordKey })
+  },
+
+  async 'POST logout'(ctx) {
+    const active = await currentSession(ctx.s, ctx.request)
+    if (active) await ctx.s.deleteSession(active.session.tokenHash)
+    return empty(clearedCookie(ctx.request))
+  },
+
+  async 'POST recovery/start'(ctx) {
+    const wait = attempt(ctx)
+    if (wait) return tooMany(wait)
+    const input = await read(ctx.request, recoveryStartSchema)
+    if ('response' in input) return input.response
+    const user = await ctx.s.userByEmail(normalizeEmail(input.data.email))
+    if (!user) {
+      await burn()
+      return wrongCode()
+    }
+    const refused = await prove(ctx, user, input.data.recoveryAuthKey, user.recoveryHash, wrongCode)
+    if (refused) return refused
+    return json({ recoveryKey: user.recoveryKey })
+  },
+
+  async 'POST recovery/finish'(ctx) {
+    const wait = attempt(ctx)
+    if (wait) return tooMany(wait)
+    const input = await read(ctx.request, recoveryFinishSchema)
+    if ('response' in input) return input.response
+    const d = input.data
+    const user = await ctx.s.userByEmail(normalizeEmail(d.email))
+    if (!user) {
+      await burn()
+      return wrongCode()
+    }
+    const refused = await prove(ctx, user, d.recoveryAuthKey, user.recoveryHash, wrongCode)
+    if (refused) return refused
+    // A used recovery code is replaced, and every device has to sign in again.
+    const changes = {
+      authHash: await hashKey(d.authKey),
+      kdfSalt: d.kdf.salt,
+      kdfIterations: d.kdf.iterations,
+      passwordKey: d.passwordKey,
+      recoveryHash: await hashKey(d.newRecoveryAuthKey),
+      recoveryKey: d.newRecoveryKey,
+    }
+    await ctx.s.updateUser(user.id, changes)
+    await ctx.s.deleteSessions(user.id)
+    return signedIn(ctx, { ...user, ...changes }, 200)
+  },
+}
+
+/** Routes that need a signed-in session. */
+const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Promise<Response>> = {
+  async 'GET me'(_ctx, { user, session }) {
+    return json({ user: publicUser(user), deviceKey: session.deviceKey })
+  },
+
+  async 'PATCH me'(ctx, { user }) {
+    if (user.demo) return demoLocked()
+    const input = await read(ctx.request, profileUpdateSchema)
+    if ('response' in input) return input.response
+    const changes = { name: input.data.name.trim(), email: normalizeEmail(input.data.email) }
+    if (!(await ctx.s.updateUser(user.id, changes))) {
+      return fail(409, 'email_taken', 'Another account already uses this email.', { email: ['Another account already uses this email'] })
+    }
+    return json({ user: publicUser({ ...user, ...changes }) })
+  },
+
+  async 'DELETE me'(ctx, { user }) {
+    if (user.demo) return demoLocked()
+    const input = await read(ctx.request, deleteRequestSchema)
+    if ('response' in input) return input.response
+    const refused = await prove(ctx, user, input.data.authKey, user.authHash, () =>
+      fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
+    )
+    if (refused) return refused
+    await ctx.s.deleteUser(user.id)
+    return empty(clearedCookie(ctx.request))
+  },
+
+  async 'POST password'(ctx, { user, session }) {
+    if (user.demo) return demoLocked()
+    const input = await read(ctx.request, passwordRequestSchema)
+    if ('response' in input) return input.response
+    const d = input.data
+    const refused = await prove(ctx, user, d.currentAuthKey, user.authHash, () =>
+      fail(400, 'wrong_password', 'That isn’t your current password.', { currentPassword: ['That isn’t your current password'] }),
+    )
+    if (refused) return refused
+    await ctx.s.updateUser(user.id, { authHash: await hashKey(d.authKey), kdfSalt: d.kdf.salt, kdfIterations: d.kdf.iterations, passwordKey: d.passwordKey })
+    // Anyone who knew the old password is signed out everywhere else.
+    const ended = await ctx.s.deleteSessions(user.id, session.tokenHash)
+    return json({ ended })
+  },
+
+  async 'POST recovery/rotate'(ctx, { user }) {
+    if (user.demo) return demoLocked()
+    const input = await read(ctx.request, recoveryRotateSchema)
+    if ('response' in input) return input.response
+    const d = input.data
+    const refused = await prove(ctx, user, d.authKey, user.authHash, () =>
+      fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
+    )
+    if (refused) return refused
+    await ctx.s.updateUser(user.id, { recoveryHash: await hashKey(d.recoveryAuthKey), recoveryKey: d.recoveryKey })
+    return empty()
+  },
+
+  async 'GET sessions'(ctx, { user }) {
+    return json({ count: await ctx.s.countSessions(user.id, Date.now()) })
+  },
+
+  async 'POST sessions/revoke-others'(ctx, { user, session }) {
+    if (user.demo) return demoLocked()
+    return json({ ended: await ctx.s.deleteSessions(user.id, session.tokenHash) })
+  },
+}
+
+/** Entry point for the /api/auth/$ server route. */
+export async function handleAuth(request: Request, path: string): Promise<Response> {
+  const ip = clientIp(request)
+  const wait = limiter.take(`any|${ip}`, RULES.addressRequests)
+  if (wait) return tooMany(wait)
+  const key = `${request.method} ${path.replace(/\/+$/, '')}`
+  try {
+    const ctx: Context = { request, s: await store(), ip }
+    const open = routes[key]
+    if (open) return await open(ctx)
+    const guarded = sessionRoutes[key]
+    if (!guarded) return fail(404, 'not_found', 'Not found.')
+    const active = await currentSession(ctx.s, request)
+    if (!active) return unauthorized()
+    return await guarded(ctx, active)
+  } catch (error) {
+    console.error('[auth]', key, error)
+    return fail(500, 'server_error', 'Something went wrong on our side. Please try again.')
+  }
+}

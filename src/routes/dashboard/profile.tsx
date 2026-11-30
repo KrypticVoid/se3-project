@@ -371,9 +371,10 @@ function NewRecoveryCodeForm({ email, onDone }: { email: string; onDone: () => v
   )
 }
 
-/** What's stored on this device, how it's protected, and controls to refresh, export or remove it. */
+/** What's stored, on this device and in the account's backup, how it's protected, and controls to refresh, export or remove it. */
 function DataCard({ userId }: { userId: string }) {
-  const { sync, activity } = useSpending()
+  const { sync, activity, backup, user } = useSpending()
+  const backedUp = !user.demo
   const { notify } = useToast()
   const [state, setState] = useState<{ meta: VaultMeta | undefined; bytes: number } | null>(null)
   const [busy, setBusy] = useState<'export' | 'clear' | null>(null)
@@ -420,7 +421,11 @@ function DataCard({ userId }: { userId: string }) {
       await vaultDb.clear(userId)
       setConfirming(false)
       await refresh()
-      notify({ message: 'Removed from this device. Bank data will sync again next time.' })
+      notify({
+        message: backedUp
+          ? 'Removed from this device. It comes back from your bank and your backup next time.'
+          : 'Removed from this device. Bank data will sync again next time.',
+      })
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -434,10 +439,12 @@ function DataCard({ userId }: { userId: string }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="data-title" className="font-display text-xl font-bold text-ink">
-            Your data on this device
+            Your data
           </h2>
           <p className="mt-0.5 text-sm text-foreground-secondary">
-            Bank transactions, ones you add or import, budgets and goals are kept here, encrypted, so the app opens fast.
+            {backedUp
+              ? 'Kept on this device, encrypted, so the app opens fast. Your budgets, goals, category changes and the transactions you add are also backed up to your account, sealed the same way, so they follow you to any device.'
+              : 'Kept on this device, encrypted, so the app opens fast. The demo account isn’t backed up: changes stay on this device.'}
           </p>
         </div>
         <Illustration name="padlock" className="-mt-1 -mr-1 w-16 shrink-0" />
@@ -445,8 +452,8 @@ function DataCard({ userId }: { userId: string }) {
 
       <ul className="mt-3 flex flex-col gap-1.5 text-sm text-foreground-secondary">
         {[
-          'Encrypted in this browser with AES-256-GCM before it’s stored',
-          'Only your password or recovery code can unlock it; ORORA’s server never sees them, your key or your data',
+          'Encrypted in this browser with AES-256-GCM before it’s stored or backed up',
+          'Only your password or recovery code can unlock it; ORORA’s server keeps the backup but never sees them, your key or your data',
           'Each record is bound to your account and slot, so it can’t be swapped or altered unnoticed',
         ].map((point) => (
           <li key={point} className="flex gap-2">
@@ -456,7 +463,7 @@ function DataCard({ userId }: { userId: string }) {
         ))}
       </ul>
 
-      <dl className="mt-4 grid grid-cols-3 gap-2 rounded-control bg-surface p-3 text-sm">
+      <dl className="mt-4 grid grid-cols-2 gap-2 rounded-control bg-surface p-3 text-sm sm:grid-cols-4">
         <div>
           <dt className="text-xs text-foreground-secondary">Last synced</dt>
           <dd className="font-semibold text-ink">{meta ? formatRelativeTime(meta.syncedAt) : state ? 'Never' : '…'}</dd>
@@ -464,6 +471,12 @@ function DataCard({ userId }: { userId: string }) {
         <div>
           <dt className="text-xs text-foreground-secondary">Bank transactions</dt>
           <dd className="font-semibold text-ink">{meta ? formatCount(meta.transactions) : state ? '0' : '…'}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-foreground-secondary">Backup</dt>
+          <dd className="font-semibold text-ink">
+            {!backedUp ? 'Off for the demo' : backup === 'on' ? 'Up to date' : backup === 'unreachable' ? 'Not reachable' : '…'}
+          </dd>
         </div>
         <div>
           <dt className="text-xs text-foreground-secondary">Encrypted size</dt>
@@ -494,8 +507,9 @@ function DataCard({ userId }: { userId: string }) {
           <div className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger-text">
             <p className="font-semibold">Remove everything stored in this browser?</p>
             <p className="mt-1">
-              Bank data syncs again, but transactions you added or imported, budgets, goals and category changes can’t be
-              recovered. Export a CSV first if you want a copy.
+              {backedUp
+                ? 'Your bank data and your backup stay with your account: both come back the next time you open ORORA here.'
+                : 'Bank data syncs again, but transactions you added or imported, budgets, goals and category changes can’t be recovered. Export a CSV first if you want a copy.'}
             </p>
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={() => void clear()} disabled={busy !== null} className="btn btn-danger px-3 text-sm">
@@ -518,7 +532,7 @@ function DangerCard({ user }: { user: User }) {
   return (
     <Section id="danger-title" title="Close your account">
       <p className="mt-1 text-sm text-foreground-secondary">
-        Deletes your ORORA profile, disconnects your banks and removes everything stored on this device.
+        Deletes your ORORA profile and your backup, disconnects your banks and removes everything stored on this device.
       </p>
       <button type="button" onClick={() => setOpen(true)} disabled={user.demo} className="btn btn-danger mt-3 px-4 text-sm">
         Close account

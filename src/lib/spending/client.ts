@@ -4,6 +4,7 @@ import { open, seal, VaultError } from '~/lib/crypto/envelope'
 import { monthKey, monthsBetween, todayIso } from '~/lib/dates'
 import { vaultKey } from '~/lib/keyring'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
+import { editSettings } from './backup'
 import type { SpendingCategory } from './categories'
 import { buildDashboard, type Dashboard } from './insights'
 import { historyStart } from './periods'
@@ -26,29 +27,26 @@ import {
   type Statement,
   type Transaction,
 } from './schema'
+import { openSetting, requestPersistence, sealSetting, VaultUnreadableError } from './sealed'
+
+export { requestPersistence, VaultUnreadableError }
 
 // Browser-side orchestration. The flow, every time:
 //
 //   bank API (MSW) ──plaintext──▶ seal here ──envelopes──▶ IndexedDB
 //   IndexedDB ──envelopes──▶ open here ──▶ insights ──▶ React (memory only)
+//   your own changes ──sealed here──▶ the account's backup (./backup.ts) and IndexedDB
 //
 // Records are sealed and opened in this browser with the account's data key
 // (src/lib/keyring.ts), which only the password or recovery code unlocks. No
-// server ever sees them: plaintext transactions are never stored or sent.
+// server ever sees them in the clear: the backup holds the same sealed
+// envelopes, and bank data is fetched again on each device instead.
 
 /** Re-pull from the bank when the copy on the device is older than this, or from another day. */
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 
 /** Most budgets, goals and own transactions an account can keep. */
 const LIMITS = { budgets: 60, goals: 30, ownTransactions: 20_000 }
-
-/** The device copy won't open with this account's key (or was tampered with). */
-export class VaultUnreadableError extends Error {
-  constructor() {
-    super('The data on this device can’t be opened any more.')
-    this.name = 'VaultUnreadableError'
-  }
-}
 
 /** A sealed list hit its size limit. */
 export class VaultFullError extends Error {
@@ -59,20 +57,6 @@ export class VaultFullError extends Error {
 }
 
 const monthSlot = (month: string) => `month:${month}`
-const settingSlot = (name: SettingName) => `setting:${name}`
-
-const sealSetting = (userId: string, name: SettingName, value: unknown) => seal(vaultKey(userId), userId, settingSlot(name), value)
-
-/** Open a sealed setting; one that won't open stops the change instead of overwriting it. */
-async function openSetting<T>(userId: string, name: SettingName, envelope: Envelope | undefined, schema: z.ZodType<T>, fallback: T) {
-  if (!envelope) return fallback
-  try {
-    return await open(vaultKey(userId), userId, settingSlot(name), envelope, schema)
-  } catch (error) {
-    if (error instanceof VaultError) throw new VaultUnreadableError()
-    throw error
-  }
-}
 
 async function openMonths(userId: string, months: SealedMonth[]): Promise<Transaction[]> {
   const key = vaultKey(userId)
@@ -82,19 +66,6 @@ async function openMonths(userId: string, months: SealedMonth[]): Promise<Transa
   } catch (error) {
     if (error instanceof VaultError) throw new VaultUnreadableError()
     throw error
-  }
-}
-
-/**
- * Ask the browser not to clear on-device data under storage pressure (it holds
- * budgets, goals and added transactions that exist nowhere else). Best effort.
- */
-export async function requestPersistence(): Promise<boolean> {
-  try {
-    if (!navigator.storage?.persist) return false
-    return (await navigator.storage.persisted()) || (await navigator.storage.persist())
-  } catch {
-    return false
   }
 }
 
@@ -206,21 +177,6 @@ export async function loadDashboard(userId: string, period: Period, meta: VaultM
   }
 }
 
-/**
- * Writes to one sealed setting run one at a time, across every tab (Web Locks),
- * and each reads the latest stored envelope first, so no edit overwrites another.
- */
-const queues = new Map<string, Promise<unknown>>()
-function queued<T>(key: string, task: () => Promise<T>): Promise<T> {
-  const locked = () =>
-    typeof navigator !== 'undefined' && navigator.locks
-      ? (navigator.locks.request(`orora:${key}`, task) as Promise<T>)
-      : task()
-  const next = (queues.get(key) ?? Promise.resolve()).then(locked)
-  queues.set(key, next.catch(() => undefined))
-  return next
-}
-
 type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
 
 function applyChange<T extends { id: string }>(list: T[], change: Change<T>): T[] {
@@ -234,33 +190,33 @@ function applyChange<T extends { id: string }>(list: T[], change: Change<T>): T[
   return next
 }
 
+// Every change below goes through editSettings (./backup.ts): it opens the
+// latest copy, applies the change, and saves it to the account's backup and
+// then this device, taking turns with other tabs so no edit overwrites another.
+
 export function changeBudgetList(userId: string, change: Change<Budget>) {
-  return queued(`${userId}:budgets`, async () => {
-    const current = await openSetting(userId, 'budgets', (await vaultDb.getSettings(userId)).budgets, storedBudgetsSchema, [])
-    const next = applyChange(current, change)
+  return editSettings(userId, ['budgets'], ({ budgets }) => {
+    const next = applyChange(budgets, change)
     if (next.length > LIMITS.budgets) throw new VaultFullError('budgets')
-    await vaultDb.putSetting(userId, 'budgets', await sealSetting(userId, 'budgets', next))
-    void requestPersistence()
+    return { budgets: next }
   })
 }
 
 export function changeGoalList(userId: string, change: Change<Goal>) {
-  return queued(`${userId}:goals`, async () => {
-    const current = await openSetting(userId, 'goals', (await vaultDb.getSettings(userId)).goals, goalsSchema, [])
-    const next = applyChange(current, change)
+  return editSettings(userId, ['goals'], ({ goals }) => {
+    const next = applyChange(goals, change)
     if (next.length > LIMITS.goals) throw new VaultFullError('goals')
-    await vaultDb.putSetting(userId, 'goals', await sealSetting(userId, 'goals', next))
-    void requestPersistence()
+    return { goals: next }
   })
 }
 
 /** Move a purchase to another category, or back to the bank's category with `null`. */
 export function recategorize(userId: string, transactionId: string, category: SpendingCategory | null) {
-  return queued(`${userId}:overrides`, async () => {
-    const overrides = await openSetting(userId, 'overrides', (await vaultDb.getSettings(userId)).overrides, overridesSchema, {})
-    if (category) overrides[transactionId] = category
-    else delete overrides[transactionId]
-    await vaultDb.putSetting(userId, 'overrides', await sealSetting(userId, 'overrides', overrides))
+  return editSettings(userId, ['overrides'], ({ overrides }) => {
+    const next = { ...overrides }
+    if (category) next[transactionId] = category
+    else delete next[transactionId]
+    return { overrides: next }
   })
 }
 
@@ -271,53 +227,34 @@ const openOwn = (userId: string, envelope: Envelope | undefined) => openSetting(
 
 /** Store a transaction the customer typed in, appended to their sealed list. */
 export function addTransaction(userId: string, transaction: Transaction) {
-  return queued(`${userId}:manual`, async () => {
-    const list = await openOwn(userId, (await vaultDb.getSettings(userId)).manual)
-    const next = [...list.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
+  return editSettings(userId, ['manual'], ({ manual }) => {
+    const next = [...manual.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
     if (next.length > LIMITS.ownTransactions) throw new VaultFullError('added transactions')
-    await vaultDb.putSetting(userId, 'manual', await sealSetting(userId, 'manual', next))
-    void requestPersistence()
+    return { manual: next }
   })
 }
 
 /** Delete a transaction the customer added (used for undo, too). */
 export function removeTransaction(userId: string, id: string) {
-  return queued(`${userId}:manual`, async () => {
-    const envelope = (await vaultDb.getSettings(userId)).manual
-    if (!envelope) return
-    const next = (await openOwn(userId, envelope)).filter((t) => t.id !== id)
-    await vaultDb.putSetting(userId, 'manual', await sealSetting(userId, 'manual', next))
-  })
+  return editSettings(userId, ['manual'], ({ manual }) => ({ manual: manual.filter((t) => t.id !== id) }))
 }
 
-/** Store a reviewed statement and its rows. Shares the queue with hand-added transactions. */
+/** Store a reviewed statement and its rows, together. */
 export function importStatement(userId: string, statement: Statement, transactions: Transaction[]) {
-  return queued(`${userId}:manual`, async () => {
-    const settings = await vaultDb.getSettings(userId)
+  return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
     const rows = transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id }))
-    const own = [...(await openOwn(userId, settings.manual)).filter((t) => t.statementId !== statement.id), ...rows]
+    const own = [...manual.filter((t) => t.statementId !== statement.id), ...rows]
     if (own.length > LIMITS.ownTransactions) throw new VaultFullError('imported transactions')
-    const statements = await openSetting(userId, 'statements', settings.statements, statementsSchema, [])
-    await vaultDb.putSettings(userId, {
-      manual: await sealSetting(userId, 'manual', own),
-      statements: await sealSetting(userId, 'statements', [...statements.filter((s) => s.id !== statement.id), statement]),
-    })
-    void requestPersistence()
+    return { manual: own, statements: [...statements.filter((s) => s.id !== statement.id), statement] }
   })
 }
 
 /** Remove a statement and everything imported from it (also the undo for an import). */
 export function removeStatement(userId: string, statementId: string) {
-  return queued(`${userId}:manual`, async () => {
-    const settings = await vaultDb.getSettings(userId)
-    if (!settings.statements) return
-    const statements = await openSetting(userId, 'statements', settings.statements, statementsSchema, [])
-    const own = await openOwn(userId, settings.manual)
-    await vaultDb.putSettings(userId, {
-      manual: await sealSetting(userId, 'manual', own.filter((t) => t.statementId !== statementId)),
-      statements: await sealSetting(userId, 'statements', statements.filter((s) => s.id !== statementId)),
-    })
-  })
+  return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => ({
+    manual: manual.filter((t) => t.statementId !== statementId),
+    statements: statements.filter((s) => s.id !== statementId),
+  }))
 }
 
 const csvCell = (value: string | number) => {

@@ -3,19 +3,26 @@ Server-only boundary. Secret, database and crypto code lives in `*.server.ts`; t
 
 ## What the server knows
 
-The server holds **accounts and sessions only**. Customer data (bank transactions, budgets, goals, added
-transactions, statements) never reaches it: it stays on each device, encrypted in the browser with a key the
-server can't open (`src/lib/crypto`, `src/lib/spending/client.ts`).
+The server holds **accounts, sessions and each account's sealed backup**. Customer data never reaches it in a
+form it can read: everything is encrypted in the browser with a data key the server never has
+(`src/lib/crypto`, `src/lib/spending/client.ts`).
+
+- **Bank transactions** stay on each device. The bank is their source, so every device fetches them again.
+- **The customer's own settings** (budgets, goals, category changes, transactions added by hand or imported,
+  statements) are also kept in the account's **backup** (`backup-api.server.ts`), so they follow the customer to
+  any device and survive a cleared browser. The backup holds the same AES-256-GCM envelopes the device does,
+  each bound to its account and setting.
 
 | The server stores | It never sees |
 | --- | --- |
 | Name, email, when the account was made | The password or the recovery code |
 | A peppered scrypt hash of the **auth key** (derived from the password in the browser) | The **wrap key** (the other half of that derivation) |
-| The data key **wrapped by the password**, and **wrapped by the recovery code** | The data key itself, or any customer data |
+| The data key **wrapped by the password**, and **wrapped by the recovery code** | The data key itself |
 | Sessions: SHA-256 of the cookie token, and a per-session **device key** | |
+| The backup: one sealed envelope per setting, its version and when it changed | What's in it (it learns only sizes, and when things change) |
 
 A copy of the database therefore can't sign anyone in (hashes, peppered with a secret that isn't in it) and
-can't read anyone's data (there is none; the wrapped keys need the password).
+can't read anyone's data (the backup is ciphertext, and the wrapped keys need the password or recovery code).
 
 ## Files
 
@@ -23,6 +30,7 @@ can't read anyone's data (there is none; the wrapped keys need the password).
 | --- | --- |
 | `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate. Creates the demo account on first use. |
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
+| `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
@@ -51,7 +59,8 @@ The cookie is `HttpOnly; SameSite=Strict` (scripts can't read it, other sites ca
 `__Host-orora_session` with `Secure`. Auth responses are `Cache-Control: no-store`.
 
 The demo account (`demo@orora.test` / `orora-demo-1`, unless `ORORA_DEMO_ACCOUNT=false`) is public, so its data
-key is too: each device's demo data still stays on that device. It can't be renamed, re-passworded or closed.
+key is too: it has no backup, so each device's demo data stays on that device (otherwise every visitor would see,
+and could change, every other visitor's budgets). It can't be renamed, re-passworded or closed.
 
 ## Secrets and rotation
 
@@ -70,3 +79,6 @@ key is too: each device's demo data still stays on that device. It can't be rena
   need shared limits (Redis, or the proxy). Per-address limits trust the proxy's `CF-Connecting-IP` /
   `X-Forwarded-For`.
 - Emails aren't verified (nothing is ever sent), and registering an email that's taken says so.
+- The backup can't be read or altered unnoticed, but the server could hand a device an older copy of a setting
+  than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees how
+  big each setting is and when it changes.

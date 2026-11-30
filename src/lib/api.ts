@@ -11,6 +11,8 @@ export class ApiError extends Error {
     message: string,
     readonly code: string,
     readonly fields: FieldErrors = {},
+    /** The whole error response, for errors that carry more (a backup conflict carries the current copies). */
+    readonly body: unknown = null,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -41,7 +43,7 @@ export async function apiRequest(path: string, init?: RequestInit): Promise<unkn
     const parsed = apiErrorSchema.safeParse(body)
     if (parsed.success) {
       const { code, message, fields } = parsed.data.error
-      throw new ApiError(message, code, fields)
+      throw new ApiError(message, code, fields, body)
     }
     throw new ApiError('Something went wrong. Please try again.', 'unknown_error')
   }

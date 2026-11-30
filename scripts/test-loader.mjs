@@ -19,7 +19,8 @@ function withExtension(url) {
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('~/')) return nextResolve(withExtension(new URL(specifier.slice(2), src).href), context)
-    if ((specifier.startsWith('./') || specifier.startsWith('../')) && context.parentURL?.startsWith('file:')) {
+    // Only our own sources; packages resolve their own files (CommonJS ones can't take a file: URL).
+    if ((specifier.startsWith('./') || specifier.startsWith('../')) && context.parentURL?.startsWith(src.href)) {
       return nextResolve(withExtension(new URL(specifier, context.parentURL).href), context)
     }
     return nextResolve(specifier, context)

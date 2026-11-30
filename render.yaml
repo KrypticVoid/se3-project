@@ -43,3 +43,7 @@ services:
         fromDatabase:
           name: orora-db
           property: connectionString
+      # Ask ORORA (optional). Render asks for the value when the Blueprint is synced; leave it
+      # empty to keep the chat off. Billed to this key, so set a spend limit in the Anthropic Console.
+      - key: ANTHROPIC_API_KEY
+        sync: false

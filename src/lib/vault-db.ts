@@ -3,7 +3,10 @@ import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 // IndexedDB is the app's database on the device. Everything in it is sealed in
 // this browser with the account's data key (AES-256-GCM, src/lib/crypto), which
 // only the account's password or recovery code can unlock, so a copy of this
-// database reveals nothing but record counts and dates. Browser only.
+// database reveals nothing but record counts and dates. The customer's own
+// settings are also kept, still sealed, in their account's backup
+// (src/lib/spending/backup.ts); each copy here remembers which version of the
+// backup it matches. Browser only.
 
 const DB_NAME = 'orora-vault-2'
 const DB_VERSION = 1
@@ -12,7 +15,22 @@ const DB_VERSION = 1
 const LEGACY_DB_NAME = 'orora-vault'
 
 type MonthRecord = SealedMonth & { userId: string }
-type SettingRecord = { userId: string; name: SettingName; envelope: Envelope; savedAt: string }
+type SettingRecord = {
+  userId: string
+  name: SettingName
+  envelope: Envelope
+  savedAt: string
+  /** Backed-up settings: the backup version this copy was made from (0: none yet). */
+  version?: number
+  /** Changed here but not in the backup yet (the demo account, or saved before backups). */
+  pending?: boolean
+}
+
+/** A sealed setting on this device, and where it stands with the account's backup. */
+export type StoredSetting = { envelope: Envelope; version: number; pending: boolean }
+
+/** How the settings being written stand with the backup. */
+export type BackupState = { versions?: Partial<Record<SettingName, number>>; pending?: boolean }
 
 export type VaultMeta = {
   userId: string
@@ -124,24 +142,38 @@ export const vaultDb = {
   },
 
   async getSettings(userId: string): Promise<Partial<Record<SettingName, Envelope>>> {
+    const stored = await vaultDb.getStoredSettings(userId)
+    return Object.fromEntries(Object.entries(stored).map(([name, s]) => [name, s.envelope]))
+  },
+
+  async getStoredSettings(userId: string): Promise<Partial<Record<SettingName, StoredSetting>>> {
     const db = await openDb()
     const records = await result<SettingRecord[]>(
       db.transaction('settings').objectStore('settings').getAll(ownedBy(userId)),
     )
-    return Object.fromEntries(records.map((r) => [r.name, r.envelope]))
-  },
-
-  async putSetting(userId: string, name: SettingName, envelope: Envelope) {
-    await vaultDb.putSettings(userId, { [name]: envelope })
+    return Object.fromEntries(
+      records.map((r) => [
+        r.name,
+        // Saved before backups existed: not in the backup yet.
+        { envelope: r.envelope, version: r.version ?? 0, pending: r.pending ?? r.version === undefined },
+      ]),
+    )
   },
 
   /** Write several settings in one transaction, so they can't end up out of step. */
-  async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>) {
+  async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>, backup: BackupState = {}) {
     const db = await openDb()
     const tx = db.transaction('settings', 'readwrite')
     const savedAt = new Date().toISOString()
     for (const [name, envelope] of Object.entries(envelopes) as [SettingName, Envelope][]) {
-      tx.objectStore('settings').put({ userId, name, envelope, savedAt } satisfies SettingRecord)
+      tx.objectStore('settings').put({
+        userId,
+        name,
+        envelope,
+        savedAt,
+        version: backup.versions?.[name] ?? 0,
+        pending: backup.pending ?? false,
+      } satisfies SettingRecord)
     }
     await committed(tx)
   },

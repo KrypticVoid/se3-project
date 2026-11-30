@@ -201,8 +201,15 @@ function AppPage() {
   )
 }
 
+const BACKUP_TEXT = {
+  on: 'Encrypted and backed up',
+  off: 'Encrypted on this device',
+  unreachable: 'Encrypted on this device · backup unreachable',
+} as const
+
 function SyncStatus() {
-  const { meta, activity, sync } = useSpending()
+  const { meta, activity, backup, sync } = useSpending()
+  const where = BACKUP_TEXT[backup ?? 'off']
   return (
     <div className="mt-1.5 flex items-center gap-1.5 text-sm text-foreground-muted">
       <Icon name="lock" className="size-3.5 shrink-0 text-success" />
@@ -211,10 +218,11 @@ function SyncStatus() {
           ACTIVITY_TEXT[activity]
         ) : meta ? (
           <>
-            Encrypted on this device<span className="hidden sm:inline"> · synced {formatRelativeTime(meta.syncedAt)}</span>
+            {where}
+            <span className="hidden sm:inline"> · synced {formatRelativeTime(meta.syncedAt)}</span>
           </>
         ) : (
-          'Encrypted on this device'
+          where
         )}
       </p>
       <button

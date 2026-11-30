@@ -139,17 +139,20 @@ export type Period = z.infer<typeof periodSchema>
 /** Account ids look like usr_xxxxxxxx (see the mock db). */
 export const userIdSchema = z.string().regex(/^usr_[A-Za-z0-9_-]{1,40}$/)
 
+const base64 = /^[A-Za-z0-9+/]*={0,2}$/
+
 /**
- * Ciphertext as stored in IndexedDB, sealed in the browser with the account's
- * data key (src/lib/crypto/envelope.ts). AES-256-GCM: `iv` is the 12-byte
- * nonce, `ct` is ciphertext followed by the 16-byte auth tag, both base64.
- * The plaintext never touches the browser's storage or the server.
+ * Ciphertext as stored in IndexedDB (and, for the customer's own settings, in
+ * their account's backup), sealed in the browser with the account's data key
+ * (src/lib/crypto/envelope.ts). AES-256-GCM: `iv` is the 12-byte nonce, `ct`
+ * is ciphertext followed by the 16-byte auth tag, both base64. The plaintext
+ * never touches the browser's storage or the server.
  */
 export const envelopeSchema = z.object({
   v: z.literal(2),
-  iv: z.string().max(32),
+  iv: z.string().max(32).regex(base64),
   /** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
-  ct: z.string().max(1_500_000),
+  ct: z.string().max(1_500_000).regex(base64),
 })
 export type Envelope = z.infer<typeof envelopeSchema>
 
@@ -162,3 +165,42 @@ export type SealedMonth = z.infer<typeof sealedMonthSchema>
 
 export const SETTING_NAMES = ['budgets', 'overrides', 'accounts', 'goals', 'manual', 'statements'] as const
 export type SettingName = (typeof SETTING_NAMES)[number]
+
+/**
+ * The customer's own settings, which their account keeps a sealed copy of so
+ * they follow them to every device (/api/backup). Bank data and the account
+ * list aren't kept: the bank is their source, and each device fetches them.
+ */
+export const BACKED_UP_SETTINGS = ['budgets', 'goals', 'overrides', 'manual', 'statements'] as const satisfies readonly SettingName[]
+export type BackedUpSetting = (typeof BACKED_UP_SETTINGS)[number]
+export const backedUpSettingSchema = z.enum(BACKED_UP_SETTINGS)
+
+/** One setting as the backup holds it. Version 0 with no envelope: nothing saved yet. */
+export const backupItemSchema = z.object({
+  name: backedUpSettingSchema,
+  version: z.number().int().min(0),
+  envelope: envelopeSchema.nullable(),
+})
+export type BackupItem = z.infer<typeof backupItemSchema>
+
+/** GET /api/backup: every setting's version, and the copies that differ from the ones this device has. */
+export const backupPullSchema = z.object({
+  /** False for the shared demo account, whose changes stay on each device. */
+  enabled: z.boolean(),
+  versions: z.record(backedUpSettingSchema, z.number().int().min(0)),
+  items: z.array(backupItemSchema),
+})
+
+/** PUT /api/backup: saved together or not at all, each from the version it was made from (0 for a first save). */
+export const backupSaveSchema = z.object({
+  items: z
+    .array(z.object({ name: backedUpSettingSchema, baseVersion: z.number().int().min(0).max(1_000_000_000), envelope: envelopeSchema }))
+    .min(1)
+    .max(BACKED_UP_SETTINGS.length)
+    .refine((items) => new Set(items.map((i) => i.name)).size === items.length, 'Each setting at most once'),
+})
+
+export const backupSavedSchema = z.object({ versions: z.partialRecord(backedUpSettingSchema, z.number().int().min(1)) })
+
+/** 409 from PUT /api/backup: another device saved first; these are the copies it saved. */
+export const backupConflictSchema = z.object({ current: z.array(backupItemSchema) })

@@ -24,6 +24,10 @@ export const RULES = {
   registrations: { limit: 5, windowMs: 60 * MINUTE },
   /** Any auth request from one address. */
   addressRequests: { limit: 300, windowMs: 5 * MINUTE },
+  /** Backup reads and saves for one account: every change saves once, and each device checks in now and then. */
+  backupAccount: { limit: 600, windowMs: 60 * MINUTE },
+  /** Backup requests from one address, signed in or not. */
+  backupAddress: { limit: 1200, windowMs: 60 * MINUTE },
 } satisfies Record<string, Rule>
 
 type Window = { count: number; resetAt: number }

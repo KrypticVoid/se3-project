@@ -12,6 +12,13 @@ import type { VaultMeta } from '~/lib/vault-db'
 /** What the dashboard is doing right now, for status text. */
 export type Activity = 'syncing' | 'building' | null
 
+/**
+ * The account's backup of budgets, goals and the rest: up to date, not kept
+ * (the demo account), or not reachable on the last try (this device's copies
+ * are shown). Null until the first check.
+ */
+export type BackupStatus = 'on' | 'off' | 'unreachable' | null
+
 export type SpendingState = {
   dashboard: Dashboard | null
   meta: VaultMeta | null
@@ -19,6 +26,7 @@ export type SpendingState = {
   error: string | null
   /** Saved settings that couldn't be opened this time (left out rather than failing the whole dashboard). */
   lost: string[]
+  backup: BackupStatus
 }
 
 type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
@@ -26,7 +34,7 @@ type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
 export type SpendingContextValue = SpendingState & {
   user: User
   period: Period
-  /** Pull fresh data from the bank now. */
+  /** Pull fresh data from the bank, and catch up with the backup, now. */
   sync: () => void
   retry: () => void
   /** Add, update or remove budgets by id. */

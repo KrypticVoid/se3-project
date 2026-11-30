@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '~/lib/auth'
+import { syncBackup } from '~/lib/spending/backup'
 import {
   addTransaction as addManualTransaction,
   changeBudgetList,
@@ -16,9 +17,13 @@ import {
 } from '~/lib/spending/client'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Period } from '~/lib/spending/schema'
-import { SpendingContext, type SpendingState } from './spending-context'
+import { vaultDb } from '~/lib/vault-db'
+import { SpendingContext, type BackupStatus, type SpendingState } from './spending-context'
 
-export type { Activity } from './spending-context'
+export type { Activity, BackupStatus } from './spending-context'
+
+/** How often coming back to the app, or rebuilding the dashboard, checks the backup for changes from other devices. */
+const BACKUP_CHECK_MS = 60_000
 
 const messageFor = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'
@@ -29,9 +34,38 @@ const messageFor = (error: unknown) =>
  * While a new period loads, the previous dashboard stays on screen.
  */
 export function SpendingProvider({ user, period, children }: { user: User; period: Period; children: ReactNode }) {
-  const [state, setState] = useState<SpendingState>({ dashboard: null, meta: null, activity: 'syncing', error: null, lost: [] })
+  const [state, setState] = useState<SpendingState>({
+    dashboard: null,
+    meta: null,
+    activity: 'syncing',
+    error: null,
+    lost: [],
+    backup: null,
+  })
   const [nonce, setNonce] = useState(0)
   const forceSync = useRef(false)
+  /** The latest catch-up with the backup: when it started, and whether it changed anything here. */
+  const backupCheck = useRef<{ at: number; changed: Promise<boolean> } | null>(null)
+
+  /** Catch up with the account's backup. A failure leaves this device's copies on screen. Never rejects. */
+  const checkBackup = useCallback((): Promise<boolean> => {
+    const show = (backup: BackupStatus) => setState((s) => (s.backup === backup ? s : { ...s, backup }))
+    const changed = syncBackup(user.id).then(
+      (result) => {
+        show(result.enabled ? 'on' : 'off')
+        return result.changed
+      },
+      (error: unknown) => {
+        console.warn('[backup] catching up failed; showing this device’s copies', error)
+        show('unreachable')
+        return false
+      },
+    )
+    backupCheck.current = { at: Date.now(), changed }
+    return changed
+  }, [user.id])
+
+  const backupDue = () => !backupCheck.current || Date.now() - backupCheck.current.at > BACKUP_CHECK_MS
 
   useEffect(() => {
     let cancelled = false
@@ -40,7 +74,12 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
 
     async function run() {
       setState((s) => ({ ...s, activity: force || !s.meta ? 'syncing' : 'building', error: null }))
+      // On opening, on "Sync now", now and then, and whenever this device's copy was removed;
+      // otherwise wait for a catch-up already under way, so the dashboard is built after it.
+      const due = force || backupDue() || !(await vaultDb.getMeta(user.id))
+      const caughtUp = due ? checkBackup() : backupCheck.current?.changed
       let meta = await ensureVault(user.id, force)
+      await caughtUp
       if (cancelled) return
       setState((s) => ({ ...s, meta, activity: 'building' }))
       let loaded: LoadedDashboard
@@ -53,7 +92,7 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
         meta = await syncVault(user.id)
         loaded = await loadDashboard(user.id, period, meta)
       }
-      if (!cancelled) setState({ dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null })
+      if (!cancelled) setState((s) => ({ ...s, dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null }))
     }
 
     run().catch((error: unknown) => {
@@ -62,9 +101,21 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
     return () => {
       cancelled = true
     }
-  }, [user.id, period, nonce])
+  }, [user.id, period, nonce, checkBackup])
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
+
+  // Coming back to the app: pick up what was changed on another device meanwhile.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !backupDue()) return
+      void checkBackup().then((changed) => {
+        if (changed) reload()
+      })
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [checkBackup, reload])
 
   const sync = useCallback(() => {
     forceSync.current = true

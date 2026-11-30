@@ -4,8 +4,9 @@ import { dirname, resolve } from 'node:path'
 import type { WrappedKey } from '~/lib/crypto/keys'
 
 /*
- * Where accounts and sessions live. Customer data never comes here: it stays
- * on each device, encrypted with a key the server can't open.
+ * Where accounts, sessions and backups live. Customer data is only ever here
+ * sealed: each account's backup is ciphertext made in the browser with a key
+ * the server can't open (src/server/backup-api.server.ts).
  *
  *  - Postgres when DATABASE_URL is set (the live site).
  *  - Otherwise a SQLite file (node:sqlite, built into Node), at
@@ -46,6 +47,18 @@ export type SessionRecord = {
 
 export type UserChanges = Partial<Omit<UserRecord, 'id' | 'createdAt' | 'demo'>>
 
+/** One sealed setting in an account's backup. */
+export type BackupRecord = {
+  name: string
+  /** Goes up by one with every save. */
+  version: number
+  /** The sealed envelope, as JSON. Only the customer's data key opens it. */
+  envelope: string
+  updatedAt: number
+}
+
+export type BackupSave = { name: string; baseVersion: number; envelope: string }
+
 export interface AccountStore {
   readonly kind: 'postgres' | 'sqlite'
   userByEmail(email: string): Promise<UserRecord | null>
@@ -64,6 +77,13 @@ export interface AccountStore {
   deleteSessions(userId: string, keep?: string): Promise<number>
   countSessions(userId: string, now: number): Promise<number>
   deleteExpiredSessions(now: number): Promise<void>
+  backups(userId: string): Promise<BackupRecord[]>
+  /**
+   * Saves every item or none. Each names the version it replaces (0 for a first
+   * save); when one doesn't match, because another device saved first, nothing
+   * is saved and the result is null. Otherwise the new version of each.
+   */
+  saveBackups(userId: string, items: BackupSave[], now: number): Promise<Record<string, number> | null>
   close(): Promise<void>
 }
 
@@ -89,6 +109,14 @@ const SCHEMA = `
     expires_at BIGINT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
+  CREATE TABLE IF NOT EXISTS backups (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    envelope TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, name)
+  );
 `
 
 type Row = Record<string, unknown>
@@ -133,6 +161,15 @@ const toUser = (row: Row): UserRecord => ({
   recoveryKey: JSON.parse(String(row.recovery_key)) as WrappedKey,
   demo: Number(row.demo) === 1,
 })
+
+const toBackup = (row: Row): BackupRecord => ({
+  name: String(row.name),
+  version: Number(row.version),
+  envelope: String(row.envelope),
+  updatedAt: Number(row.updated_at),
+})
+
+const newVersions = (items: BackupSave[]) => Object.fromEntries(items.map((i) => [i.name, i.baseVersion + 1]))
 
 const toSession = (row: Row): SessionRecord => ({
   tokenHash: String(row.token_hash),
@@ -189,6 +226,7 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
       }
     },
     async deleteUser(id) {
+      run('DELETE FROM backups WHERE user_id = ?', id)
       run('DELETE FROM sessions WHERE user_id = ?', id)
       run('DELETE FROM users WHERE id = ?', id)
     },
@@ -222,6 +260,40 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
     },
     async deleteExpiredSessions(now) {
       run('DELETE FROM sessions WHERE expires_at <= ?', now)
+    },
+    async backups(userId) {
+      return (db.prepare('SELECT * FROM backups WHERE user_id = ?').all(userId) as Row[]).map(toBackup)
+    },
+    async saveBackups(userId, items, now) {
+      db.exec('BEGIN IMMEDIATE')
+      let committed = false
+      try {
+        for (const item of items) {
+          const saved =
+            item.baseVersion === 0
+              ? run(
+                  'INSERT INTO backups (user_id, name, version, envelope, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING',
+                  userId,
+                  item.name,
+                  item.envelope,
+                  now,
+                )
+              : run(
+                  'UPDATE backups SET version = version + 1, envelope = ?, updated_at = ? WHERE user_id = ? AND name = ? AND version = ?',
+                  item.envelope,
+                  now,
+                  userId,
+                  item.name,
+                  item.baseVersion,
+                )
+          if (saved !== 1) return null
+        }
+        db.exec('COMMIT')
+        committed = true
+        return newVersions(items)
+      } finally {
+        if (!committed) db.exec('ROLLBACK')
+      }
     },
     async close() {
       db.close()
@@ -270,6 +342,7 @@ export async function postgresStore(url: string): Promise<AccountStore> {
     },
     async deleteUser(id) {
       await sql.begin(async (tx) => {
+        await tx`DELETE FROM backups WHERE user_id = ${id}`
         await tx`DELETE FROM sessions WHERE user_id = ${id}`
         await tx`DELETE FROM users WHERE id = ${id}`
       })
@@ -300,6 +373,30 @@ export async function postgresStore(url: string): Promise<AccountStore> {
     },
     async deleteExpiredSessions(now) {
       await sql`DELETE FROM sessions WHERE expires_at <= ${now}`
+    },
+    async backups(userId) {
+      return (await sql`SELECT * FROM backups WHERE user_id = ${userId}`).map(toBackup)
+    },
+    async saveBackups(userId, items, now) {
+      const stale = Symbol('stale')
+      try {
+        return await sql.begin(async (tx) => {
+          for (const item of items) {
+            // A save racing this one waits for its row lock, then finds the version moved on.
+            const result =
+              item.baseVersion === 0
+                ? await tx`INSERT INTO backups (user_id, name, version, envelope, updated_at)
+                    VALUES (${userId}, ${item.name}, 1, ${item.envelope}, ${now}) ON CONFLICT DO NOTHING`
+                : await tx`UPDATE backups SET version = version + 1, envelope = ${item.envelope}, updated_at = ${now}
+                    WHERE user_id = ${userId} AND name = ${item.name} AND version = ${item.baseVersion}`
+            if (result.count !== 1) throw stale
+          }
+          return newVersions(items)
+        })
+      } catch (error) {
+        if (error === stale) return null
+        throw error
+      }
     },
     async close() {
       await sql.end({ timeout: 5 })

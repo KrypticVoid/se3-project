@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
 import { SiteFooter } from '~/components/app/SiteFooter'
-import { AskButton } from '~/components/ai/AskOrora'
+import { AskIconLink, AskNavLink } from '~/components/ai/AskOrora'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { useQuickAdd } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
@@ -69,6 +69,7 @@ function Masthead({ user }: { user: User }) {
                 </Link>
               </li>
             ))}
+            <AskNavLink />
           </ul>
         </nav>
 
@@ -81,8 +82,8 @@ function Masthead({ user }: { user: User }) {
           >
             <Icon name="plus" className="size-4" />
             {/* Mid-size screens show "Add"; the full name stays for screen readers. */}
-            <span>
-              Add<span className="sr-only xl:not-sr-only"> transaction</span>
+            <span className="whitespace-nowrap">
+              Add<span className="sr-only min-[1360px]:not-sr-only"> transaction</span>
             </span>
             {shortcuts && (
               <kbd className="key hidden xl:inline-flex" aria-hidden="true">
@@ -90,7 +91,7 @@ function Masthead({ user }: { user: User }) {
               </kbd>
             )}
           </button>
-          <AskButton />
+          <AskIconLink />
           <ThemeToggle />
           <AccountMenu user={user} />
         </div>

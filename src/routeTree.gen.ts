@@ -19,9 +19,12 @@ import { Route as ApiFlagsRouteImport } from './routes/api/flags'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardAccountsRouteImport } from './routes/dashboard/accounts'
+import { Route as DashboardAskRouteImport } from './routes/dashboard/ask'
 import { Route as DashboardBudgetsRouteImport } from './routes/dashboard/budgets'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardTransactionsRouteImport } from './routes/dashboard/transactions'
+import { Route as ApiAiClassifyRouteImport } from './routes/api/ai/classify'
+import { Route as ApiAiReadRouteImport } from './routes/api/ai/read'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -74,6 +77,11 @@ const DashboardAccountsRoute = DashboardAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAskRoute = DashboardAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardBudgetsRoute = DashboardBudgetsRouteImport.update({
   id: '/budgets',
   path: '/budgets',
@@ -88,6 +96,16 @@ const DashboardTransactionsRoute = DashboardTransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
   getParentRoute: () => DashboardRoute,
+} as any)
+const ApiAiClassifyRoute = ApiAiClassifyRouteImport.update({
+  id: '/api/ai/classify',
+  path: '/api/ai/classify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiReadRoute = ApiAiReadRouteImport.update({
+  id: '/api/ai/read',
+  path: '/api/ai/read',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -105,10 +123,13 @@ export interface FileRoutesByFullPath {
   '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
@@ -120,10 +141,13 @@ export interface FileRoutesByTo {
   '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -137,10 +161,13 @@ export interface FileRoutesById {
   '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -155,10 +182,13 @@ export interface FileRouteTypes {
     | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
     | '/dashboard/'
+    | '/api/ai/classify'
+    | '/api/ai/read'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -170,10 +200,13 @@ export interface FileRouteTypes {
     | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
     | '/dashboard'
+    | '/api/ai/classify'
+    | '/api/ai/read'
     | '/api/auth/$'
   id:
     | '__root__'
@@ -186,10 +219,13 @@ export interface FileRouteTypes {
     | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
     | '/dashboard/'
+    | '/api/ai/classify'
+    | '/api/ai/read'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -202,6 +238,8 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiFlagsRoute: typeof ApiFlagsRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiAiClassifyRoute: typeof ApiAiClassifyRoute
+  ApiAiReadRoute: typeof ApiAiReadRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -277,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccountsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/ask': {
+      id: '/dashboard/ask'
+      path: '/ask'
+      fullPath: '/dashboard/ask'
+      preLoaderRoute: typeof DashboardAskRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/budgets': {
       id: '/dashboard/budgets'
       path: '/budgets'
@@ -298,6 +343,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTransactionsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/api/ai/classify': {
+      id: '/api/ai/classify'
+      path: '/api/ai/classify'
+      fullPath: '/api/ai/classify'
+      preLoaderRoute: typeof ApiAiClassifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/read': {
+      id: '/api/ai/read'
+      path: '/api/ai/read'
+      fullPath: '/api/ai/read'
+      preLoaderRoute: typeof ApiAiReadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -310,6 +369,7 @@ declare module '@tanstack/react-router' {
 
 interface DashboardRouteChildren {
   DashboardAccountsRoute: typeof DashboardAccountsRoute
+  DashboardAskRoute: typeof DashboardAskRoute
   DashboardBudgetsRoute: typeof DashboardBudgetsRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardTransactionsRoute: typeof DashboardTransactionsRoute
@@ -318,6 +378,7 @@ interface DashboardRouteChildren {
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccountsRoute: DashboardAccountsRoute,
+  DashboardAskRoute: DashboardAskRoute,
   DashboardBudgetsRoute: DashboardBudgetsRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardTransactionsRoute: DashboardTransactionsRoute,
@@ -337,6 +398,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiFlagsRoute: ApiFlagsRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiAiClassifyRoute: ApiAiClassifyRoute,
+  ApiAiReadRoute: ApiAiReadRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

@@ -18,8 +18,10 @@ export type AnalyticsEvents = {
   budget_saved: { operation: 'created' | 'updated'; period_type: 'monthly' | 'dates' }
   goal_saved: { operation: 'created' | 'updated'; goal_type: 'save' | 'debt'; has_due_date: boolean }
   data_exported: undefined
-  ask_orora_opened: { from: 'masthead' | 'insight' }
+  ask_orora_opened: { from: 'nav' | 'insight' | 'read' }
   ask_orora_asked: undefined
+  ai_read_answered: { choice: 'on' | 'off' }
+  statement_ai_sorted: { automatic: boolean }
 }
 
 export type AnalyticsEvent = keyof AnalyticsEvents

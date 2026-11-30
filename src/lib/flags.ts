@@ -13,7 +13,8 @@ import { z } from 'zod'
 
 export const FLAGS = {
   'ask-orora': {
-    description: 'Ask ORORA, the AI chat about your spending: "Ask" in the masthead and "Ask about this" on insights.',
+    description:
+      'ORORA’s AI: the Ask page (a chat about your spending), ORORA’s read on the overview, and sorting new statement purchases with AI.',
     /** Off unless switched on: every answer costs money on the operator's Anthropic key. */
     default: false,
   },

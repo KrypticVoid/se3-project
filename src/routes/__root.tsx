@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-router'
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
+import { AnalyticsConsent } from '~/components/app/AnalyticsConsent'
 import { SiteFooter } from '~/components/app/SiteFooter'
 import Illustration from '~/components/ui/Illustration'
 import { themeInitScript } from '~/lib/theme'
@@ -113,6 +114,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <AnalyticsConsent />
         <Scripts />
       </body>
     </html>

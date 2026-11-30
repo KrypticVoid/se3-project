@@ -4,6 +4,7 @@ import Illustration from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { registerInputSchema, type User } from '~/lib/auth'
 import { register } from '~/lib/auth-client'
+import { track } from '~/lib/analytics'
 
 type RegisterProps = {
   onSuccess: (user: User) => void
@@ -12,7 +13,9 @@ type RegisterProps = {
 
 export default function Register({ onSuccess, onSwitchToLogin }: RegisterProps) {
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(registerInputSchema, async (values) => {
-    onSuccess(await register(values))
+    const user = await register(values)
+    track('user_registered')
+    onSuccess(user)
   })
 
   return (

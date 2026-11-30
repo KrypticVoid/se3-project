@@ -9,7 +9,8 @@ import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/r
 /** Largest server-function request: a full vault (25 sealed months + settings) is well under this. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024
 
-function contentSecurityPolicy(nonce: string) {
+/** connect-src also allows PostHog's ingestion address when analytics is on (src/server/analytics.server.ts). */
+function contentSecurityPolicy(nonce: string, analyticsOrigin: string | null) {
   return [
     "default-src 'self'",
     // Only our own files, plus inline scripts that carry this response's nonce (theme + hydration).
@@ -18,7 +19,9 @@ function contentSecurityPolicy(nonce: string) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    // Analytics goes to PostHog's address only, and only after a visitor allows it; its
+    // scripts are bundled here, never loaded from PostHog.
+    `connect-src 'self'${analyticsOrigin ? ` ${analyticsOrigin}` : ''}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -30,6 +33,9 @@ function contentSecurityPolicy(nonce: string) {
 
 /** Whether the keep-awake visits have been started (src/server/keep-awake.server.ts). */
 let awake = false
+
+/** PostHog's address while analytics is on, read once from the environment. */
+let analyticsOrigin: Promise<string | null> | null = null
 
 const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ request, next, handlerType }) => {
   // The first request after start-up (Render's health check, right after a deploy) starts them.
@@ -64,7 +70,10 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   // Vite's dev server injects its own inline scripts, so the CSP applies to production builds.
-  if (!import.meta.env.DEV && handlerType === 'router') headers.set('Content-Security-Policy', contentSecurityPolicy(nonce))
+  if (!import.meta.env.DEV && handlerType === 'router') {
+    analyticsOrigin ??= import('./server/analytics.server').then((m) => m.analyticsSetup()?.host ?? null).catch(() => null)
+    headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, await analyticsOrigin))
+  }
   return { ...result, response }
 })
 

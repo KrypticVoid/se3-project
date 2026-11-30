@@ -45,7 +45,8 @@ services:
           property: connectionString
       # Feature flags come from PostHog (see .env.example): flip them in PostHog's dashboard and the
       # server follows within a minute, no redeploy. Without these, every flag stays at its default
-      # (ask-orora: off). The project API key (phc_…):
+      # (ask-orora: off). The same key also switches on analytics, which asks each visitor first
+      # (add ORORA_ANALYTICS=off to leave it out). The project API key (phc_…):
       - key: POSTHOG_KEY
         sync: false
       # A project secret API key with the "Local feature flag evaluation" preset (phs_…).

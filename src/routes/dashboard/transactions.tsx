@@ -8,6 +8,7 @@ import { Select } from "~/components/ui/Select";
 import { useSafeAction, useToast } from "~/components/ui/Toast";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useDashboard, useSpending } from "~/hooks/useSpending";
+import { track } from "~/lib/analytics";
 import { formatDay, formatWeekday } from "~/lib/dates";
 import { formatCount, formatMoneyWhole, formatSignedMoney } from "~/lib/money";
 import {
@@ -773,13 +774,15 @@ function CategoryPicker({
 
   function commit(next: SpendingCategory) {
     if (next === t.category) return;
-    recategorize(t.id, next === t.bankCategory ? null : next).catch(() => {
-      setValue(t.category);
-      notify({
-        tone: "error",
-        message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.`,
+    recategorize(t.id, next === t.bankCategory ? null : next)
+      .then(() => track("transaction_recategorized"))
+      .catch(() => {
+        setValue(t.category);
+        notify({
+          tone: "error",
+          message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.`,
+        });
       });
-    });
   }
 
   return (
@@ -831,6 +834,7 @@ function DeleteButton({
       `Couldn’t delete ${t.merchant}. Please try again.`,
     );
     if (!ok) return;
+    track("transaction_deleted");
     notify({
       message: `Deleted ${t.merchant} (${formatSignedMoney(t.amount)})`,
       action: {

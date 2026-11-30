@@ -9,6 +9,7 @@ import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/l
 import type { BudgetRow, Dashboard, GoalRow } from '~/lib/spending/insights'
 import type { Budget, Goal } from '~/lib/spending/schema'
 import { Segmented, SelectField } from './QuickAdd'
+import { track } from '~/lib/analytics'
 
 /** After a failed submit, move focus to the first field that needs attention. */
 export function focusFirstInvalid(form: HTMLFormElement | null) {
@@ -321,6 +322,7 @@ function BudgetForm({
         limit,
         period: repeat === 'monthly' ? { kind: 'monthly' } : { kind: 'dates', from, to },
       })
+      track('budget_saved', { operation: initial ? 'updated' : 'created', period_type: repeat })
       onClose()
     } catch (error) {
       setFormError(errorText(error))
@@ -600,6 +602,7 @@ function GoalForm({
         ...(kind === 'debt' && accountId && { accountId }),
         createdAt: initial?.createdAt ?? today,
       })
+      track('goal_saved', { operation: initial ? 'updated' : 'created', goal_type: kind, has_due_date: Boolean(dueDate) })
       onClose()
     } catch (error) {
       setFormError(errorText(error))

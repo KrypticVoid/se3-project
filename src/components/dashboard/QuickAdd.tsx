@@ -26,6 +26,7 @@ import { countsToward, goalEffect, type Dashboard } from '~/lib/spending/insight
 import type { Transaction } from '~/lib/spending/schema'
 import { focusFirstInvalid } from './Plan'
 import { QuickAddContext, type Direction, type QuickAddKind, type QuickAddPreset } from './quick-add-context'
+import { track } from '~/lib/analytics'
 
 export type { QuickAddKind, QuickAddPreset } from './quick-add-context'
 
@@ -257,6 +258,7 @@ function QuickAddForm({
     setFormError(null)
     try {
       await addTransaction(transaction)
+      track('transaction_added', { transaction_type: kind, has_goal: Boolean(transaction.goalId) })
       onDone()
       notify({
         message: summarize(transaction),

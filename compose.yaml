@@ -22,6 +22,7 @@ services:
       POSTHOG_SECRET_KEY: ${POSTHOG_SECRET_KEY:-}
       POSTHOG_HOST: ${POSTHOG_HOST:-}
       ORORA_FLAGS: ${ORORA_FLAGS:-}
+      ORORA_ANALYTICS: ${ORORA_ANALYTICS:-}
       # Ask ORORA (optional): needs the ask-orora flag and ANTHROPIC_API_KEY in .env.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ORORA_AI_MODEL: ${ORORA_AI_MODEL:-}

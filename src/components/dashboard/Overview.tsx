@@ -225,7 +225,7 @@ const TONE: Record<InsightTone, { icon: IconName; label: string; className: stri
 
 function InsightItem({ insight, period }: { insight: Insight; period: Period | undefined }) {
   const tone = TONE[insight.tone]
-  const { ask, preload } = useAskOrora()
+  const { enabled: canAsk, ask, preload } = useAskOrora()
   return (
     <div className="flex gap-3">
       <Icon name={tone.icon} className={`mt-0.5 size-4 shrink-0 ${tone.className}`} title={tone.label} />
@@ -242,20 +242,22 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
               See purchases<span className="sr-only"> in {CATEGORY_LABELS[insight.category]}</span>
             </Link>
           )}
-          {insight.category && (
+          {insight.category && canAsk && (
             <span aria-hidden="true" className="text-foreground-muted">
               {' · '}
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => ask(`Tell me more about this: ${insight.title}`)}
-            onPointerEnter={preload}
-            onFocus={preload}
-            className="font-medium whitespace-nowrap text-accent-text hover:underline"
-          >
-            Ask about this<span className="sr-only">: {insight.title}</span>
-          </button>
+          {canAsk && (
+            <button
+              type="button"
+              onClick={() => ask(`Tell me more about this: ${insight.title}`)}
+              onPointerEnter={preload}
+              onFocus={preload}
+              className="font-medium whitespace-nowrap text-accent-text hover:underline"
+            >
+              Ask about this<span className="sr-only">: {insight.title}</span>
+            </button>
+          )}
         </p>
       </div>
     </div>

@@ -43,7 +43,18 @@ services:
         fromDatabase:
           name: orora-db
           property: connectionString
-      # Ask ORORA (optional). Render asks for the value when the Blueprint is synced; leave it
-      # empty to keep the chat off. Billed to this key, so set a spend limit in the Anthropic Console.
+      # Feature flags come from PostHog (see .env.example): flip them in PostHog's dashboard and the
+      # server follows within a minute, no redeploy. Without these, every flag stays at its default
+      # (ask-orora: off). The project API key (phc_…):
+      - key: POSTHOG_KEY
+        sync: false
+      # A project secret API key with the "Local feature flag evaluation" preset (phs_…).
+      - key: POSTHOG_SECRET_KEY
+        sync: false
+      # Empty for PostHog's US cloud; https://eu.i.posthog.com for a project in its EU cloud.
+      - key: POSTHOG_HOST
+        sync: false
+      # Ask ORORA (optional, and only where its flag is on). Render asks for the value when the
+      # Blueprint is synced; leave it empty to keep the chat off. Billed to this key, so set a spend limit in the Anthropic Console.
       - key: ANTHROPIC_API_KEY
         sync: false

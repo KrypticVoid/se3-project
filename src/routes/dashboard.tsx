@@ -118,6 +118,7 @@ function pageFor(pathname: string, name: string): PageMeta {
   if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true }
   if (pathname.startsWith('/dashboard/accounts')) return { title: 'Accounts & statements', short: 'Accounts', needsData: true }
   if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
+  if (pathname.startsWith('/dashboard/ask')) return { title: 'Ask ORORA', needsData: true }
   return { title: greeting(name), period: true, needsData: true, ownPeriod: true }
 }
 

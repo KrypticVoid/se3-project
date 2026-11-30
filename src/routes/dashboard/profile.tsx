@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { AiPreferences } from '~/components/ai/AiPreferences'
 import { AnalyticsPreference } from '~/components/app/AnalyticsConsent'
 import Avatar from '~/components/auth/Avatar'
 import { RecoveryCodePanel } from '~/components/auth/RecoveryCode'
@@ -489,6 +490,7 @@ function DataCard({ userId }: { userId: string }) {
       {meta && <p className="mt-1.5 text-xs text-foreground-muted">History from {formatDayYear(meta.historyFrom)}</p>}
       {error && <p className="mt-2 text-sm text-danger-text">{error}</p>}
       <AnalyticsPreference />
+      <AiPreferences />
 
       <div className="mt-auto flex flex-col gap-2 pt-4">
         <div className="flex flex-wrap gap-2">

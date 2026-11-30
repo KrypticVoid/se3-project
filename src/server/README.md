@@ -24,12 +24,22 @@ form it can read: everything is encrypted in the browser with a data key the ser
 A copy of the database therefore can't sign anyone in (hashes, peppered with a secret that isn't in it) and
 can't read anyone's data (the backup is ciphertext, and the wrapped keys need the password or recovery code).
 
-**Ask ORORA is the one exception, and only while someone uses it.** The chat about your spending
-(`chat.server.ts`) sends the conversation to Anthropic's Claude. The model gets tool definitions only
-(`src/lib/ai/tools.ts`); when it calls one, the browser answers from the data it has decrypted
-(`src/components/ai/chat-tools.ts`), and that one short answer (totals, a category list, a few matching
-transactions) goes through this server to Anthropic. Nothing is stored here and no content is logged; the
-conversation lives in the page's memory and ends on reload. The panel says so under the composer.
+**ORORA's AI is the one exception, and only when the customer uses it.** Three features send summaries
+through this server to Anthropic's Claude; none of them stores anything here or logs content:
+
+- **Ask ORORA** (`chat.server.ts`), the Ask page. The model gets tool definitions only
+  (`src/lib/ai/tools.ts`); when it calls one, the browser answers from the data it has decrypted
+  (`src/components/ai/chat-tools.ts`), and that one short answer (totals, a category list, a few matching
+  transactions) goes to Anthropic. The conversation lives in the page's memory and ends on reload. The page
+  says so under the composer.
+- **ORORA's read** (`ai-tasks.server.ts`, `/api/ai/read`), on the overview, only after the customer says yes
+  to it (saved on the device, `src/lib/preferences.ts`): the period's summary (totals, categories, top
+  merchants, budgets, goals, recurring payments) for a written headline and notes. The browser keeps each
+  read in memory, so the same data isn't read twice in a visit.
+- **Sorting statements** (`ai-tasks.server.ts`, `/api/ai/classify`), when the customer presses "Sort with
+  AI" or has chosen to always: one line per merchant ORORA hasn't seen before (the bank's text with runs of
+  four or more digits hidden, and the amount), plus up to 40 of their own merchant-to-category choices as
+  examples. Nothing is saved until they import the reviewed statement.
 
 ## Files
 
@@ -41,8 +51,10 @@ conversation lives in the page's memory and ends on reload. The panel says so un
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
-| `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter. GET says whether a model is set up; POST runs one turn and streams it as server-sent events. Needs a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY`; the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, at most 4 096 output tokens, Anthropic's refusal fallbacks on). Limits a day: 80 model requests per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
-| `chat-fake.server.ts` | `pnpm dev` with `ORORA_AI_FAKE=true`: a scripted stand-in for Claude that uses the same tools, so the chat can be tried and tested without a key. Ignored in production. |
+| `ai.server.ts` | What every AI request shares, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter: a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY` (503 without); the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, Anthropic's refusal fallbacks on). Limits a day, counted per request to the model across all three features: 80 per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. |
+| `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA. GET says whether a model is set up; POST runs one turn (at most 4 096 output tokens) and streams it as server-sent events. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
+| `ai-tasks.server.ts` | `POST /api/ai/read` and `POST /api/ai/classify` (served by `src/routes/api/ai/`): one model call each, answered in a fixed JSON shape (`src/lib/ai/read.ts`, `src/lib/ai/sorting.ts`) and trimmed before it's returned. Bodies are validated before anything is counted or sent: the read takes at most 48 kB, sorting at most 120 merchants. A failed call is a 502 with no provider details. |
+| `chat-fake.server.ts` | `pnpm dev` with `ORORA_AI_FAKE=true`: a scripted stand-in for Claude that uses the same tools and answer shapes, so the chat, the read and statement sorting can be tried and tested without a key. Ignored in production. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |
 | `../start.ts` | Request middleware: security headers, a per-request CSP nonce (production builds), and CSRF checks for server functions and every `/api/` request that changes something (403 when `Sec-Fetch-Site` isn't same-origin, or, without it, when the `Origin`/`Referer` is another site). |
 | `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key), `analytics: on` or `off`, and where feature flags come from: `{source: posthog, ready}` (ready is false until PostHog's rules arrive, e.g. with a wrong key) or `{source: environment, flags}`. |
@@ -71,7 +83,7 @@ Without both PostHog keys (local development, tests), `ORORA_FLAGS` switches fla
 
 | Flag | Default | Gates |
 | --- | --- | --- |
-| `ask-orora` | off | Ask ORORA: the chat (`/api/chat` refuses it with 403), "Ask" in the masthead, "Ask about this" on insights |
+| `ask-orora` | off | ORORA's AI: the Ask page and "Ask" in the navigation, "Ask about this" on the overview's notes, ORORA's read, and sorting statements with AI (`/api/chat` and `/api/ai/*` refuse with 403) |
 
 To add a flag, add it to `src/lib/flags.ts` and create a flag with the same key in PostHog. Code asks OpenFeature,
 not PostHog, so another OpenFeature provider can replace PostHog's in `configureFlags` without other changes.

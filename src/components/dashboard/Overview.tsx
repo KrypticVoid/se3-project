@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAskOrora } from '~/components/ai/AskOrora'
+import { useAiRead, type ReadView } from '~/components/ai/useAiRead'
 import PaceLine, { bucketLabel, LineKey } from '~/components/charts/PaceLine'
 import { useQuickAdd, type QuickAddKind } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
@@ -223,7 +224,9 @@ const TONE: Record<InsightTone, { icon: IconName; label: string; className: stri
   neutral: { icon: 'sparkle', label: 'Insight', className: 'text-accent-text' },
 }
 
-function InsightItem({ insight, period }: { insight: Insight; period: Period | undefined }) {
+type Note = Insight & { followUp?: string }
+
+function InsightItem({ insight, period, fromRead }: { insight: Note; period: Period | undefined; fromRead: boolean }) {
   const tone = TONE[insight.tone]
   const { enabled: canAsk, ask, preload } = useAskOrora()
   return (
@@ -250,7 +253,7 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
           {canAsk && (
             <button
               type="button"
-              onClick={() => ask(`Tell me more about this: ${insight.title}`)}
+              onClick={() => ask(insight.followUp ?? `Tell me more about this: ${insight.title}`, fromRead ? 'read' : 'insight')}
               onPointerEnter={preload}
               onFocus={preload}
               className="font-medium whitespace-nowrap text-accent-text hover:underline"
@@ -265,30 +268,144 @@ function InsightItem({ insight, period }: { insight: Insight; period: Period | u
 }
 
 /**
- * Every note on a frosted panel beside the chart. On large screens the panel
- * takes the chart's height (it adds none of its own) and scrolls inside.
+ * Beside "Worth knowing": who wrote the notes, how ORORA's read is getting on,
+ * or, before the customer has answered, the quiet way in to it.
+ */
+function ReadStatus({
+  view,
+  onRetry,
+  count,
+  offerOpen,
+  onOffer,
+}: {
+  view: ReadView
+  onRetry: () => void
+  count: number
+  offerOpen: boolean
+  onOffer: () => void
+}) {
+  if (view.mode === 'offer') {
+    return (
+      <button
+        type="button"
+        onClick={onOffer}
+        aria-expanded={offerOpen}
+        className="flex items-center gap-1 rounded-full text-xs font-medium text-accent-text hover:underline"
+      >
+        <Icon name="sparkle" className="size-3.5" />
+        Get ORORA’s read
+      </button>
+    )
+  }
+  if (view.mode === 'ready') {
+    return (
+      <span className="flex items-center gap-1 text-xs text-foreground-muted" title="Written by Claude, from Anthropic, from this period’s summary">
+        <Icon name="sparkle" className="size-3.5 text-accent-text" />
+        ORORA’s read
+      </span>
+    )
+  }
+  if (view.mode === 'loading') {
+    return (
+      <span role="status" className="flex items-center gap-1 text-xs text-foreground-muted">
+        <Icon name="sparkle" className="size-3.5 animate-pulse text-accent-text" />
+        Reading this period…
+      </span>
+    )
+  }
+  if (view.mode === 'error') {
+    return (
+      <button type="button" onClick={onRetry} className="flex items-center gap-1 text-xs text-foreground-muted hover:text-ink" title={view.message}>
+        <Icon name="refresh" className="size-3.5" />
+        ORORA’s read didn’t arrive · <span className="font-medium text-accent-text">Try again</span>
+      </button>
+    )
+  }
+  return count > 1 ? <span className="num text-xs text-foreground-muted">{count} notes</span> : null
+}
+
+/** The offer of ORORA's read, above the notes it would replace. Nothing is sent before a yes. */
+function ReadOffer({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
+  return (
+    <div className="mt-1.5 mb-1 animate-settle rounded-control border border-dashed border-border px-3.5 py-3">
+      <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
+        <Icon name="sparkle" className="size-4 text-accent-text" />
+        Want ORORA’s read of this?
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-foreground-secondary">
+        Claude, from Anthropic, sums up what matters in the period you’re looking at and suggests what to do next. It’s sent this
+        period’s totals, categories, top merchants, budgets and goals; ORORA keeps no copy. You can turn it off in Profile.
+      </p>
+      <div className="mt-2.5 flex gap-2">
+        <button type="button" onClick={() => onAnswer(true)} className="btn btn-primary min-h-8 px-3 text-xs">
+          Turn on
+        </button>
+        <button type="button" onClick={() => onAnswer(false)} className="btn btn-ghost min-h-8 px-3 text-xs">
+          Not now
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The notes worth knowing on a frosted panel beside the chart: ORORA's read
+ * (a written headline and notes from Claude) once the customer has turned it
+ * on and it has arrived, the app's own notes until then. On large screens the
+ * panel takes the chart's height (it adds none of its own) and scrolls inside.
  */
 export function Insights({ dashboard: d, period, className = '' }: PaneProps) {
-  const notes = d.insights
+  const { view, retry, answer } = useAiRead(d)
+  const [offerOpen, setOfferOpen] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
+  const read = view.mode === 'ready' ? view.read : null
+  const notes: Note[] = read ? read.notes : d.insights
+
+  // A new read starts at its headline, wherever the reader had scrolled the notes to.
+  useEffect(() => {
+    if (read) listRef.current?.scrollTo({ top: 0 })
+  }, [read])
+
   return (
     <section aria-labelledby="insights-title" className={`glass min-w-0 flex-col px-5 pt-2.5 pb-1 ${className}`}>
       <PaneHeading
         id="insights-title"
-        action={notes.length > 1 && <span className="num text-xs text-foreground-muted">{notes.length} notes</span>}
+        action={
+          <ReadStatus
+            view={view}
+            onRetry={retry}
+            count={notes.length}
+            offerOpen={offerOpen}
+            onOffer={() => {
+              setOfferOpen((open) => !open)
+              listRef.current?.scrollTo({ top: 0 })
+            }}
+          />
+        }
       >
         Worth knowing
       </PaneHeading>
-      {notes.length === 0 ? (
-        <p className="mt-1 pb-3 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
-      ) : (
-        <ul className="scroll-area -mr-3 mt-1 min-h-0 flex-1 divide-y divide-border-light pr-3 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.75rem),transparent)]">
-          {notes.map((insight) => (
-            <li key={insight.id} className="py-3 first:pt-1.5">
-              <InsightItem insight={insight} period={period} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div
+        ref={listRef}
+        className="scroll-area -mr-3 mt-1 min-h-0 flex-1 pr-3 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.75rem),transparent)]"
+      >
+        {view.mode === 'offer' && offerOpen && <ReadOffer onAnswer={answer} />}
+        {/* Keyed by the read, so each new one settles in rather than swapping words under the reader. */}
+        <div key={read ? read.headline : 'notes'} className={read ? 'animate-settle' : undefined}>
+          {read && <p className="pt-1.5 pb-3 font-display text-[1.0625rem] leading-snug text-ink lg:short:pb-2 lg:short:text-[0.9375rem]">{read.headline}</p>}
+          {notes.length === 0 ? (
+            <p className="pt-1 pb-3 text-[0.9375rem] text-foreground-secondary">Nothing unusual. Your spending looks steady.</p>
+          ) : (
+            <ul className={`divide-y divide-border-light ${read ? 'border-t border-border-light' : ''}`}>
+              {notes.map((insight) => (
+                <li key={insight.id} className={`py-3 ${read ? '' : 'first:pt-1.5'}`}>
+                  <InsightItem insight={insight} period={period} fromRead={Boolean(read)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </section>
   )
 }

@@ -12,10 +12,27 @@ import { addMonths, formatDay, formatRange, startOfMonth, todayIso } from '~/lib
 import { formatMoney, formatSignedMoney } from '~/lib/money'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type Category, type SpendingCategory } from '~/lib/spending/categories'
 import { suggestCategories } from '~/lib/spending/classify'
+import { useFlag } from '~/hooks/useFlags'
+import { sortWithAi } from '~/lib/ai/client'
+import type { Confidence } from '~/lib/ai/sorting'
+import { setPreferences, usePreferences } from '~/lib/preferences'
 import { checkDuplicates } from '~/lib/spending/client'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Statement, Transaction } from '~/lib/spending/schema'
 import { track } from '~/lib/analytics'
+
+/** How a row's category was chosen, so the review can say how sure it is. */
+type Picked =
+  /** A merchant the customer has paid before: the category they've used for it. */
+  | 'history'
+  /** One of the app's keyword rules matched. */
+  | 'rule'
+  /** Nothing matched: filed under Other until someone looks. */
+  | 'guess'
+  /** Sorted by AI, with its confidence. */
+  | 'ai'
+  /** The customer picked it here. */
+  | 'you'
 
 type ReviewRow = {
   key: number
@@ -24,11 +41,18 @@ type ReviewRow = {
   merchant: string
   amount: number
   category: Category
-  /** False when the classifier wasn't confident, so the customer knows to check it. */
-  sure: boolean
+  picked: Picked
+  /** Set when the AI sorted it. */
+  confidence?: Confidence
   include: boolean
   duplicate: boolean
 }
+
+/** Rows whose category is a real choice, not a guess to check. */
+const isSure = (r: ReviewRow) => r.amount > 0 || r.picked === 'history' || r.picked === 'rule' || r.picked === 'you' || (r.picked === 'ai' && r.confidence !== 'low')
+
+/** Purchases the AI may sort: ones not matched from the customer's own history, and not already chosen by them. */
+const sortable = (r: ReviewRow) => r.amount < 0 && (r.picked === 'rule' || r.picked === 'guess')
 
 const ALLOWED = /\.(csv|ofx|qfx|pdf)$/i
 const shortId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
@@ -60,23 +84,63 @@ function sampleCsv() {
 function classify(rows: ParsedStatement['rows'], d: Dashboard, duplicates: Set<number>): ReviewRow[] {
   return rows.map((row, index) => {
     const merchant = merchantFromDescription(row.description)
-    if (row.amount > 0) {
-      return { key: index, date: row.date, description: row.description, merchant, amount: row.amount, category: 'income', sure: true, include: !duplicates.has(index), duplicate: duplicates.has(index) }
-    }
+    const base = { key: index, date: row.date, description: row.description, merchant, amount: row.amount, include: !duplicates.has(index), duplicate: duplicates.has(index) }
+    if (row.amount > 0) return { ...base, category: 'income', picked: 'history' }
     const [best] = suggestCategories(merchant, d.merchantIndex)
-    const sure = Boolean(best && best.confidence >= 0.6)
-    return {
-      key: index,
-      date: row.date,
-      description: row.description,
-      merchant,
-      amount: row.amount,
-      category: sure && best ? best.category : 'other',
-      sure,
-      include: !duplicates.has(index),
-      duplicate: duplicates.has(index),
-    }
+    if (!best || best.confidence < 0.6) return { ...base, category: 'other', picked: 'guess' }
+    return { ...base, category: best.category, picked: best.source === 'history' ? 'history' : 'rule' }
   })
+}
+
+type AiSorting =
+  | { status: 'idle' }
+  | { status: 'running'; asked: number }
+  | { status: 'done'; sorted: number; unsure: number }
+  | { status: 'failed'; message: string }
+
+const purchases = (n: number) => `${n} ${n === 1 ? 'purchase' : 'purchases'}`
+
+/**
+ * Above the review: the purchases ORORA hasn't seen before, and sorting them
+ * with AI. Says exactly what's sent before anything is, and offers to do it
+ * for every statement.
+ */
+function AiSortBar({ ai, pending, always, onSort }: { ai: AiSorting; pending: number; always: boolean; onSort: () => void }) {
+  return (
+    <div role="status" className="mt-3 rounded-control bg-accent-bg/60 px-3.5 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Icon name="sparkle" className={`size-4 shrink-0 text-accent-text ${ai.status === 'running' ? 'animate-pulse' : ''}`} />
+        <p className="mr-auto min-w-0 flex-1 text-ink">
+          {ai.status === 'running'
+            ? `Sorting ${purchases(ai.asked)} with AI…`
+            : ai.status === 'done'
+              ? `AI sorted ${purchases(ai.sorted)}${ai.unsure ? ` and outlined ${ai.unsure} it wasn’t sure about` : ''}. Check ${ai.sorted === 1 ? 'it' : 'them'} before importing.`
+              : ai.status === 'failed'
+                ? ai.message
+                : `${purchases(pending)} ${pending === 1 ? 'is' : 'are'} new to ORORA.`}
+        </p>
+        {(ai.status === 'idle' || ai.status === 'failed') && pending > 0 && (
+          <button type="button" onClick={onSort} className="btn btn-secondary min-h-8 shrink-0 px-3 text-xs">
+            {ai.status === 'failed' ? 'Try again' : 'Sort with AI'}
+          </button>
+        )}
+      </div>
+      {ai.status === 'idle' && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pl-7 text-xs text-foreground-secondary">
+          <p>Only their names and amounts are sent, to Claude from Anthropic. You still review every row.</p>
+          <label className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={always}
+              onChange={(e) => setPreferences({ aiSort: e.target.checked })}
+              className="size-3.5 accent-[var(--color-accent)]"
+            />
+            Do this for every statement
+          </label>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function StatementDialog({ open, dashboard, onClose }: { open: boolean; dashboard: Dashboard; onClose: () => void }) {
@@ -105,6 +169,12 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [accountName, setAccountName] = useState('')
   const [saving, setSaving] = useState(false)
+  const aiOn = useFlag('ask-orora')
+  const { aiSort } = usePreferences()
+  const [ai, setAi] = useState<AiSorting>({ status: 'idle' })
+  /** Bumped for each statement read, so a late AI answer for an earlier file is ignored. */
+  const generation = useRef(0)
+  const pending = rows.filter(sortable).length
 
   const included = rows.filter((r) => r.include)
   const totals = useMemo(
@@ -123,10 +193,14 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
     try {
       const statement = await readStatement(file)
       const duplicates = await checkDuplicates(user.id, statement.rows)
+      const reviewed = classify(statement.rows, d, duplicates)
+      generation.current += 1
       setParsed(statement)
       setAccountName(statement.accountName)
-      setRows(classify(statement.rows, d, duplicates))
+      setRows(reviewed)
+      setAi({ status: 'idle' })
       setStep('review')
+      if (aiOn && aiSort && reviewed.some(sortable)) void sortRows(reviewed, true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'We couldn’t read that file.')
       setStep('pick')
@@ -142,6 +216,34 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
 
   const update = (key: number, patch: Partial<ReviewRow>) =>
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+
+  /**
+   * Ask the AI about the purchases ORORA hasn't seen before. Only their
+   * merchant text (long numbers hidden) and amounts are sent; a row the
+   * customer has changed meanwhile keeps their choice.
+   */
+  async function sortRows(current: ReviewRow[], automatic: boolean) {
+    const asked = current.filter(sortable)
+    if (!asked.length) return
+    const mine = generation.current
+    setAi({ status: 'running', asked: asked.length })
+    try {
+      const answers = await sortWithAi(asked, d.merchantIndex)
+      if (generation.current !== mine) return
+      const byKey = new Map(answers.map((a) => [a.key, a]))
+      setRows((prev) =>
+        prev.map((r) => {
+          const answer = byKey.get(r.key)
+          return answer && sortable(r) ? { ...r, category: answer.category, picked: 'ai', confidence: answer.confidence } : r
+        }),
+      )
+      track('statement_ai_sorted', { automatic })
+      setAi({ status: 'done', sorted: answers.length, unsure: answers.filter((a) => a.confidence === 'low').length })
+    } catch (e) {
+      if (generation.current !== mine) return
+      setAi({ status: 'failed', message: e instanceof Error && e.message ? e.message : 'AI sorting isn’t available just now.' })
+    }
+  }
 
   async function save() {
     if (!parsed || !included.length) return
@@ -275,6 +377,10 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
               </ul>
             )}
 
+            {aiOn && (pending > 0 || ai.status !== 'idle') && (
+              <AiSortBar ai={ai} pending={pending} always={aiSort} onSort={() => void sortRows(rows, false)} />
+            )}
+
             <table className="mt-3 w-full table-fixed text-sm">
               <caption className="sr-only">Transactions found in {parsed.fileName}</caption>
               <thead className="sticky -top-4 z-10 bg-card text-left text-xs text-foreground-secondary">
@@ -321,16 +427,28 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
                       {r.amount > 0 ? (
                         <span className="text-xs text-foreground-secondary">{CATEGORY_LABELS.income}</span>
                       ) : (
-                        <Select
-                          variant="quiet"
-                          size="sm"
-                          aria-label={`Category for ${r.merchant}`}
-                          label="Categories"
-                          value={r.category}
-                          onChange={(next) => update(r.key, { category: next as SpendingCategory, sure: true })}
-                          options={SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
-                          className={`w-full ${r.sure ? '' : 'border-warning text-warning-text'}`}
-                        />
+                        <div className="flex items-center gap-1">
+                          <Select
+                            variant="quiet"
+                            size="sm"
+                            aria-label={`Category for ${r.merchant}`}
+                            label="Categories"
+                            value={r.category}
+                            onChange={(next) => update(r.key, { category: next as SpendingCategory, picked: 'you', confidence: undefined })}
+                            options={SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+                            className={`min-w-0 flex-1 ${isSure(r) ? '' : 'border-warning text-warning-text'}`}
+                          />
+                          {/* A slot on every row once AI has sorted any, so the dropdowns stay in line. */}
+                          {r.picked === 'ai' ? (
+                            <Icon
+                              name="sparkle"
+                              className="size-3.5 shrink-0 text-accent-text"
+                              title={r.confidence === 'low' ? 'Sorted by AI, unsure: check it' : `Sorted by AI (${r.confidence} confidence)`}
+                            />
+                          ) : (
+                            ai.status === 'done' && <span aria-hidden="true" className="size-3.5 shrink-0" />
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className={`num py-1.5 text-right font-semibold whitespace-nowrap ${r.amount > 0 ? 'text-success-text' : 'text-ink'}`}>
@@ -340,7 +458,7 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
                 ))}
               </tbody>
             </table>
-            {rows.some((r) => !r.sure) && (
+            {rows.some((r) => !isSure(r)) && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-warning-text">
                 <Icon name="alert" className="size-3.5" />
                 Categories outlined in amber were a guess. Check them before importing.

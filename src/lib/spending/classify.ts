@@ -20,6 +20,8 @@ export type Suggestion = {
   /** 0–1. At or above AUTO_PICK it's confident enough to pick for the customer. */
   confidence: number
   reason: string
+  /** The customer's own history with this merchant, or the app's keyword rules. */
+  source: 'history' | 'keyword'
 }
 
 // Whole words only (\b…\b), so "training" isn't Transport and "current account" isn't Home.
@@ -65,6 +67,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
       // More history with a merchant, more trust in the match.
       confidence: Math.min(0.98, match * (0.85 + Math.min(hint.count, 20) / 133)),
       reason: `You've paid ${hint.merchant} ${times}, filed under ${CATEGORY_LABELS[hint.category]}`,
+      source: 'history',
     })
   }
 
@@ -75,6 +78,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
       category,
       confidence: unambiguous ? 0.72 : 0.55,
       reason: `Looks like ${CATEGORY_LABELS[category].toLowerCase()}`,
+      source: 'keyword',
     })
   }
 

@@ -1,4 +1,5 @@
 import { createMiddleware, createStart } from '@tanstack/react-start'
+import { posthogLog } from '~/server/posthog-logs.server'
 
 // Global server behaviour: security headers on every response, a size cap on
 // server-function requests, and server-function errors logged on the server
@@ -8,16 +9,19 @@ import { createMiddleware, createStart } from '@tanstack/react-start'
 const MAX_BODY_BYTES = 8 * 1024 * 1024
 
 function contentSecurityPolicy(nonce: string) {
+  const posthogHost = process.env.VITE_PUBLIC_POSTHOG_HOST || import.meta.env.VITE_PUBLIC_POSTHOG_HOST
+  const posthogDomain = posthogHost ? new URL(posthogHost).hostname.split('.').slice(-2).join('.') : null
+
   return [
     "default-src 'self'",
     // Only our own files, plus inline scripts that carry this response's nonce (theme + hydration).
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}'${posthogDomain ? ` https://*.${posthogDomain}` : ''}`,
     // React sets style attributes (bar widths, positions).
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    "connect-src 'self'",
-    "worker-src 'self'",
+    `connect-src 'self'${posthogHost ? ` ${posthogHost}` : ''}`,
+    `worker-src 'self'${posthogHost ? ' blob:' : ''}`,
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -29,8 +33,14 @@ function contentSecurityPolicy(nonce: string) {
 const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ request, next, handlerType }) => {
   if (handlerType === 'serverFn' && request.method === 'POST') {
     const length = request.headers.get('content-length')
-    if (length === null) return Response.json({ error: 'Length required' }, { status: 411 })
-    if (Number(length) > MAX_BODY_BYTES) return Response.json({ error: 'Request too large' }, { status: 413 })
+    if (length === null) {
+      await posthogLog.warn('server request rejected', { outcome: 'rejected', reason: 'missing_content_length' })
+      return Response.json({ error: 'Length required' }, { status: 411 })
+    }
+    if (Number(length) > MAX_BODY_BYTES) {
+      await posthogLog.warn('server request rejected', { outcome: 'rejected', reason: 'body_too_large' })
+      return Response.json({ error: 'Request too large' }, { status: 413 })
+    }
   }
 
   const nonce = crypto.randomUUID().replaceAll('-', '')
@@ -66,6 +76,7 @@ const serverFnErrors = createMiddleware({ type: 'function' }).server(async ({ ne
     if (error instanceof Response || (error as { isNotFound?: boolean } | null)?.isNotFound) throw error
     if (error instanceof PublicError) throw error
     const validation = (error as { name?: string } | null)?.name === 'ZodError' || Array.isArray((error as { issues?: unknown })?.issues)
+    await posthogLog.error('server function failed', { outcome: 'failed', failure_kind: validation ? 'validation' : 'internal' })
     console.error('[server-fn]', error)
     throw new PublicError(
       validation ? 'That request wasn’t valid. Please refresh and try again.' : 'Something went wrong on our side. Please try again.',

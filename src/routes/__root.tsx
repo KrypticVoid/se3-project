@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import {
   createRootRoute,
   HeadContent,
@@ -13,7 +13,25 @@ import {
 import appCss from '~/styles/app.css?url'
 import Header from '~/components/ui/Header'
 import Illustration from '~/components/ui/Illustration'
+import { PostHogProvider, usePostHog } from '@posthog/react'
+import { useAuth } from '~/hooks/useAuth'
 import { themeInitScript } from '~/lib/theme'
+
+const posthogToken = import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN
+const posthogHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST
+
+if (typeof window !== 'undefined' && import.meta.env.DEV) {
+  if (!posthogToken) {
+    console.error(
+      'VITE_PUBLIC_POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once VITE_PUBLIC_POSTHOG_PROJECT_TOKEN is configured',
+    )
+  }
+  if (!posthogHost) {
+    console.error(
+      'VITE_PUBLIC_POSTHOG_HOST variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once VITE_PUBLIC_POSTHOG_HOST is configured',
+    )
+  }
+}
 
 export const Route = createRootRoute({
   head: () => ({
@@ -98,6 +116,35 @@ function NotFound() {
   )
 }
 
+function PostHogIdentity() {
+  const auth = useAuth()
+  const posthog = usePostHog()
+  const previousUserId = useRef<string | null>(null)
+  const user = auth.status === 'authenticated' ? auth.user : null
+
+  useEffect(() => {
+    if (auth.status === 'unknown') return
+
+    if (!user) {
+      if (previousUserId.current) posthog.reset()
+      previousUserId.current = null
+      return
+    }
+
+    if (previousUserId.current && previousUserId.current !== user.id) {
+      posthog.reset()
+    }
+
+    posthog.identify(user.id, {
+      email: user.email,
+      name: user.name,
+    })
+    previousUserId.current = user.id
+  }, [auth.status, posthog, user])
+
+  return null
+}
+
 function RootDocument({ children }: { children: ReactNode }) {
   const nonce = useRouter().options.ssr?.nonce
   return (
@@ -109,7 +156,25 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        {posthogToken && posthogHost ? (
+          <PostHogProvider
+            apiKey={posthogToken}
+            options={{
+              api_host: posthogHost,
+              capture_exceptions: {
+                capture_unhandled_errors: true,
+                capture_unhandled_rejections: true,
+                capture_console_errors: false,
+              },
+              debug: import.meta.env.DEV,
+            }}
+          >
+            <PostHogIdentity />
+            {children}
+          </PostHogProvider>
+        ) : (
+          children
+        )}
         <Scripts />
       </body>
     </html>

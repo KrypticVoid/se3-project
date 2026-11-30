@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
@@ -506,6 +507,7 @@ function TransactionList({ rows }: { rows: DashboardTransaction[] }) {
  */
 function CategoryPicker({ transaction: t, compact = false }: { transaction: DashboardTransaction; compact?: boolean }) {
   const { recategorize } = useSpending()
+  const posthog = usePostHog()
   const { notify } = useToast()
   const [value, setValue] = useState(t.category)
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -520,10 +522,12 @@ function CategoryPicker({ transaction: t, compact = false }: { transaction: Dash
   function commit(next: SpendingCategory) {
     clearTimeout(pending.current)
     if (next === t.category) return
-    recategorize(t.id, next === t.bankCategory ? null : next).catch(() => {
-      setValue(t.category)
-      notify({ tone: 'error', message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.` })
-    })
+    recategorize(t.id, next === t.bankCategory ? null : next)
+      .then(() => posthog.capture('transaction_recategorized', { category: next }))
+      .catch(() => {
+        setValue(t.category)
+        notify({ tone: 'error', message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.` })
+      })
   }
 
   return (
@@ -564,6 +568,7 @@ function CategoryPicker({ transaction: t, compact = false }: { transaction: Dash
 /** Delete a transaction the customer added, with a moment to undo it (also ⌘Z / Ctrl+Z). */
 function DeleteButton({ transaction: t }: { transaction: DashboardTransaction }) {
   const { removeTransaction, addTransaction } = useSpending()
+  const posthog = usePostHog()
   const { notify } = useToast()
   const safely = useSafeAction()
   const ref = useRef<HTMLButtonElement>(null)
@@ -574,6 +579,7 @@ function DeleteButton({ transaction: t }: { transaction: DashboardTransaction })
     ref.current?.closest<HTMLElement>('[aria-label="Transactions list"]')?.focus()
     const ok = await safely(() => removeTransaction(t.id), `Couldn’t delete ${t.merchant}. Please try again.`)
     if (!ok) return
+    posthog.capture('transaction_deleted')
     notify({
       message: `Deleted ${t.merchant} (${formatSignedMoney(t.amount)})`,
       action: { label: 'Undo', onClick: () => void safely(() => addTransaction(stored as Transaction)) },

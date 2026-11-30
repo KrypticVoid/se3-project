@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { useEffect, useMemo, useState } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
@@ -70,6 +71,7 @@ function ConnectFlow({
   onClose: () => void
   onConnected: (connection: Connection) => void
 }) {
+  const posthog = usePostHog()
   const [step, setStep] = useState<Step>(resume ? 'approve' : 'choose')
   const [institutions, setInstitutions] = useState<Institution[] | null>(null)
   const [query, setQuery] = useState('')
@@ -363,6 +365,7 @@ function ConnectFlow({
                 const linked = await linkAccounts(connection.id, [...selected])
                 setConnection(linked)
                 onConnected(linked)
+                posthog.capture('bank_connection_completed', { account_count: selected.size })
                 setStep('done')
               })
             }

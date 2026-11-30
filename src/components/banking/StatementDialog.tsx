@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
@@ -93,6 +94,7 @@ export function StatementDialog({ open, dashboard, onClose }: { open: boolean; d
 
 function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClose: () => void }) {
   const { user, importStatement, removeStatement } = useSpending()
+  const posthog = usePostHog()
   const { notify } = useToast()
   const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -180,6 +182,10 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
     }))
     try {
       await importStatement(statement, transactions)
+      posthog.capture('statement_imported', {
+        format: parsed.format,
+        transaction_count: transactions.length,
+      })
       onClose()
       notify({
         message: `Imported ${transactions.length} transactions from ${parsed.fileName}`,

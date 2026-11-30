@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { useRef } from 'react'
 import Field from '~/components/ui/Field'
 import FormAlert from '~/components/ui/FormAlert'
@@ -14,9 +15,13 @@ type LoginProps = {
 }
 
 export default function Login({ onSuccess, onSwitchToRegister }: LoginProps) {
+  const posthog = usePostHog()
   const formRef = useRef<HTMLFormElement>(null)
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(loginInputSchema, async (values) => {
-    onSuccess(await login(values))
+    const user = await login(values)
+    posthog.identify(user.id, { email: user.email, name: user.name })
+    posthog.capture('user_logged_in')
+    onSuccess(user)
   })
 
   function fillDemoAccount() {

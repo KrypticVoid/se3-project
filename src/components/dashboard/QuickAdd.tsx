@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   createContext,
@@ -165,6 +166,7 @@ function QuickAddForm({
   onDirty: (dirty: boolean) => void
 }) {
   const { meta, addTransaction, removeTransaction } = useSpending()
+  const posthog = usePostHog()
   const { notify } = useToast()
   const safely = useSafeAction()
   const navigate = useNavigate()
@@ -264,6 +266,11 @@ function QuickAddForm({
     setFormError(null)
     try {
       await addTransaction(transaction)
+      posthog.capture('transaction_added', {
+        transaction_type: kind,
+        category: transaction.category,
+        has_goal: Boolean(transaction.goalId),
+      })
       onDone()
       notify({
         message: summarize(transaction),

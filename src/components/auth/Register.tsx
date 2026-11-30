@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import Field from '~/components/ui/Field'
 import FormAlert from '~/components/ui/FormAlert'
 import Illustration from '~/components/ui/Illustration'
@@ -11,8 +12,12 @@ type RegisterProps = {
 }
 
 export default function Register({ onSuccess, onSwitchToLogin }: RegisterProps) {
+  const posthog = usePostHog()
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(registerInputSchema, async (values) => {
-    onSuccess(await register(values))
+    const user = await register(values)
+    posthog.identify(user.id, { email: user.email, name: user.name })
+    posthog.capture('user_registered')
+    onSuccess(user)
   })
 
   return (

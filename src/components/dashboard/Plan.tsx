@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { useId, useState, type FormEvent } from 'react'
 import FormAlert from '~/components/ui/FormAlert'
 import { BudgetBar, BudgetStatusText } from '~/components/charts/BudgetMeter'
@@ -133,6 +134,7 @@ function BudgetForm({
   onClose: () => void
   onSave: (budget: Budget) => Promise<void>
 }) {
+  const posthog = usePostHog()
   const ids = useId()
   const today = todayIso()
   const [category, setCategory] = useState<SpendingCategory | ''>(initial ? (initial.category ?? '') : 'groceries')
@@ -165,6 +167,11 @@ function BudgetForm({
         category: category || null,
         limit,
         period: repeat === 'monthly' ? { kind: 'monthly' } : { kind: 'dates', from, to },
+      })
+      posthog.capture('budget_saved', {
+        operation: initial ? 'updated' : 'created',
+        category: category || 'custom',
+        period_type: repeat,
       })
       onClose()
     } catch (error) {
@@ -457,6 +464,7 @@ function GoalForm({
   onClose: () => void
   onSave: (goal: Goal) => Promise<void>
 }) {
+  const posthog = usePostHog()
   const ids = useId()
   const today = todayIso()
   const [kind, setKind] = useState<'save' | 'debt'>(initial?.kind ?? initialKind ?? 'save')
@@ -494,6 +502,11 @@ function GoalForm({
         ...(dueDate && { dueDate }),
         ...(kind === 'debt' && accountId && { accountId }),
         createdAt: initial?.createdAt ?? today,
+      })
+      posthog.capture('goal_saved', {
+        operation: initial ? 'updated' : 'created',
+        goal_type: kind,
+        has_due_date: Boolean(dueDate),
       })
       onClose()
     } catch (error) {

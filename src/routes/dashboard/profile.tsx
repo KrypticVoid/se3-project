@@ -1,3 +1,4 @@
+import { usePostHog } from '@posthog/react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
@@ -305,6 +306,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
 /** What's stored on this device, how it's protected, and controls to refresh, export or remove it. */
 function DataCard({ userId }: { userId: string }) {
   const { sync, activity } = useSpending()
+  const posthog = usePostHog()
   const { notify } = useToast()
   const [state, setState] = useState<{ meta: VaultMeta | undefined; bytes: number } | null>(null)
   const [busy, setBusy] = useState<'export' | 'clear' | null>(null)
@@ -335,6 +337,7 @@ function DataCard({ userId }: { userId: string }) {
       link.href = url
       link.download = `orora-transactions-${todayIso()}.csv`
       link.click()
+      posthog.capture('data_exported', { transaction_count: count })
       setTimeout(() => URL.revokeObjectURL(url), 1000)
       notify({ message: `Exported ${formatCount(count)} transactions` })
     } catch (e) {

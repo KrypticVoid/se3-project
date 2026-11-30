@@ -2,14 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 
 // Liveness and readiness in one: 200 when the server secret is usable and the
 // accounts database answers, 503 with the reason (never a secret) when not.
+// Also says whether Ask ORORA has a model (never which key).
 export const Route = createFileRoute('/api/health')({
   server: {
     handlers: {
       GET: async () => {
-        const [{ secretStatus }, { store }, { storeDescription }] = await Promise.all([
+        const [{ secretStatus }, { store }, { storeDescription }, { chatStatus }] = await Promise.all([
           import('~/server/secret.server'),
           import('~/server/auth-api.server'),
           import('~/server/store.server'),
+          import('~/server/chat.server'),
         ])
         const secret = secretStatus()
         let accounts = 'ready'
@@ -22,7 +24,14 @@ export const Route = createFileRoute('/api/health')({
         }
         const ok = secret.ok && accounts === 'ready'
         return Response.json(
-          { ok, secret: secret.ok ? 'ready' : secret.reason, accounts, database: storeDescription().split(':')[0] },
+          {
+            ok,
+            secret: secret.ok ? 'ready' : secret.reason,
+            accounts,
+            database: storeDescription().split(':')[0],
+            // Optional: the app works without it, so it never fails the check.
+            ai: chatStatus().available ? 'ready' : 'off',
+          },
           { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
         )
       },

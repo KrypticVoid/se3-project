@@ -17,6 +17,10 @@ services:
       # Point at Postgres instead of the volume with DATABASE_URL in .env.
       DATABASE_URL: ${DATABASE_URL:-}
       ORORA_DATA_DIR: /app/.data
+      # Ask ORORA (optional): set ANTHROPIC_API_KEY in .env to switch the chat on.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ORORA_AI_MODEL: ${ORORA_AI_MODEL:-}
+      ORORA_AI_DAILY_LIMIT: ${ORORA_AI_DAILY_LIMIT:-}
     volumes:
       - orora-data:/app/.data
     restart: unless-stopped

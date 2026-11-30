@@ -965,6 +965,60 @@
         padding-left: max(var(--safe-x, 0px), env(safe-area-inset-left));
         padding-right: max(var(--safe-x, 0px), env(safe-area-inset-right));
     }
+
+    /* Ask ORORA's answers: short paragraphs and lists, in the app's own type. */
+    .chat-prose {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--color-foreground);
+        overflow-wrap: anywhere;
+    }
+
+    .chat-prose > * + * {
+        margin-top: 0.6em;
+    }
+
+    .chat-prose :is(ul, ol) {
+        padding-left: 1.25rem;
+    }
+
+    .chat-prose ul {
+        list-style: disc;
+    }
+
+    .chat-prose ol {
+        list-style: decimal;
+    }
+
+    .chat-prose li + li {
+        margin-top: 0.3em;
+    }
+
+    .chat-prose li::marker {
+        color: var(--color-foreground-muted);
+    }
+
+    .chat-prose :is(strong, h1, h2, h3, h4) {
+        font-weight: 600;
+        color: var(--color-ink);
+    }
+
+    .chat-prose :is(h1, h2, h3, h4) {
+        font-size: 1em;
+    }
+
+    .chat-prose a {
+        color: var(--color-accent-text);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .chat-prose code {
+        font-size: 0.875em;
+        padding: 0.1em 0.3em;
+        border-radius: 4px;
+        background: var(--color-surface);
+    }
 }
 
 /*

@@ -24,6 +24,10 @@ export const RULES = {
   registrations: { limit: 5, windowMs: 60 * MINUTE },
   /** Any auth request from one address. */
   addressRequests: { limit: 300, windowMs: 5 * MINUTE },
+  /** Ask ORORA: requests to the model for one account. A question that looks at data takes two to four. */
+  chatAccount: { limit: 80, windowMs: 24 * 60 * MINUTE },
+  /** Ask ORORA: requests to the model from one address, whichever account (the shared demo account included). */
+  chatAddress: { limit: 120, windowMs: 24 * 60 * MINUTE },
   /** Backup reads and saves for one account: every change saves once, and each device checks in now and then. */
   backupAccount: { limit: 600, windowMs: 60 * MINUTE },
   /** Backup requests from one address, signed in or not. */

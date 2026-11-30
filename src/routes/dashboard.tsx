@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect, useLocation, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { z } from 'zod'
+import { AskOroraProvider } from '~/components/ai/AskOrora'
 import { AppShell, FRAME } from '~/components/app/AppShell'
 import { PeriodPicker } from '~/components/app/PeriodPicker'
 import { QuickAddProvider } from '~/components/dashboard/QuickAdd'
@@ -76,9 +77,11 @@ function DashboardLayout() {
     <SpendingProvider key={user.id} user={user} period={period}>
       <ToastProvider>
         <QuickAddProvider>
-          <AppShell user={user}>
-            <AppPage />
-          </AppShell>
+          <AskOroraProvider>
+            <AppShell user={user}>
+              <AppPage />
+            </AppShell>
+          </AskOroraProvider>
           <RecoveryCodeDialog email={user.email} />
         </QuickAddProvider>
       </ToastProvider>

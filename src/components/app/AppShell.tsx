@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
 import { SiteFooter } from '~/components/app/SiteFooter'
+import { AskButton } from '~/components/ai/AskOrora'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { useQuickAdd } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
@@ -89,6 +90,7 @@ function Masthead({ user }: { user: User }) {
               </kbd>
             )}
           </button>
+          <AskButton />
           <ThemeToggle />
           <AccountMenu user={user} />
         </div>

@@ -24,6 +24,13 @@ form it can read: everything is encrypted in the browser with a data key the ser
 A copy of the database therefore can't sign anyone in (hashes, peppered with a secret that isn't in it) and
 can't read anyone's data (the backup is ciphertext, and the wrapped keys need the password or recovery code).
 
+**Ask ORORA is the one exception, and only while someone uses it.** The chat about your spending
+(`chat.server.ts`) sends the conversation to Anthropic's Claude. The model gets tool definitions only
+(`src/lib/ai/tools.ts`); when it calls one, the browser answers from the data it has decrypted
+(`src/components/ai/chat-tools.ts`), and that one short answer (totals, a category list, a few matching
+transactions) goes through this server to Anthropic. Nothing is stored here and no content is logged; the
+conversation lives in the page's memory and ends on reload. The panel says so under the composer.
+
 ## Files
 
 | File | Role |
@@ -34,9 +41,11 @@ can't read anyone's data (the backup is ciphertext, and the wrapped keys need th
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
+| `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter. GET says whether a model is set up; POST runs one turn and streams it as server-sent events. Needs a session and `ANTHROPIC_API_KEY`; the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, at most 4 096 output tokens, Anthropic's refusal fallbacks on). Limits a day: 80 model requests per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
+| `chat-fake.server.ts` | `pnpm dev` with `ORORA_AI_FAKE=true`: a scripted stand-in for Claude that uses the same tools, so the chat can be tried and tested without a key. Ignored in production. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |
 | `../start.ts` | Request middleware: security headers, a per-request CSP nonce (production builds), and CSRF checks for server functions and every `/api/` request that changes something (403 when `Sec-Fetch-Site` isn't same-origin, or, without it, when the `Origin`/`Referer` is another site). |
-| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. |
+| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key). |
 
 ## Sign-in, step by step
 
@@ -82,3 +91,6 @@ and could change, every other visitor's budgets). It can't be renamed, re-passwo
 - The backup can't be read or altered unnoticed, but the server could hand a device an older copy of a setting
   than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees how
   big each setting is and when it changes.
+- Ask ORORA spends money on the operator's Anthropic key. The limits above bound it, but they reset when the
+  server restarts; set a monthly spend limit in the Anthropic Console as the real ceiling. Anyone with an
+  account (or the shared demo account) can use it, so a determined visitor can use up the day's allowance.

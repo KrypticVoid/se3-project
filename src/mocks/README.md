@@ -1,8 +1,8 @@
 Mock **bank** API powered by [MSW](https://mswjs.io). `src/client.tsx` starts the service worker
 (`public/mockServiceWorker.js`) before hydration, so every browser `fetch` to a mocked
 route is answered here instead of the network. Sign-in is real: `/api/auth/*` has no handler
-here and goes through to the server (`src/server`), and so does the account backup
-(`/api/backup`). The mock bank serves whoever is signed in on the page.
+here and goes through to the server (`src/server`), and so do the account backup (`/api/backup`) and Ask ORORA (`/api/chat`). The mock bank serves whoever is signed in
+on the page.
 
 - **When it runs:** in `pnpm dev` and in production builds, because the backend is mocked. Build with
   `VITE_ENABLE_MSW=false` once a real API exists and none of this code ships.

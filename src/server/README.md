@@ -41,11 +41,39 @@ conversation lives in the page's memory and ends on reload. The panel says so un
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
-| `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter. GET says whether a model is set up; POST runs one turn and streams it as server-sent events. Needs a session and `ANTHROPIC_API_KEY`; the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, at most 4 096 output tokens, Anthropic's refusal fallbacks on). Limits a day: 80 model requests per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
+| `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter. GET says whether a model is set up; POST runs one turn and streams it as server-sent events. Needs a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY`; the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, at most 4 096 output tokens, Anthropic's refusal fallbacks on). Limits a day: 80 model requests per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
 | `chat-fake.server.ts` | `pnpm dev` with `ORORA_AI_FAKE=true`: a scripted stand-in for Claude that uses the same tools, so the chat can be tried and tested without a key. Ignored in production. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |
 | `../start.ts` | Request middleware: security headers, a per-request CSP nonce (production builds), and CSRF checks for server functions and every `/api/` request that changes something (403 when `Sec-Fetch-Site` isn't same-origin, or, without it, when the `Origin`/`Referer` is another site). |
-| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key). |
+| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key), and where feature flags come from: `{source: posthog, ready}` (ready is false until PostHog's rules arrive, e.g. with a wrong key) or `{source: environment, flags}`. |
+| `flags.server.ts` | Feature flags with [OpenFeature](https://openfeature.dev) and PostHog's provider, or `ORORA_FLAGS` without PostHog (see below). `GET /api/flags` (served by `src/routes/api/flags.ts`) gives the browser its account's answers; `flagOn` checks one on the server. |
+
+## Feature flags
+
+Features can be switched on and off without a code change, for everyone or for some accounts. The flags and
+their defaults are in `src/lib/flags.ts`; the server decides with OpenFeature (`flags.server.ts`) and enforces
+the answer, and the browser asks `/api/flags` what to show (`src/hooks/useFlags.tsx`).
+
+The rules live in [PostHog](https://posthog.com) (feature flags are free up to a million requests a month).
+In its dashboard a flag can be switched on for everyone, rolled out to a percentage of accounts (a steady share,
+by account id), or aimed at chosen people with a release condition on the person property `email`; `demo` (true
+for the shared demo account) can be matched too. A change reaches the server within a minute, with no redeploy.
+
+The server polls PostHog for the rules every minute (`POSTHOG_KEY`, `POSTHOG_SECRET_KEY`, `POSTHOG_HOST`) and
+decides each answer itself ("local evaluation"). With `strictLocalEvaluation`, it never asks PostHog about an
+account, and it sends no events, so account ids and emails stay on this server. A flag whose rules only PostHog's
+servers can decide (experience continuity, static cohorts, early-access features) stays at its default; so does
+every flag while PostHog can't be reached, or if its quota runs out. Signed out, every flag is at its default.
+
+Without both PostHog keys (local development, tests), `ORORA_FLAGS` switches flags on or off for everyone, e.g.
+`ORORA_FLAGS=ask-orora=on`; a flag it doesn't name keeps its default. `/api/health` shows which is in use.
+
+| Flag | Default | Gates |
+| --- | --- | --- |
+| `ask-orora` | off | Ask ORORA: the chat (`/api/chat` refuses it with 403), "Ask" in the masthead, "Ask about this" on insights |
+
+To add a flag, add it to `src/lib/flags.ts` and create a flag with the same key in PostHog. Code asks OpenFeature,
+not PostHog, so another OpenFeature provider can replace PostHog's in `configureFlags` without other changes.
 
 ## Sign-in, step by step
 

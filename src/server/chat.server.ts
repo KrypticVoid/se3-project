@@ -3,6 +3,7 @@ import { chat, chatParamsFromRequestBody, toServerSentEventsResponse, type AnyTe
 import { CHAT_TOOLS } from '~/lib/ai/tools'
 import { store } from './auth-api.server'
 import { currentSession } from './auth.server'
+import { flagOn } from './flags.server'
 import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
 
 /*
@@ -15,8 +16,9 @@ import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
  * reply back. It keeps nothing and logs no content.
  *
  * Every request costs money on the operator's Anthropic key, so it needs a
- * signed-in session and stays inside daily limits per account, per address and
- * for the whole server (ORORA_AI_DAILY_LIMIT).
+ * signed-in session whose account has the ask-orora flag on (./flags.server.ts),
+ * and stays inside daily limits per account, per address and for the whole
+ * server (ORORA_AI_DAILY_LIMIT).
  */
 
 const DEFAULT_MODEL = 'claude-opus-5-5'
@@ -112,6 +114,9 @@ export async function handleChat(request: Request, deps: Deps = {}): Promise<Res
 
   const active = await currentSession(await store(), request)
   if (!active) return json({ error: 'unauthorized', message: 'Sign in to use Ask ORORA.' }, 401)
+  if (!(await flagOn('ask-orora', active.user))) {
+    return json({ error: 'feature_off', message: 'Ask ORORA isn’t switched on for this account.' }, 403)
+  }
 
   const declared = Number(request.headers.get('content-length') ?? 0)
   if (declared > CHAT_LIMITS.maxBodyBytes) return json({ error: 'conversation_too_long' }, 413)

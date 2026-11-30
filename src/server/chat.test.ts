@@ -8,6 +8,7 @@ import { fakeText } from '@tanstack/ai/testing'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
 import { handleAuth, store } from './auth-api.server'
 import { CHAT_LIMITS, handleChat } from './chat.server'
+import { configureFlags } from './flags.server'
 
 // Ask ORORA's endpoint with a scripted model: sign-in, limits, what the model
 // is given, and what reaches the browser. No network, no API key.
@@ -15,6 +16,7 @@ const dir = mkdtempSync(join(tmpdir(), 'orora-chat-'))
 process.env.ORORA_DATA_DIR = dir
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 delete process.env.ANTHROPIC_API_KEY
+process.env.ORORA_FLAGS = 'ask-orora=on'
 after(async () => {
   await (await store()).close()
   rmSync(dir, { recursive: true, force: true })
@@ -85,6 +87,19 @@ describe('Ask ORORA endpoint', () => {
     const response = await handleChat(post(turn('hi'), { signedIn: false }), { adapter: () => fake })
     assert.equal(response.status, 401)
     assert.equal(fake.state.callCount, 0, 'the model is never called')
+  })
+
+  it('is refused, without calling the model, when its feature flag is off', async () => {
+    await configureFlags({ ORORA_FLAGS: 'ask-orora=off' })
+    try {
+      const fake = fakeText()
+      const response = await handleChat(post(turn('hi')), { adapter: () => fake })
+      assert.equal(response.status, 403)
+      assert.equal(((await response.json()) as { error: string }).error, 'feature_off')
+      assert.equal(fake.state.callCount, 0)
+    } finally {
+      await configureFlags({ ORORA_FLAGS: 'ask-orora=on' })
+    }
   })
 
   it('gives the model the tools and the prompt, and streams its answer', async () => {

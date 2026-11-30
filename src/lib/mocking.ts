@@ -1,8 +1,8 @@
 // The mock bank (MSW) starts on demand: the first time the app calls one of its
 // endpoints, or when the dashboard opens. Pages that never talk to the bank (the
 // sign-in page) never download it, and nothing waits for it before the page
-// becomes interactive. Sign-in (/api/auth/*), the account's backup (/api/backup) and Ask ORORA
-// (/api/chat) are real and never mocked.
+// becomes interactive. Sign-in (/api/auth/*), the account's backup (/api/backup), feature flags
+// (/api/flags) and Ask ORORA (/api/chat) are real and never mocked.
 
 let started: Promise<void> | null = null
 
@@ -27,4 +27,5 @@ export const isMocked = (path: string) =>
   !path.startsWith('/api/auth/') &&
   !path.startsWith('/api/backup') &&
   path !== '/api/health' &&
+  path !== '/api/flags' &&
   path !== '/api/chat'

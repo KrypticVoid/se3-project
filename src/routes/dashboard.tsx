@@ -8,6 +8,7 @@ import { QuickAddProvider } from '~/components/dashboard/QuickAdd'
 import { Icon } from '~/components/ui/Icon'
 import Illustration from '~/components/ui/Illustration'
 import { ToastProvider } from '~/components/ui/Toast'
+import { FlagsProvider } from '~/hooks/useFlags'
 import { SpendingProvider, useSpending, type Activity } from '~/hooks/useSpending'
 import { RecoveryCodeDialog } from '~/components/auth/RecoveryCode'
 import { useAuth } from '~/hooks/useAuth'
@@ -77,11 +78,13 @@ function DashboardLayout() {
     <SpendingProvider key={user.id} user={user} period={period}>
       <ToastProvider>
         <QuickAddProvider>
-          <AskOroraProvider>
-            <AppShell user={user}>
-              <AppPage />
-            </AppShell>
-          </AskOroraProvider>
+          <FlagsProvider userId={user.id}>
+            <AskOroraProvider>
+              <AppShell user={user}>
+                <AppPage />
+              </AppShell>
+            </AskOroraProvider>
+          </FlagsProvider>
           <RecoveryCodeDialog email={user.email} />
         </QuickAddProvider>
       </ToastProvider>

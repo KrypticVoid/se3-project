@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import Dialog from '~/components/ui/Dialog'
 import { Icon } from '~/components/ui/Icon'
+import { useFlag } from '~/hooks/useFlags'
 import { AskOroraContext } from './ask-context'
 
 const loadPanel = () => import('./ChatPanel')
@@ -10,9 +11,11 @@ const ChatPanel = lazy(loadPanel)
  * Owns Ask ORORA for the signed-in app. The chat itself (and the AI client
  * library) downloads the first time it's wanted, and then stays mounted so a
  * conversation survives closing the panel. It lives only in this page's
- * memory: reloading or signing out ends it.
+ * memory: reloading or signing out ends it. Behind the ask-orora feature flag:
+ * when it's off, nothing offers the chat (and the server refuses it anyway).
  */
 export function AskOroraProvider({ children }: { children: ReactNode }) {
+  const enabled = useFlag('ask-orora')
   const [started, setStarted] = useState(false)
   const [open, setOpen] = useState(false)
   const [question, setQuestion] = useState<{ text: string; nonce: number } | null>(null)
@@ -25,12 +28,12 @@ export function AskOroraProvider({ children }: { children: ReactNode }) {
   const preload = useCallback(() => void loadPanel(), [])
   const close = useCallback(() => setOpen(false), [])
   const taken = useCallback(() => setQuestion(null), [])
-  const value = useMemo(() => ({ ask, preload }), [ask, preload])
+  const value = useMemo(() => ({ enabled, ask, preload }), [enabled, ask, preload])
 
   return (
     <AskOroraContext.Provider value={value}>
       {children}
-      {started && (
+      {enabled && started && (
         <Suspense
           fallback={
             <Dialog open={open} onClose={close} title="Ask ORORA">
@@ -53,7 +56,8 @@ export function useAskOrora() {
 
 /** The way into the chat from the masthead: a quiet pill on large screens, an icon on phones. */
 export function AskButton() {
-  const { ask, preload } = useAskOrora()
+  const { enabled, ask, preload } = useAskOrora()
+  if (!enabled) return null
   return (
     <button
       type="button"

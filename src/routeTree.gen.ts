@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ApiBackupRouteImport } from './routes/api/backup'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiFlagsRouteImport } from './routes/api/flags'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardAccountsRouteImport } from './routes/dashboard/accounts'
@@ -45,6 +46,11 @@ const ApiBackupRoute = ApiBackupRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFlagsRoute = ApiFlagsRouteImport.update({
+  id: '/api/flags',
+  path: '/api/flags',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRouteWithChildren
   '/api/backup': typeof ApiBackupRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/api/backup': typeof ApiBackupRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/api/backup': typeof ApiBackupRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/api/backup'
     | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
     | '/dashboard/budgets'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api/backup'
     | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
     | '/dashboard/budgets'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/api/backup'
     | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
     | '/dashboard/budgets'
@@ -175,6 +187,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRouteWithChildren
   ApiBackupRoute: typeof ApiBackupRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiFlagsRoute: typeof ApiFlagsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -214,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/flags': {
+      id: '/api/flags'
+      path: '/api/flags'
+      fullPath: '/api/flags'
+      preLoaderRoute: typeof ApiFlagsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -294,6 +314,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRouteWithChildren,
   ApiBackupRoute: ApiBackupRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiFlagsRoute: ApiFlagsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

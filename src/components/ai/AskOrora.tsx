@@ -3,6 +3,7 @@ import Dialog from '~/components/ui/Dialog'
 import { Icon } from '~/components/ui/Icon'
 import { useFlag } from '~/hooks/useFlags'
 import { AskOroraContext } from './ask-context'
+import { track } from '~/lib/analytics'
 
 const loadPanel = () => import('./ChatPanel')
 const ChatPanel = lazy(loadPanel)
@@ -21,6 +22,7 @@ export function AskOroraProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<{ text: string; nonce: number } | null>(null)
 
   const ask = useCallback((text?: string) => {
+    track('ask_orora_opened', { from: text ? 'insight' : 'masthead' })
     setStarted(true)
     setOpen(true)
     if (text) setQuestion({ text, nonce: Date.now() })

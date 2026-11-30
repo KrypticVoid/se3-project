@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { AnalyticsPreference } from '~/components/app/AnalyticsConsent'
 import Avatar from '~/components/auth/Avatar'
 import { RecoveryCodePanel } from '~/components/auth/RecoveryCode'
 import { Segmented, SelectField } from '~/components/dashboard/QuickAdd'
@@ -15,6 +16,7 @@ import { useSpending } from '~/hooks/useSpending'
 import { deleteAccountSchema, passwordChangeSchema, profileUpdateSchema, type User } from '~/lib/auth'
 import { changePassword, deleteAccount, makeRecoveryCode, sessionCount, signOutOtherSessions, updateProfile } from '~/lib/auth-client'
 import { mocksEnabled } from '~/lib/env'
+import { track } from '~/lib/analytics'
 import { formatDayYear, formatRelativeTime, todayIso } from '~/lib/dates'
 import { formatCount } from '~/lib/money'
 import { setPreferences, usePreferences } from '~/lib/preferences'
@@ -405,6 +407,7 @@ function DataCard({ userId }: { userId: string }) {
       link.href = url
       link.download = `orora-transactions-${todayIso()}.csv`
       link.click()
+      track('data_exported')
       setTimeout(() => URL.revokeObjectURL(url), 1000)
       notify({ message: `Exported ${formatCount(count)} transactions` })
     } catch (e) {
@@ -485,6 +488,7 @@ function DataCard({ userId }: { userId: string }) {
       </dl>
       {meta && <p className="mt-1.5 text-xs text-foreground-muted">History from {formatDayYear(meta.historyFrom)}</p>}
       {error && <p className="mt-2 text-sm text-danger-text">{error}</p>}
+      <AnalyticsPreference />
 
       <div className="mt-auto flex flex-col gap-2 pt-4">
         <div className="flex flex-wrap gap-2">

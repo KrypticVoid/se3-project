@@ -2,7 +2,7 @@
 // endpoints, or when the dashboard opens. Pages that never talk to the bank (the
 // sign-in page) never download it, and nothing waits for it before the page
 // becomes interactive. Sign-in (/api/auth/*), the account's backup (/api/backup), feature flags
-// (/api/flags) and Ask ORORA (/api/chat) are real and never mocked.
+// (/api/flags), analytics settings (/api/analytics) and Ask ORORA (/api/chat) are real and never mocked.
 
 let started: Promise<void> | null = null
 
@@ -28,4 +28,5 @@ export const isMocked = (path: string) =>
   !path.startsWith('/api/backup') &&
   path !== '/api/health' &&
   path !== '/api/flags' &&
+  path !== '/api/analytics' &&
   path !== '/api/chat'

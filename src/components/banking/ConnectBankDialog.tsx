@@ -6,6 +6,7 @@ import Illustration from '~/components/ui/Illustration'
 import { approveConnection, linkAccounts, listInstitutions, startConnection } from '~/lib/banking/client'
 import { CONSENT_DAYS, CONSENT_SCOPES, type Connection, type Institution } from '~/lib/banking/schema'
 import { formatMoneyWhole } from '~/lib/money'
+import { track } from '~/lib/analytics'
 
 type Step = 'choose' | 'consent' | 'approve' | 'accounts' | 'done'
 const STEPS: { id: Step; label: string }[] = [
@@ -363,6 +364,7 @@ function ConnectFlow({
                 const linked = await linkAccounts(connection.id, [...selected])
                 setConnection(linked)
                 onConnected(linked)
+                track('bank_connection_completed')
                 setStep('done')
               })
             }

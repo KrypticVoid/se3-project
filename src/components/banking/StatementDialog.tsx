@@ -15,6 +15,7 @@ import { suggestCategories } from '~/lib/spending/classify'
 import { checkDuplicates } from '~/lib/spending/client'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Statement, Transaction } from '~/lib/spending/schema'
+import { track } from '~/lib/analytics'
 
 type ReviewRow = {
   key: number
@@ -181,6 +182,7 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
     }))
     try {
       await importStatement(statement, transactions)
+      track('statement_imported', { format: parsed.format })
       onClose()
       notify({
         message: `Imported ${transactions.length} transactions from ${parsed.fileName}`,

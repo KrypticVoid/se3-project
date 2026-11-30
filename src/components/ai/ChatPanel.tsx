@@ -10,6 +10,7 @@ import { formatMoneyWhole } from '~/lib/money'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import { useChatTools } from './chat-tools'
+import { track } from '~/lib/analytics'
 
 type Props = {
   open: boolean
@@ -103,6 +104,7 @@ export default function ChatPanel({ open, onClose, question, onQuestionTaken }: 
   useEffect(() => {
     if (!question || busy || available === false) return
     onQuestionTaken()
+    track('ask_orora_asked')
     void chat.sendMessage(question.text)
   }, [question, busy, available, chat, onQuestionTaken])
 
@@ -117,6 +119,7 @@ export default function ChatPanel({ open, onClose, question, onQuestionTaken }: 
     if (!clean || busy) return
     stickToEnd.current = true
     setDraft('')
+    track('ask_orora_asked')
     void chat.sendMessage(clean)
   }
 

@@ -7,6 +7,7 @@ import { loginInputSchema, type User } from '~/lib/auth'
 import { login } from '~/lib/auth-client'
 import { mocksEnabled } from '~/lib/env'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
+import { track } from '~/lib/analytics'
 
 type LoginProps = {
   onSuccess: (user: User) => void
@@ -17,7 +18,9 @@ type LoginProps = {
 export default function Login({ onSuccess, onSwitchToRegister, onForgotPassword }: LoginProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const { handleSubmit, errorFor, formError, pending } = useAuthForm(loginInputSchema, async (values) => {
-    onSuccess(await login(values))
+    const user = await login(values)
+    track('user_logged_in')
+    onSuccess(user)
   })
 
   function fillDemoAccount() {

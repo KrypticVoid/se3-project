@@ -45,8 +45,9 @@ conversation lives in the page's memory and ends on reload. The panel says so un
 | `chat-fake.server.ts` | `pnpm dev` with `ORORA_AI_FAKE=true`: a scripted stand-in for Claude that uses the same tools, so the chat can be tried and tested without a key. Ignored in production. |
 | `secret.server.ts` | `ORORA_VAULT_SECRET` (and previous secrets for rotation), the pepper for stored hashes. |
 | `../start.ts` | Request middleware: security headers, a per-request CSP nonce (production builds), and CSRF checks for server functions and every `/api/` request that changes something (403 when `Sec-Fetch-Site` isn't same-origin, or, without it, when the `Origin`/`Referer` is another site). |
-| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key), and where feature flags come from: `{source: posthog, ready}` (ready is false until PostHog's rules arrive, e.g. with a wrong key) or `{source: environment, flags}`. |
+| `../routes/api/health.ts` | `GET /api/health`: 200 when the secret is usable and the accounts database answers; 503 with the reason (never a secret) otherwise. Also reports `ai: ready` or `off` (never which key), `analytics: on` or `off`, and where feature flags come from: `{source: posthog, ready}` (ready is false until PostHog's rules arrive, e.g. with a wrong key) or `{source: environment, flags}`. |
 | `flags.server.ts` | Feature flags with [OpenFeature](https://openfeature.dev) and PostHog's provider, or `ORORA_FLAGS` without PostHog (see below). `GET /api/flags` (served by `src/routes/api/flags.ts`) gives the browser its account's answers; `flagOn` checks one on the server. |
+| `analytics.server.ts` | `GET /api/analytics` (served by `src/routes/api/analytics.ts`): where the browser sends analytics (PostHog's public project key and host), or `null` when it's off. Also adds that host to the CSP's `connect-src`. See "Analytics" below. |
 
 ## Feature flags
 
@@ -74,6 +75,29 @@ Without both PostHog keys (local development, tests), `ORORA_FLAGS` switches fla
 
 To add a flag, add it to `src/lib/flags.ts` and create a flag with the same key in PostHog. Code asks OpenFeature,
 not PostHog, so another OpenFeature provider can replace PostHog's in `configureFlags` without other changes.
+
+## Analytics
+
+With `POSTHOG_KEY` set (and `ORORA_ANALYTICS` not `off`), every page asks once, in a small banner, whether ORORA
+may count which features get used; Profile → Preferences changes the answer. It's kept per browser. Until a
+visitor says yes, PostHog isn't downloaded, nothing is stored for it and nothing is sent.
+
+With a yes (`src/lib/analytics.ts`), the browser sends:
+
+- the named events in `src/lib/analytics-privacy.ts` and the few properties each may carry: sign-up, sign-in,
+  bank linked, statement imported, transaction added, recategorised or deleted, budget or goal saved, data
+  exported, Ask ORORA opened and asked. Never amounts, balances, merchants, categories, counts, names, emails or
+  anything typed;
+- page views when the path changes, with every address cut at the path (the transaction search is in `?q=`);
+- the account id once someone signs in (never their name or email). The shared demo account stays anonymous,
+  tagged `demo`.
+
+Autocapture, session recording, heatmaps, surveys, web vitals, error tracking, browser feature flags and
+PostHog's remote config are switched off in code, so no setting in PostHog's dashboard can switch them on, and
+nothing is loaded from PostHog: its slim build is bundled and downloaded only after a yes (about 55 kB gzipped;
+error tracking would need all of PostHog's extensions, about 70 kB more). It keeps its ids in localStorage, not
+cookies. PostHog's "Discard client IP data" project setting drops visitors'
+IP addresses too.
 
 ## Sign-in, step by step
 

@@ -1,6 +1,10 @@
-// The mock bank (src/mocks) answers the bank's routes inside the page: no service worker and no
-// network. It loads on first use, so pages that never talk to the bank never download it, and
-// VITE_MOCK_BANK=false leaves it out of the bundle (bank requests then go to the network).
+import { bankSourceFor, liveBankPath, type BankSource } from './bank-source'
+import { DEFAULT_FLAGS } from './flags'
+
+// The bank's routes go to one of two places (src/lib/bank-source.ts). The simulated bank (src/mocks)
+// answers inside the page: no service worker and no network. It loads on first use, so pages that never
+// talk to the bank never download it, and VITE_MOCK_BANK=false leaves it out of the bundle. With the
+// live-bank flag on, they go to ORORA's server instead, which passes them to the real bank.
 
 type Answer = (request: Request) => Promise<Response | null>
 let bank: Promise<Answer> | null = null
@@ -21,12 +25,25 @@ export function preloadMockBank(): Promise<Answer> | null {
 const notFound = () =>
   new Response(JSON.stringify({ error: { code: 'not_found', message: 'Not found.' } }), { status: 404, headers: { 'Content-Type': 'application/json' } })
 
-/** fetch() for the bank's routes: answered by the mock bank in the page, and stopped by `init.signal` like fetch. */
+/** Where this account's bank data comes from right now. */
+export async function bankSource(): Promise<BankSource> {
+  const simulatedBuilt = !(import.meta.env.SSR || (import.meta.env.VITE_MOCK_BANK ?? import.meta.env.VITE_ENABLE_MSW) === 'false')
+  if (!simulatedBuilt) return 'live'
+  // Loaded here, not imported above: both already sit in the page by the time a bank request is made.
+  const [{ authStore }, { loadFlags }] = await Promise.all([import('./auth-client'), import('./flags-client')])
+  const state = authStore.getSnapshot()
+  const user = state.status === 'authenticated' ? state.user : null
+  const flags = user && !user.demo ? await loadFlags(user.id) : DEFAULT_FLAGS
+  return bankSourceFor(user, flags, simulatedBuilt)
+}
+
+/** fetch() for the bank's routes, to the simulated bank or the live one; stopped by `init.signal` like fetch. */
 export async function bankFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const loading = preloadMockBank()
-  if (!loading) return fetch(path, init)
   const { signal } = init
   signal?.throwIfAborted()
+  if ((await bankSource()) === 'live') return fetch(liveBankPath(path), init)
+  const loading = preloadMockBank()
+  if (!loading) return fetch(liveBankPath(path), init)
   const answer = await loading
   const answered = answer(new Request(new URL(path, window.location.origin), init)).then((response) => response ?? notFound())
   if (!signal) return answered
@@ -47,9 +64,11 @@ export async function releaseOldMockWorker() {
   }
 }
 
+/** The bank's routes: everything under /api/ that ORORA's own server answers is listed here as not. */
 export const isMocked = (path: string) =>
   path.startsWith('/api/') &&
   !path.startsWith('/api/auth/') &&
+  !path.startsWith('/api/bank/') &&
   !path.startsWith('/api/backup') &&
   path !== '/api/health' &&
   path !== '/api/flags' &&

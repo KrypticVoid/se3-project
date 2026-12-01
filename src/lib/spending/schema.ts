@@ -144,12 +144,18 @@ export const userIdSchema = z.string().regex(/^usr_[A-Za-z0-9_-]{1,40}$/)
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
-/** AES-256-GCM: `iv` is the 12-byte nonce, `ct` the ciphertext and 16-byte tag, both base64. */
+/** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
+export const MAX_CIPHERTEXT_CHARS = 1_500_000
+
+/**
+ * AES-256-GCM: `iv` is the 12-byte nonce, `ct` the ciphertext and 16-byte tag, both base64.
+ * Version 3 pads the compressed record before sealing it (src/lib/crypto/envelope.ts); version 2,
+ * from before padding, still opens.
+ */
 export const envelopeSchema = z.object({
-  v: z.literal(2),
+  v: z.literal([2, 3]),
   iv: z.string().max(32).regex(BASE64),
-  /** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
-  ct: z.string().max(1_500_000).regex(BASE64),
+  ct: z.string().max(MAX_CIPHERTEXT_CHARS).regex(BASE64),
 })
 export type Envelope = z.infer<typeof envelopeSchema>
 

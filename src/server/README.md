@@ -23,7 +23,7 @@ form it can read: everything is encrypted in the browser with a data key the ser
 | A peppered scrypt hash of the **auth key** (derived from the password in the browser) | The **wrap key** (the other half of that derivation) |
 | The data key **wrapped by the password**, and **wrapped by the recovery code** | The data key itself |
 | Sessions: SHA-256 of the cookie token, and a per-session **device key** | |
-| The backup: one sealed envelope per setting, its version and when it changed | What's in it (it learns only sizes, and when things change) |
+| The backup: one sealed envelope per setting, its version and when it changed | What's in it (it learns only a rounded size, padded with Padmé, and when things change) |
 
 A copy of the database therefore can't sign anyone in (hashes, peppered with a secret that isn't in it) and
 can't read anyone's data (the backup is ciphertext, and the wrapped keys need the password or recovery code).
@@ -232,8 +232,9 @@ buffers the stream, the page checks once a minute instead, and on every return t
   hears only that its session ended.
 - Emails aren't verified (nothing is ever sent), and registering an email that's taken says so.
 - The backup can't be read or altered unnoticed, but the server could hand a device an older copy of a setting
-  than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees how
-  big each setting is and when it changes.
+  than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees
+  when each setting changes and roughly how big it is: records are compressed, then padded to one of a few
+  sizes before they're sealed, so the exact size doesn't show (`docs/adr/0001-pad-sealed-records.md`).
 - Ask ORORA spends money on the operator's Anthropic key. The limits above bound it, but they reset when the
   server restarts; set a monthly spend limit in the Anthropic Console as the real ceiling. Anyone with an
   account (or the shared demo account) can use it, so a determined visitor can use up the day's allowance.

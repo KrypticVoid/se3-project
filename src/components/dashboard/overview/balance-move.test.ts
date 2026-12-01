@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { addDays, formatDay } from '~/lib/dates'
-import { formatMoneyWholeOrCents } from '~/lib/money'
 import type { ChartLine, Dashboard } from '~/lib/spending/insights'
 import { balanceMove } from './balance-move'
+
+/** Money is written with non-breaking spaces; the expected strings use plain ones. */
+const plain = (text: string | null) => text?.replace(/[\u00a0\u202f]/g, ' ') ?? null
 
 describe('balanceMove', () => {
   const d = {
@@ -23,17 +24,25 @@ describe('balanceMove', () => {
   })
 
   it('measures from the day before the chart when the balance was tracked before it', () => {
-    assert.equal(balanceMove(line([90_000, 80_000, null], 100_000), d), `${formatMoneyWholeOrCents(20_000)} less since ${formatDay(addDays('2026-11-01', -1))}`)
+    assert.equal(plain(balanceMove(line([90_000, 80_000, null], 100_000), d)), 'R 200 less since 31 Oct')
   })
 
   it('measures from when tracking began inside the chart', () => {
-    assert.equal(balanceMove(line([null, 50_000, 70_000], null, '2026-11-10'), d), `${formatMoneyWholeOrCents(20_000)} more since ${formatDay('2026-11-10')}`)
+    assert.equal(plain(balanceMove(line([null, 50_000, 70_000], null, '2026-11-10'), d)), 'R 200 more since 10 Nov')
     // No start day known: the end of the first step it was tracked in.
-    assert.equal(balanceMove(line([null, 50_000, 70_000], null), d), `${formatMoneyWholeOrCents(20_000)} more since ${formatDay('2026-11-14')}`)
+    assert.equal(plain(balanceMove(line([null, 50_000, 70_000], null), d)), 'R 200 more since 14 Nov')
   })
 
   it('says when nothing moved', () => {
-    assert.equal(balanceMove(line([100_000, 100_000], 100_000), d), `no change since ${formatDay('2026-10-31')}`)
+    assert.equal(balanceMove(line([100_000, 100_000], 100_000), d), 'no change since 31 Oct')
+  })
+
+  it('shows cents when the move is less than a rand', () => {
+    assert.equal(plain(balanceMove(line([100_000, 99_970], 100_000), d)), 'R 0,30 less since 31 Oct')
+  })
+
+  it('reads the last tracked value even when later steps have none', () => {
+    assert.equal(plain(balanceMove(line([null, 50_000, 65_000, null], null, '2026-11-10'), d)), 'R 150 more since 10 Nov')
   })
 
   it('says nothing when tracking began at the last step, or never did', () => {

@@ -5,6 +5,9 @@ Mock **bank** API, answered **inside the page**. `src/lib/api.ts` sends the bank
 (`/api/analytics`), Ask ORORA (`/api/chat`), and ORORA's read and statement sorting (`/api/ai/*`). The mock bank
 serves whoever is signed in on the page.
 
+- **Simulated or live:** this is the bank for every account unless the `live-bank` flag is on for it (never the
+  demo account). Then `bankFetch` sends the same routes to ORORA's server under `/api/bank/`, which passes
+  them to the real bank API (`src/server/bank.server.ts`). The routes and shapes below are that API's contract.
 - **When it runs:** in `pnpm dev` and in production builds, because the bank is mocked. Build with
   `VITE_MOCK_BANK=false` once a real bank API exists: none of this code ships, and the bank's routes go to the
   network. (The old name, `VITE_ENABLE_MSW`, still works.)

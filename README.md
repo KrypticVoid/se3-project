@@ -14,7 +14,8 @@ accounts.
 - **Budgets and goals** with month-end forecasts, suggestions from your own history, and goals that track their
   own pace.
 - **Bring your data in:** connect a bank (simulated open-banking consent), import a CSV, OFX or PDF statement
-  (you check every row first), or add transactions by hand.
+  (you check every row first), or add transactions by hand. The bank is simulated in the page; a feature flag
+  (`live-bank`) sends an account to a real bank API instead, with no new build (ADR 0006).
 - **Ask ORORA** (optional, behind a feature flag): ask Claude about your own spending. Only the figures it asks
   for leave the device.
 - **Your data follows you:** an end-to-end encrypted backup syncs settings between devices. Signing out
@@ -64,7 +65,7 @@ ORORA_AI_FAKE=true          # a scripted stand-in for Claude, `pnpm dev` only
 flowchart LR
   subgraph Browser
     UI[React UI] --> Vault[(Encrypted vault<br/>IndexedDB)]
-    UI --> Bank[Mock bank<br/>answers in the page]
+    UI --> Bank[Simulated bank<br/>answers in the page]
     Keys[PBKDF2 + HKDF<br/>auth key / wrap key] --> UI
   end
   subgraph Server["Server (Nitro, Node 26)"]
@@ -73,10 +74,12 @@ flowchart LR
     AI[AI proxy]
     Flags[Feature flags]
     Limits[Rate limits]
+    LiveBank[Live bank proxy<br/>live-bank flag]
   end
   UI -- auth key, wrapped keys --> Auth
   UI -- AES-GCM envelopes --> Backup
   UI -- figures it asks for --> AI --> Claude[(Anthropic)]
+  UI -. flag on .-> LiveBank --> BankAPI[(Bank API)]
   Auth & Backup & Limits --> DB[(Postgres or SQLite)]
   Flags --> PostHog[(PostHog)]
 ```
@@ -112,10 +115,10 @@ flowchart LR
 
 | Layer | Where | Covers |
 | --- | --- | --- |
-| Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks |
+| Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks, the live bank proxy |
 | Postgres | `src/server/store.postgres.test.ts` | The Postgres store, migrations, shared rate limits and LISTEN/NOTIFY, against a real database (`ORORA_TEST_DATABASE_URL`; CI provides one) |
 | Component | `src/**/*.test.tsx` | Controls by role and name: the money field, select, tabs, sign-in form |
-| End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, and **an axe WCAG 2.2 AA scan of every page**, light and dark, on desktop and a phone |
+| End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
 
 **CI** (`.github/workflows/ci.yml`) runs all of it on every pull request, plus a Docker build that has to
 report healthy. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to write each kind.
@@ -144,10 +147,11 @@ Everything is optional in development. `.env.example` documents each variable.
 | `ORORA_VAULT_SECRET` | **Required in production.** The pepper for stored hashes. Rotate it with `ORORA_VAULT_PREVIOUS_SECRETS`; never change it in place |
 | `DATABASE_URL` | Postgres for accounts, sessions, backups and shared rate limits. Without it: SQLite in `ORORA_DATA_DIR` |
 | `POSTHOG_KEY`, `POSTHOG_SECRET_KEY`, `POSTHOG_HOST` | Feature flags (evaluated on the server) and consent-first analytics |
-| `ORORA_FLAGS` | Flags without PostHog, e.g. `ask-orora=on` |
+| `ORORA_FLAGS` | Flags without PostHog, e.g. `ask-orora=on` or `live-bank=on` |
 | `ANTHROPIC_API_KEY`, `ORORA_AI_MODEL`, `ORORA_AI_DAILY_LIMIT` | Ask ORORA |
 | `ORORA_TRUST_PROXY` | Read the client address from proxy headers (automatic on Render) |
-| `VITE_MOCK_BANK` | `false` leaves the mock bank out of the build, once a real bank API exists |
+| `BANK_API_URL`, `BANK_API_KEY` | The live bank API that accounts with the `live-bank` flag use (the server adds the key); without them, those accounts are told it isn't set up yet |
+| `VITE_MOCK_BANK` | `false` leaves the simulated bank out of the build, once every account uses the live one |
 
 ## Project layout
 
@@ -168,7 +172,8 @@ scripts/            the node:test loader and the illustration builder
 ## Further reading
 
 - [`docs/adr/`](docs/adr/): why the important choices are the way they are: padding sealed records,
-  rate limits and session events across instances, the server's hash cost, and the in-page mock bank.
+  rate limits and session events across instances, the server's hash cost, the in-page mock bank, and
+  switching to a live bank.
 - [`src/server/README.md`](src/server/README.md): the threat model, what the server stores, sign-in step by step,
   feature flags, analytics, and signing out other devices.
 - [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),

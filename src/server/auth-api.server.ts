@@ -33,7 +33,7 @@ import {
 import { readBody, saysJson } from './body.server'
 import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
 import { keyedHash } from './secret.server'
-import { announceEnded, endedMessage, endedReason, openSessionStream } from './session-events.server'
+import { announceEnded, connectSessionBus, endedMessage, endedReason, openSessionStream } from './session-events.server'
 import { accountStore, type AccountStore, type UserRecord } from './store.server'
 
 const MAX_BODY_BYTES = 16 * 1024
@@ -112,10 +112,12 @@ const fakeKdf = (email: string) => ({
 
 let ready: Promise<AccountStore> | null = null
 
-/** Creates the demo account on first use, unless ORORA_DEMO_ACCOUNT=false. */
+/** Joins the other instances (with Postgres), and creates the demo account unless ORORA_DEMO_ACCOUNT=false. */
 export function store(): Promise<AccountStore> {
   ready ??= accountStore()
     .then(async (s) => {
+      // Without it, other instances' devices still hear at their stream's next check: not worth failing for.
+      if (s.sessionBus) await connectSessionBus(s.sessionBus).catch((error: unknown) => console.error('[sessions] not listening for other instances', error))
       if (process.env.ORORA_DEMO_ACCOUNT !== 'false') await ensureDemoAccount(s)
       return s
     })

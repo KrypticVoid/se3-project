@@ -4,6 +4,8 @@ import { dirname, resolve } from 'node:path'
 import type { WrappedKey } from '~/lib/crypto/keys'
 import { postgresLimiter, RATE_LIMIT_SCHEMA } from './rate-limit.postgres.server'
 import type { Limiter } from './rate-limit.server'
+import { postgresSessionBus } from './session-bus.postgres.server'
+import type { SessionBus } from './session-events.server'
 
 // Postgres when DATABASE_URL is set, else SQLite (node:sqlite) at ORORA_DATA_DIR/accounts.db.
 // Customer data only ever arrives here sealed in the browser.
@@ -58,6 +60,8 @@ export interface AccountStore {
   readonly kind: 'postgres' | 'sqlite'
   /** Rate limits every instance shares (Postgres); null where there's only ever one server (SQLite). */
   readonly sharedLimiter: Limiter | null
+  /** Tells every instance when sessions end (Postgres LISTEN/NOTIFY); null with one server (SQLite). */
+  readonly sessionBus: SessionBus | null
   userByEmail(email: string): Promise<UserRecord | null>
   userById(id: string): Promise<UserRecord | null>
   /** False when the email is already taken. */
@@ -208,6 +212,7 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
   return {
     kind: 'sqlite',
     sharedLimiter: null,
+    sessionBus: null,
     async userByEmail(email) {
       const row = one('SELECT * FROM users WHERE email = ?', email)
       return row && toUser(row)
@@ -360,6 +365,7 @@ export async function postgresStore(url: string): Promise<AccountStore> {
   return {
     kind: 'postgres',
     sharedLimiter: postgresLimiter(sql),
+    sessionBus: postgresSessionBus(sql),
     async userByEmail(email) {
       const [row] = await sql`SELECT * FROM users WHERE email = ${email}`
       return row ? toUser(row) : null

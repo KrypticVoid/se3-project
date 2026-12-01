@@ -2,8 +2,13 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import type { ActiveSession } from './auth.server'
 import {
+  announcementFrom,
   announceEnded,
   closeAllStreams,
+  connectSessionBus,
+  hearEnded,
+  type EndedMessage,
+  type SessionBus,
   endedReason,
   openSessionStream,
   resetSessionEventsForTests,
@@ -49,6 +54,63 @@ describe('session hub', () => {
   })
 })
 
+describe('session hub across instances', () => {
+  // Real token hashes are SHA-256 in hex; announcements between instances accept nothing else.
+  const hash = (n: number) => n.toString(16).padStart(64, '0')
+  after(() => resetSessionEventsForTests())
+
+  it('tells this instance’s devices about another instance’s announcement, and remembers why', () => {
+    const heard: string[] = []
+    const stop = watch(hash(1), { userId: 'u', end: (reason) => heard.push(String(reason)) })
+    hearEnded(announcementFrom('another', 'password_changed', [hash(1), hash(2)]), 5_000)
+    assert.deepEqual(heard, ['password_changed'])
+    assert.equal(endedReason(hash(2), 6_000), 'password_changed', 'a device that wasn’t connected hears on its next request')
+    stop()
+  })
+
+  it('skips its own announcements when they come back, and ignores anything malformed', () => {
+    const heard: string[] = []
+    const stop = watch(hash(3), { userId: 'u', end: (reason) => heard.push(String(reason)) })
+    hearEnded(announcementFrom('this', 'signed_out_elsewhere', [hash(3)]))
+    hearEnded('not json')
+    hearEnded(JSON.stringify({ origin: 'x', reason: 'made_up', tokenHashes: [hash(3)] }))
+    hearEnded(JSON.stringify({ origin: 'x', reason: 'signed_out', tokenHashes: ['not-a-hash'] }))
+    assert.deepEqual(heard, [])
+    stop()
+  })
+
+  it('tells the other instances what it announces, once connected', async () => {
+    const sent: EndedMessage[] = []
+    let listening = false
+    const bus: SessionBus = {
+      async publish(message) {
+        sent.push(message)
+      },
+      async subscribe() {
+        listening = true
+        return async () => {
+          listening = false
+        }
+      },
+    }
+    announceEnded([hash(4)], 'signed_out')
+    assert.equal(sent.length, 0, 'nothing to tell before joining')
+
+    await connectSessionBus(bus)
+    await connectSessionBus(bus)
+    assert.equal(listening, true)
+    announceEnded([hash(5), hash(6)], 'account_closed')
+    announceEnded([], 'account_closed')
+    assert.deepEqual(
+      sent.map((m) => [m.reason, m.tokenHashes]),
+      [['account_closed', [hash(5), hash(6)]]],
+    )
+
+    await resetSessionEventsForTests()
+    assert.equal(listening, false)
+  })
+})
+
 describe('session stream', () => {
   let s: AccountStore
   const user: UserRecord = {
@@ -81,7 +143,7 @@ describe('session stream', () => {
   })
   after(async () => {
     // Every stream closed, so no timer or reader keeps the test process alive.
-    resetSessionEventsForTests()
+    await resetSessionEventsForTests()
     await s.close()
   })
 

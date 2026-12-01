@@ -88,11 +88,11 @@ export function Select<T extends string>({
     t.text = now - t.at > 700 ? char.toLowerCase() : t.text + char.toLowerCase()
     t.at = now
     const cycling = t.text.length > 1 && [...t.text].every((c) => c === t.text[0])
-    const search = cycling ? t.text[0]! : t.text
+    const search = cycling ? t.text.charAt(0) : t.text
     const start = search.length === 1 ? from + 1 : from
     for (let k = 0; k < options.length; k++) {
       const i = (start + k) % options.length
-      if (options[i]!.label.toLowerCase().startsWith(search)) return i
+      if (options[i]?.label.toLowerCase().startsWith(search)) return i
     }
     return -1
   }

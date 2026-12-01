@@ -107,9 +107,9 @@ export async function handleBackup(request: Request): Promise<Response> {
       const parsed = backupSaveSchema.safeParse(body)
       if (!parsed.success) return fail(400, 'validation_error', 'That request wasn’t valid.')
 
-      const items = parsed.data.items
-      const envelopes = items.map((i) => JSON.stringify(i.envelope))
-      const incoming = envelopes.reduce((total, e) => total + e.length, 0)
+      // Each setting with its envelope as the text that's stored.
+      const items = parsed.data.items.map((i) => ({ ...i, stored: JSON.stringify(i.envelope) }))
+      const incoming = items.reduce((total, i) => total + i.stored.length, 0)
       const kept = (await s.backups(user.id)).filter((r) => !items.some((i) => i.name === r.name))
       if (kept.reduce((total, r) => total + r.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
         return fail(413, 'backup_full', 'Your backup is full. Remove some statements or transactions you added and try again.')
@@ -118,7 +118,7 @@ export async function handleBackup(request: Request): Promise<Response> {
       if (byteWait) return tooMany(byteWait)
       const versions = await s.saveBackups(
         user.id,
-        items.map((i, n) => ({ name: i.name, baseVersion: i.baseVersion, envelope: envelopes[n]! })),
+        items.map((i) => ({ name: i.name, baseVersion: i.baseVersion, envelope: i.stored })),
         Date.now(),
       )
       if (!versions) {

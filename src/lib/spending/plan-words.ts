@@ -213,9 +213,10 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   const unbudgeted = Object.entries(b.monthSpent)
     .filter(([category]) => !covered.has(category))
     .reduce((total, [, v]) => total + v, 0)
+  const [onlyOver] = allOver
   const note = allOver.length
-    ? allOver.length === 1
-      ? `${allOver[0]!.name} is ${money(allOver[0]!.spent - allOver[0]!.limit)} over.`
+    ? onlyOver && allOver.length === 1
+      ? `${onlyOver.name} is ${money(onlyOver.spent - onlyOver.limit)} over.`
       : `${listNames(allOver.map((r) => r.name))} are over.`
     : heading.length
       ? `${listNames(heading.map((r) => r.name))} could go over at this pace.`
@@ -332,8 +333,11 @@ export function goalSentence(goals: GoalRow[], asOf: IsoDate): Sentence {
   const owing = open.filter((g) => g.goal.kind === 'debt')
   const toSave = saving.reduce((total, g) => total + g.remaining, 0)
   const owed = owing.reduce((total, g) => total + g.current, 0)
-  const savePart = saving.length === 1 ? `${money(toSave)} still to save for ${saving[0]!.goal.name}` : `${money(toSave)} still to save across ${saving.length} goals`
-  const owePart = owing.length === 1 ? `${money(owed)} still owed on ${owing[0]!.goal.name}` : `${money(owed)} still owed across ${owing.length} debts`
+  const [oneSave] = saving
+  const [oneDebt] = owing
+  const savePart =
+    oneSave && saving.length === 1 ? `${money(toSave)} still to save for ${oneSave.goal.name}` : `${money(toSave)} still to save across ${saving.length} goals`
+  const owePart = oneDebt && owing.length === 1 ? `${money(owed)} still owed on ${oneDebt.goal.name}` : `${money(owed)} still owed across ${owing.length} debts`
   const text = saving.length && owing.length ? `${savePart}, and ${owePart}.` : saving.length ? `${savePart}.` : `${owePart}.`
 
   const late = open.filter((g) => goalWords(g, asOf).tone === 'warn').map((g) => g.goal.name)
@@ -447,8 +451,10 @@ export function budgetSeries(row: BudgetRow): BudgetSeries {
     const first = daysBetween(from, step.from) - 1
     const last = daysBetween(from, step.to) - 1
     for (let i = first; i <= last && i < known; i++) {
-      stepSpent += row.days[i]!.spent
-      stepCount += row.days[i]!.count
+      const day = row.days[i]
+      if (!day) continue
+      stepSpent += day.spent
+      stepCount += day.count
     }
     running += stepSpent
     added.push(stepSpent)
@@ -462,11 +468,11 @@ export function budgetSeries(row: BudgetRow): BudgetSeries {
   const fixedBy = steps.map((step) => {
     const first = daysBetween(from, step.from) - 1
     const last = daysBetween(from, step.to) - 1
-    for (let i = first; i <= last && i < known; i++) fixedSoFar += row.days[i]!.fixed
+    for (let i = first; i <= last && i < known; i++) fixedSoFar += row.days[i]?.fixed ?? 0
     return fixedSoFar
   })
   const spread = Math.max(0, row.limit - fixedSoFar)
-  const even = steps.map((step, i) => roundCents(fixedBy[i]! + (spread * daysBetween(from, step.to)) / n))
+  const even = steps.map((step, i) => roundCents((fixedBy[i] ?? 0) + (spread * daysBetween(from, step.to)) / n))
 
   let projection: (number | null)[] | null = null
   const variable = row.spent - row.fixed

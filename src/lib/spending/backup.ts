@@ -139,14 +139,13 @@ export function editSettings<N extends BackedUpSetting>(
     let stored = await vaultDb.getStoredSettings(userId)
     for (let attempt = 1; ; attempt++) {
       const next = change(await openValues(userId, names, stored))
-      const sealed: Partial<Record<SettingName, Envelope>> = Object.fromEntries(
-        await Promise.all(names.map(async (name) => [name, await sealSetting(userId, name, next[name])] as const)),
-      )
+      const pairs = await Promise.all(names.map(async (name) => [name, await sealSetting(userId, name, next[name])] as const))
+      const sealed: Partial<Record<SettingName, Envelope>> = Object.fromEntries(pairs)
       if (deviceOnly.has(userId)) {
         await vaultDb.putSettings(userId, sealed, { pending: true })
         break
       }
-      const outcome = await save(names.map((name) => ({ name, baseVersion: stored[name]?.version ?? 0, envelope: sealed[name]! })))
+      const outcome = await save(pairs.map(([name, envelope]) => ({ name, baseVersion: stored[name]?.version ?? 0, envelope })))
       if ('saved' in outcome) {
         await vaultDb.putSettings(userId, sealed, { versions: outcome.saved })
         break

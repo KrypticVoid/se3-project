@@ -130,7 +130,8 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
             onClick={() => {
               setShowAll(true)
               // The button goes away: keep keyboard focus on the first row it revealed.
-              requestAnimationFrame(() => document.getElementById(`${ids}-${offers[SHOWN_FIRST]!.id}-pick`)?.focus())
+              const revealed = offers[SHOWN_FIRST]
+              if (revealed) requestAnimationFrame(() => document.getElementById(`${ids}-${revealed.id}-pick`)?.focus())
             }}
             className="btn btn-ghost mt-1 -ml-2 px-2 text-sm font-normal text-accent-text"
           >

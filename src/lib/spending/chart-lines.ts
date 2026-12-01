@@ -65,7 +65,8 @@ export function selectionPhrase(ids: readonly LineId[]): string {
   const lead = lineMeta(first ?? 'spent').phrase
   if (!rest.length) return lead
   // Two short names read better whole; longer ones would only be cut short.
-  const second = rest.length === 1 ? lineMeta(rest[0]!).phrase : ''
+  const [only] = rest
+  const second = rest.length === 1 && only ? lineMeta(only).phrase : ''
   return second && lead.length + second.length <= 24 ? `${lead} and ${second}` : `${lead} and ${rest.length} more`
 }
 

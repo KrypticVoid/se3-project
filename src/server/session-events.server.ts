@@ -31,7 +31,7 @@ export function watch(tokenHash: string, watcher: Watcher): () => void {
   list.push(watcher)
   byToken.set(tokenHash, list)
   // The oldest is likeliest a connection that died without saying so.
-  while (list.length > MAX_PER_SESSION) list.shift()!.end()
+  while (list.length > MAX_PER_SESSION) list.shift()?.end()
   return () => {
     const now = byToken.get(tokenHash)
     const at = now?.indexOf(watcher) ?? -1

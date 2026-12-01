@@ -270,6 +270,9 @@ export const bankingHandlers = [
       return apiError(422, 'no_transactions', warnings[0] ?? 'We couldn’t find any transactions in that file.')
     }
     rows = rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2000)
+    const first = rows[0]
+    const last = rows.at(-1)
+    if (!first || !last) return apiError(422, 'no_transactions', 'We couldn’t find any transactions in that file.')
     const institution =
       INSTITUTIONS.find((i) => `${file.name} ${head}`.toLowerCase().includes(i.name.toLowerCase()))?.name ?? 'Other bank'
     // Last four digits from the file's header lines or its name, else a stable stand-in.
@@ -282,8 +285,8 @@ export const bankingHandlers = [
       institution,
       accountName: `${institution === 'Other bank' ? 'Imported' : institution} account`,
       mask,
-      from: rows[0]!.date,
-      to: rows.at(-1)!.date,
+      from: first.date,
+      to: last.date,
       rows,
       warnings: warnings.slice(0, 10),
     }

@@ -20,7 +20,7 @@ export function parseStatementDate(raw: string): string | null {
     // Day first, as in South Africa and the UK.
     ;[d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else if ((match = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})/))) {
-    const name = match[2]!.toLowerCase()
+    const name = (match[2] ?? '').toLowerCase()
     const month = MONTHS[name] ?? MONTHS[name.slice(0, 3)]
     if (!month) return null
     ;[d, m, y] = [Number(match[1]), month, Number(match[3])]
@@ -45,7 +45,7 @@ export function parseStatementAmount(raw: string): number | null {
   }
   const suffix = text.match(/\s*(dr|cr)\.?$/i)
   if (suffix) {
-    if (suffix[1]!.toLowerCase() === 'dr') sign = -sign
+    if (suffix[1]?.toLowerCase() === 'dr') sign = -sign
     text = text.slice(0, suffix.index)
   }
   text = text.replace(/^R\s*/i, '').replace(/\s/g, '')
@@ -58,7 +58,7 @@ export function parseStatementAmount(raw: string): number | null {
   // Decide the decimal separator: the last of "," or "." followed by 1–2 digits at the end.
   const decimal = text.match(/[.,](\d{1,2})$/)
   let whole = decimal ? text.slice(0, decimal.index) : text
-  const fraction = decimal ? decimal[1]!.padEnd(2, '0') : '00'
+  const fraction = (decimal?.[1] ?? '').padEnd(2, '0')
   whole = whole.replace(/[.,]/g, '')
   if (!/^\d+$/.test(whole)) return null
   return sign * (Number(whole) * 100 + Number(fraction))
@@ -107,7 +107,9 @@ export function parseCsvStatement(text: string): ParseResult {
   const warnings: string[] = []
   if (!lines.length) return { rows: [], warnings: ['The file is empty.'] }
 
-  const delimiter = [',', ';', '\t'].sort((a, b) => lines[0]!.split(b).length - lines[0]!.split(a).length)[0]!
+  // Whichever splits the first line into the most cells.
+  const first = lines[0] ?? ''
+  const delimiter = [',', ';', '\t'].reduce((best, d) => (first.split(d).length > first.split(best).length ? d : best))
   // Banks often put a few lines of account details above the table.
   const headerIndex = lines.slice(0, 15).findIndex((line) => {
     const cells = splitCsvLine(line, delimiter)
@@ -117,7 +119,7 @@ export function parseCsvStatement(text: string): ParseResult {
     return { rows: [], warnings: ['Couldn’t find a header row with a date and an amount column.'] }
   }
 
-  const header = splitCsvLine(lines[headerIndex]!, delimiter)
+  const header = splitCsvLine(lines[headerIndex] ?? '', delimiter)
   const col = (pattern: RegExp) => header.findIndex((h) => pattern.test(h))
   const dateCol = col(HEADERS.date)
   const descriptionCol = col(HEADERS.description)

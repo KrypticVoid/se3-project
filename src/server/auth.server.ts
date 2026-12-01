@@ -25,10 +25,15 @@ export async function hashKey(authKey: string): Promise<string> {
 /** Reads "s2$id$logN$salt$hash", and the older "s1$id$salt$hash" (always 2^14). */
 function parseHash(stored: string) {
   const parts = stored.split('$')
-  if (parts[0] === 's1' && parts.length === 4) return { secretId: parts[1]!, logN: 14, salt: parts[2]!, hash: parts[3]! }
-  if (parts[0] === 's2' && parts.length === 5) {
-    const logN = Number(parts[2])
-    if (Number.isInteger(logN) && logN >= 10 && logN <= 20) return { secretId: parts[1]!, logN, salt: parts[3]!, hash: parts[4]! }
+  // The lengths are checked first, so the defaults never apply.
+  if (parts.length === 4) {
+    const [format, secretId = '', salt = '', hash = ''] = parts
+    if (format === 's1') return { secretId, logN: 14, salt, hash }
+  }
+  if (parts.length === 5) {
+    const [format, secretId = '', n, salt = '', hash = ''] = parts
+    const logN = Number(n)
+    if (format === 's2' && Number.isInteger(logN) && logN >= 10 && logN <= 20) return { secretId, logN, salt, hash }
   }
   return null
 }

@@ -47,7 +47,8 @@ export function goalCourse(row: GoalRow, asOf: IsoDate): Course {
   const start = row.since < asOf ? row.since : asOf
   const due = row.goal.dueDate ?? null
   const finish = done ? row.reachedOn : row.projectedDate
-  let end = [due, finish, addMonths(asOf, 1)].filter((d): d is IsoDate => d !== null).sort().at(-1)!
+  // The latest of the due date, the finish and a month from today.
+  let end = [due, finish].reduce<IsoDate>((latest, d) => (d !== null && d > latest ? d : latest), addMonths(asOf, 1))
   if (daysBetween(start, end) < 60) end = addDays(start, 59)
 
   const moving = row.pace !== null && row.pace > 0
@@ -65,7 +66,7 @@ export function goalCourse(row: GoalRow, asOf: IsoDate): Course {
   if (start < asOf) stretch('since', start, asOf, 'Since you started', formatDayYear(start))
   point('today', asOf, 'Today', formatDayYear(asOf))
   if (paceTo && paceTo > asOf) {
-    stretch('pace', asOf, paceTo, 'At your recent pace', moving ? `About ${formatMoneyWhole(row.pace!)} a month` : 'Not moving yet')
+    stretch('pace', asOf, paceTo, 'At your recent pace', moving && row.pace !== null ? `About ${formatMoneyWhole(row.pace)} a month` : 'Not moving yet')
   }
   if (late && due && lateTo > lateFrom) {
     const detail = finish

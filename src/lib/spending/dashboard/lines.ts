@@ -18,7 +18,8 @@ export function stepIndex(buckets: Pick<SeriesBucket, 'from' | 'to'>[], date: Is
   let high = buckets.length - 1
   while (low <= high) {
     const mid = (low + high) >> 1
-    const bucket = buckets[mid]!
+    const bucket = buckets[mid]
+    if (!bucket) return -1
     if (date < bucket.from) high = mid - 1
     else if (date > bucket.to) low = mid + 1
     else return mid
@@ -37,8 +38,8 @@ export function tallyTotals(buckets: Pick<SeriesBucket, 'from' | 'to'>[], transa
       tally = { steps: buckets.map(() => 0), counts: buckets.map(() => 0) }
       tallies.set(id, tally)
     }
-    tally.steps[i]! += amount
-    if (counted) tally.counts[i]! += 1
+    tally.steps[i] = (tally.steps[i] ?? 0) + amount
+    if (counted) tally.counts[i] = (tally.counts[i] ?? 0) + 1
   }
   for (const t of transactions) {
     if (!inRange(t.date, range)) continue
@@ -97,7 +98,8 @@ export function buildBalance(
   const levelAt = (date: IsoDate) => {
     let level: number | null = null
     for (const sweep of sweeps) {
-      while (sweep.at < sweep.moves.length && sweep.moves[sweep.at]!.date <= date) sweep.moved += sweep.moves[sweep.at++]!.effect
+      // Every move up to this date that the sweep hasn't counted yet.
+      for (let move = sweep.moves[sweep.at]; move && move.date <= date; move = sweep.moves[++sweep.at]) sweep.moved += move.effect
       if (sweep.goal.createdAt > date) continue
       const { goal, moved } = sweep
       level = (level ?? 0) + (kind === 'save' ? Math.max(0, goal.startAmount + moved) : Math.max(0, goal.target - moved))

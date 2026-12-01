@@ -375,9 +375,11 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
 
 /** Rows matching a transaction already here (same day and amount); each existing one matches once. */
 export async function checkDuplicates(userId: string, rows: { date: string; amount: number }[]): Promise<Set<number>> {
-  if (!rows.length) return new Set()
   const dates = rows.map((r) => r.date).sort()
-  const wanted = monthsBetween(dates[0]!, dates.at(-1)!)
+  const [first] = dates
+  const last = dates.at(-1)
+  if (first === undefined || last === undefined) return new Set()
+  const wanted = monthsBetween(first, last)
   const [months, settings] = await Promise.all([vaultDb.getMonths(userId, wanted), vaultDb.getSettings(userId)])
   const hidden = await openSetting(userId, 'hidden', settings.hidden, hiddenTransactionsSchema, [])
   // Only what the customer can see: a bank transaction they removed doesn't count as already here.

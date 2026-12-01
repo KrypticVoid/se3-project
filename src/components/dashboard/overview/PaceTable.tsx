@@ -27,10 +27,13 @@ export function PaceTable({ dashboard: d, columns, rows, caption }: { dashboard:
           </tr>
         </thead>
         <tbody className="divide-y divide-border-light">
-          {rows.map((i) => (
-            <tr key={d.series.buckets[i]!.key}>
+          {rows.flatMap((i) => {
+            const bucket = d.series.buckets[i]
+            return bucket ? [{ i, bucket }] : []
+          }).map(({ i, bucket }) => (
+            <tr key={bucket.key}>
               <th scope="row" className="py-2 pr-2 text-left font-normal text-foreground">
-                {bucketLabel(d.series.buckets[i]!, d.series.granularity)}
+                {bucketLabel(bucket, d.series.granularity)}
               </th>
               {columns.map((c) => (
                 <td key={c.key} className={`num py-2 text-right ${c.edge ? '' : 'pr-2'} ${c.strong ? 'text-ink' : 'text-foreground-secondary'}`}>

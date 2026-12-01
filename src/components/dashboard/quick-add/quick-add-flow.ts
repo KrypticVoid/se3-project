@@ -11,21 +11,25 @@ import { transactionSchema, type Account, type Goal, type Transaction } from '~/
 import type { Direction, QuickAddKind, QuickAddPreset } from './quick-add-context'
 
 /** The four things the customer can add, in the order they're offered. */
-export const QUICK_ADD_KINDS: readonly {
+type KindInfo = {
   id: QuickAddKind
   label: string
   hint: string
   icon: IconName
   /** The amount question for this kind. */
   question: string
-}[] = [
-  { id: 'spent', label: 'Spent', hint: 'Money out', icon: 'shopping', question: 'How much did you spend?' },
+}
+
+const SPENT: KindInfo = { id: 'spent', label: 'Spent', hint: 'Money out', icon: 'shopping', question: 'How much did you spend?' }
+
+export const QUICK_ADD_KINDS: readonly KindInfo[] = [
+  SPENT,
   { id: 'received', label: 'Received', hint: 'Money in', icon: 'income', question: 'How much came in?' },
   { id: 'saved', label: 'Saved', hint: 'Savings goal', icon: 'savings', question: 'How much did you move?' },
   { id: 'debt', label: 'Debt', hint: 'Pay off or borrow', icon: 'debt', question: 'How much was it?' },
 ]
 
-export const kindInfo = (kind: QuickAddKind) => QUICK_ADD_KINDS.find((k) => k.id === kind) ?? QUICK_ADD_KINDS[0]!
+export const kindInfo = (kind: QuickAddKind) => QUICK_ADD_KINDS.find((k) => k.id === kind) ?? SPENT
 
 export const DIRECTION_LABELS: Record<'saved' | 'debt', Record<Direction, string>> = {
   saved: { toward: 'Put money in', away: 'Took money out' },

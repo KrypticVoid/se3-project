@@ -133,6 +133,9 @@
     /* Logo and illustrations only: copper is decorative (2.4:1 on page), never text or UI. */
     --color-brand-copper: #d98b6c;
     --color-brand-indigo: #5b5bf0;
+    /* The logo's ring runs mint to indigo to violet, the aurora's own colours at full strength. */
+    --color-brand-mint: #2fc08f;
+    --color-brand-violet: #a77bf3;
 
     /* Category chips: illustration pastels lifted toward white, as lists repeat them row after row. */
     --color-tint-peach: #f8d7c8;
@@ -266,7 +269,9 @@
     --color-focus: #93a8ff;
 
     --color-brand-copper: #e09477;
-    --color-brand-indigo: #7373f5;
+    --color-brand-indigo: #7f86ff;
+    --color-brand-mint: #45d6a5;
+    --color-brand-violet: #b994ff;
 
     /* Category chips: the same pastels as a faint wash, so a list of them stays quiet on navy. */
     --color-tint-peach: rgb(245 198 176 / 0.2);

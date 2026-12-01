@@ -3,7 +3,7 @@ let started: Promise<void> | null = null
 
 export function ensureMocking(): Promise<void> {
   // Inline, not MOCKS_ENABLED, so the bundler constant-folds it and drops MSW when it's off.
-  if (import.meta.env.VITE_ENABLE_MSW === 'false' || typeof window === 'undefined') return Promise.resolve()
+  if (import.meta.env.SSR || import.meta.env.VITE_ENABLE_MSW === 'false' || typeof window === 'undefined') return Promise.resolve()
   started ??= import('~/mocks/browser')
     // 'bypass': requests without a handler (Vite modules, assets, real routes) hit the network.
     .then(({ worker }) => worker.start({ onUnhandledFrame: 'bypass' }))

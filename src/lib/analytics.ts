@@ -116,7 +116,8 @@ function followAccount(posthog: PostHog) {
 }
 
 function load(): Promise<PostHog | null> {
-  if (!setup) return Promise.resolve(null)
+  // Constant in each build, so the server bundle leaves PostHog's browser library out altogether.
+  if (import.meta.env.SSR || !setup) return Promise.resolve(null)
   const { token, host } = setup
   client ??= import('posthog-js/dist/module.slim.no-external')
     .then(({ default: posthog }) => {

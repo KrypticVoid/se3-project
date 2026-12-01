@@ -10,7 +10,7 @@ There is no real bank API yet, so the bank (connections, consent, accounts, tran
 uploads) is simulated in the browser, in production too. It was built on MSW, which registers a service
 worker that intercepts `fetch` and answers matching requests.
 
-The review noted that the default Docker build ships the mock bank. Measured, the chunk every dashboard
+The default Docker build ships the mock bank. Measured, the chunk every dashboard
 visit downloaded was **422 kB (162 kB gzipped)**, almost all of it MSW, plus a service worker sitting in front of
 every request on the site. The server bundle also carried MSW and its interceptors (about 750 kB) without
 ever running them.

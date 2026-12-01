@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import postgres from 'postgres'
+import { postgresLimiter } from './rate-limit.postgres.server'
+import { limiterContract } from './rate-limit.testing'
 import { postgresStore, type AccountStore, type UserRecord } from './store.server'
 
 // Only with ORORA_TEST_DATABASE_URL (setup in src/server/README.md); never the live database.
@@ -207,5 +209,35 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
       ['budgets', 1, 'e1'],
       ['goals', 1, 'e1'],
     ])
+  })
+
+  describe('rate limits', () => {
+    // Each test gets a schema of its own, so counts never carry over.
+    let next = 0
+    limiterContract(async () => {
+      const s = await store((await schema(`limits_${++next}`)).url)
+      assert.ok(s.sharedLimiter)
+      return s.sharedLimiter
+    })
+
+    it('are shared: two servers on one database let exactly the limit through between them', async () => {
+      const target = await schema('limits_shared')
+      await store(target.url) // creates the table
+      // Two connection pools stand in for two instances of the app.
+      const first = postgres(target.url, { max: 4, onnotice: () => {} })
+      const second = postgres(target.url, { max: 4, onnotice: () => {} })
+      try {
+        const a = postgresLimiter(first)
+        const b = postgresLimiter(second)
+        const rule = { limit: 10, windowMs: 60_000 }
+        const results = await Promise.all(Array.from({ length: 30 }, (_, i) => (i % 2 ? a : b).take('register|198.51.100.7', rule, 1_000)))
+        assert.equal(results.filter((wait) => wait === null).length, 10)
+        assert.ok(results.every((wait) => wait === null || wait === 60))
+        // A third "instance", started later (a deploy), still sees the count.
+        assert.equal(await postgresLimiter(first).take('register|198.51.100.7', rule, 2_000), 59)
+      } finally {
+        await Promise.all([first.end(), second.end()])
+      }
+    })
   })
 })

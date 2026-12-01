@@ -68,7 +68,7 @@ export async function handleChat(request: Request, deps: Deps = {}): Promise<Res
   if (!fromOurChat(params.messages)) return json({ error: 'validation_error' }, 400)
 
   // Counted per request to the model: each tool answer from the browser is one more.
-  const limited = charge(request, admitted.user)
+  const limited = await charge(request, admitted.user)
   if (limited) return refuse(limited)
 
   const adapter = await (deps.adapter ?? claudeAdapter)()

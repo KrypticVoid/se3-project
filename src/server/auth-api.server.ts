@@ -170,21 +170,25 @@ const failureLimits = (ctx: Context, account: string): [string, Rule][] => [
   [`fail|${account}`, RULES.accountFailures],
 ]
 
-const blockedBy = (limits: [string, Rule][]) => {
+async function blockedBy(limits: [string, Rule][]) {
   for (const [name, rule] of limits) {
-    const wait = limiter.blocked(name, rule)
+    const wait = await limiter.blocked(name, rule)
     if (wait) return wait
   }
   return null
 }
 
+async function countFailure(limits: [string, Rule][]) {
+  for (const [name, rule] of limits) await limiter.fail(name, rule)
+}
+
 /** Answered exactly as a wrong key would be, same time and limits, so replies reveal no emails. */
 async function noSuchAccount(ctx: Context, email: string, wrong: () => Response) {
   const limits = failureLimits(ctx, email)
-  const wait = blockedBy(limits)
+  const wait = await blockedBy(limits)
   if (wait) return tooMany(wait)
   await burn()
-  for (const [name, rule] of limits) limiter.fail(name, rule)
+  await countFailure(limits)
   return wrong()
 }
 
@@ -192,15 +196,15 @@ async function noSuchAccount(ctx: Context, email: string, wrong: () => Response)
 async function prove(ctx: Context, user: UserRecord, key: string, stored: string, wrong: () => Response) {
   // The demo's password is public: nothing to guess, and a lock would shut every visitor out.
   const limits = user.demo ? [] : failureLimits(ctx, user.id)
-  const wait = blockedBy(limits)
+  const wait = await blockedBy(limits)
   if (wait) return tooMany(wait)
   const { ok, stale } = await verifyKey(key, stored)
   if (!ok) {
-    for (const [name, rule] of limits) limiter.fail(name, rule)
+    await countFailure(limits)
     return wrong()
   }
   // Only this address's count: clearing the account's would give spread-out guessing a fresh start.
-  if (limits[0]) limiter.clear(limits[0][0])
+  if (limits[0]) await limiter.clear(limits[0][0])
   // Made with a previous server secret: re-make it with the current one while we have the key.
   if (stale) await ctx.s.updateUser(user.id, stored === user.authHash ? { authHash: await hashKey(key) } : { recoveryHash: await hashKey(key) })
   return null
@@ -232,7 +236,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
   },
 
   async 'POST register'(ctx) {
-    const wait = limiter.take(`register|${ctx.ip}`, RULES.registrations)
+    const wait = await limiter.take(`register|${ctx.ip}`, RULES.registrations)
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, registerRequestSchema)
     if ('response' in input) return input.response
@@ -260,7 +264,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
   },
 
   async 'POST login'(ctx) {
-    const wait = attempt(ctx)
+    const wait = await attempt(ctx)
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, loginRequestSchema)
     if ('response' in input) return input.response
@@ -285,7 +289,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
   },
 
   async 'POST recovery/start'(ctx) {
-    const wait = attempt(ctx)
+    const wait = await attempt(ctx)
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, recoveryStartSchema)
     if ('response' in input) return input.response
@@ -298,7 +302,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
   },
 
   async 'POST recovery/finish'(ctx) {
-    const wait = attempt(ctx)
+    const wait = await attempt(ctx)
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, recoveryFinishSchema)
     if ('response' in input) return input.response
@@ -446,7 +450,7 @@ export async function handleAuth(request: Request, path: string): Promise<Respon
   const ip = clientIp(request)
   const key = `${request.method} ${path.replace(/\/+$/, '')}`
   const watching = WATCH_ROUTES.has(key)
-  const wait = watching ? limiter.take(`watch|${ip}`, RULES.sessionWatch) : limiter.take(`any|${ip}`, RULES.addressRequests)
+  const wait = await (watching ? limiter.take(`watch|${ip}`, RULES.sessionWatch) : limiter.take(`any|${ip}`, RULES.addressRequests))
   if (wait) return tooMany(wait)
   try {
     const ctx: Context = { request, s: await store(), ip }

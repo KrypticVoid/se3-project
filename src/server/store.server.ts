@@ -2,6 +2,8 @@ import '@tanstack/react-start/server-only'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { WrappedKey } from '~/lib/crypto/keys'
+import { postgresLimiter, RATE_LIMIT_SCHEMA } from './rate-limit.postgres.server'
+import type { Limiter } from './rate-limit.server'
 
 // Postgres when DATABASE_URL is set, else SQLite (node:sqlite) at ORORA_DATA_DIR/accounts.db.
 // Customer data only ever arrives here sealed in the browser.
@@ -54,6 +56,8 @@ export type BackupSave = { name: string; baseVersion: number; envelope: string }
 
 export interface AccountStore {
   readonly kind: 'postgres' | 'sqlite'
+  /** Rate limits every instance shares (Postgres); null where there's only ever one server (SQLite). */
+  readonly sharedLimiter: Limiter | null
   userByEmail(email: string): Promise<UserRecord | null>
   userById(id: string): Promise<UserRecord | null>
   /** False when the email is already taken. */
@@ -203,6 +207,7 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
 
   return {
     kind: 'sqlite',
+    sharedLimiter: null,
     async userByEmail(email) {
       const row = one('SELECT * FROM users WHERE email = ?', email)
       return row && toUser(row)
@@ -340,6 +345,8 @@ export async function postgresStore(url: string): Promise<AccountStore> {
   // change share a transaction, so two instances starting at once can't both backfill.
   await sql.begin(async (tx) => {
     await tx`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
+    // Under the same lock: CREATE TABLE IF NOT EXISTS isn't safe when two instances run it at once.
+    await tx.unsafe(RATE_LIMIT_SCHEMA)
     const rows = await tx`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'`
     const have = new Set(rows.map((row) => String(row.column_name)))
     for (const c of ADDED_USER_COLUMNS) {
@@ -352,6 +359,7 @@ export async function postgresStore(url: string): Promise<AccountStore> {
 
   return {
     kind: 'postgres',
+    sharedLimiter: postgresLimiter(sql),
     async userByEmail(email) {
       const [row] = await sql`SELECT * FROM users WHERE email = ${email}`
       return row ? toUser(row) : null

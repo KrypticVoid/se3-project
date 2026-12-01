@@ -17,8 +17,8 @@ COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 # The in-browser mock bank is baked in at build time (see .env.example).
-ARG VITE_ENABLE_MSW=true
-ENV VITE_ENABLE_MSW=${VITE_ENABLE_MSW}
+ARG VITE_MOCK_BANK=true
+ENV VITE_MOCK_BANK=${VITE_MOCK_BANK}
 RUN pnpm build
 
 # The server bundle is plain JavaScript, so it runs on the smaller Alpine image.

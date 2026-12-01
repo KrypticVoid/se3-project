@@ -6,7 +6,7 @@ services:
     build:
       context: .
       args:
-        VITE_ENABLE_MSW: ${VITE_ENABLE_MSW:-true}
+        VITE_MOCK_BANK: ${VITE_MOCK_BANK:-true}
     image: orora:local
     init: true
     ports:

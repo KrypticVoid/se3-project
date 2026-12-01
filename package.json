@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
     "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\"",
     "test:components": "vitest run",
     "test:e2e": "playwright test",

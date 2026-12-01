@@ -12,8 +12,7 @@ export default defineConfig({
     viteReact(),
     nitro({
       preset: 'node-server',
-      // Fonts and illustrations keep their names between releases, so they can't be cached
-      // forever like the hashed /assets/ files: a day, then refreshed in the background.
+      // Unhashed names, so not immutable: cache for a day, then revalidate in the background.
       routeRules: {
         '/fonts/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },
         '/illustrations/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },

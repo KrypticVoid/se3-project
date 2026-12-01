@@ -1,0 +1,118 @@
+import { useMemo, useState, type KeyboardEvent } from 'react'
+import { FieldError } from '~/components/ui/FieldError'
+import { CategoryIcon } from '~/components/ui/CategoryIcon'
+import { Icon } from '~/components/ui/Icon'
+import { formatSignedMoney } from '~/lib/money'
+import { linkCandidates, linkRowDetail, linkStatus, MAX_CANDIDATES, MAX_RESULTS, searchTransactions, statusLine } from '~/lib/spending/goal-links'
+import type { DashboardTransaction } from '~/lib/spending/insights'
+import { Chip } from './Chip'
+import { ChoiceRow } from './ChoiceRow'
+import { goalOf } from './quick-add-flow'
+import { Question } from './Question'
+import { ANSWERS } from './step-classes'
+import type { StepProps } from './step-props'
+
+/** Likely transactions, a search, and "It's not there"; ones already counted can't be picked. */
+export function LinkStep({
+  draft,
+  ctx,
+  errors,
+  ids,
+  question,
+  questionId,
+  onPick,
+  onNotThere,
+}: StepProps & { onPick: (transaction: DashboardTransaction) => void; onNotThere: () => void }) {
+  const goal = goalOf(draft, ctx)
+  const [query, setQuery] = useState('')
+  const candidates = useMemo(() => (goal ? linkCandidates(ctx.transactions, goal, ctx.goals, ctx.today) : []), [ctx, goal])
+  // One more than is shown, to know whether to say there are more.
+  const results = useMemo(() => searchTransactions(ctx.transactions, query, MAX_RESULTS + 1), [ctx.transactions, query])
+  const searching = query.trim().length > 0
+  const picked = draft.linkId ? ctx.transactions.find((t) => t.id === draft.linkId) : undefined
+  // Coming back to the step: the one picked stays in view.
+  const rows = searching
+    ? results.slice(0, MAX_RESULTS)
+    : picked && !candidates.includes(picked)
+      ? [picked, ...candidates].slice(0, MAX_CANDIDATES)
+      : candidates
+  const notThere = draft.linkAnswered && !draft.linkId
+  const searchId = `${ids}-find`
+
+  function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    // Enter searches (it already did), rather than moving on with nothing chosen.
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) event.preventDefault()
+    if (event.key === 'Escape' && query) {
+      // Clears the search, not the dialog.
+      event.preventDefault()
+      event.stopPropagation()
+      setQuery('')
+    }
+  }
+
+  return (
+    <>
+      <Question id={questionId} focus={!picked && !notThere}>
+        {question}
+      </Question>
+      <p className="mt-1.5 text-md text-foreground-secondary">Pick it, so it’s only counted once.</p>
+      <div className={`relative ${ANSWERS}`}>
+        <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-foreground-muted" />
+        <input
+          id={searchId}
+          type="search"
+          autoComplete="off"
+          enterKeyHint="search"
+          aria-label="Search your transactions"
+          placeholder="Search by name or amount"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onSearchKey}
+          className="field-input pl-10"
+        />
+      </div>
+      {rows.length > 0 && (
+        <>
+          <p id={`${ids}-rows`} className="mt-4 text-sm text-foreground-muted">
+            {searching ? 'Matches' : 'From the last two months'}
+          </p>
+          <div role="group" aria-labelledby={`${ids}-rows`} className="mt-2 flex flex-col gap-2">
+            {rows.map((t) => {
+              const status = goal ? linkStatus(t, goal, ctx.goals, ctx.transactions) : null
+              const blocked = status !== null && !status.ok
+              return (
+                <ChoiceRow
+                  key={t.id}
+                  pressed={draft.linkId === t.id}
+                  focus={draft.linkId === t.id}
+                  disabled={blocked && draft.linkId !== t.id}
+                  onClick={() => onPick(t)}
+                  chip={<CategoryIcon category={t.bankCategory} className="size-10" />}
+                  title={t.merchant}
+                  detail={(status && statusLine(status)) ?? linkRowDetail(t, ctx.accounts, ctx.today)}
+                  trailing={formatSignedMoney(t.amount)}
+                />
+              )
+            })}
+          </div>
+        </>
+      )}
+      {searching && (rows.length === 0 || results.length > MAX_RESULTS) && (
+        <p role="status" className="mt-2.5 text-sm text-foreground-muted">
+          {rows.length === 0 ? `Nothing matches “${query.trim()}”.` : 'Showing the newest. Type more to narrow it down.'}
+        </p>
+      )}
+      <div className="mt-2">
+        <ChoiceRow
+          pressed={notThere}
+          focus={notThere}
+          onClick={onNotThere}
+          chip={<Chip icon="plus" tint="neutral" />}
+          title="It’s not there"
+          detail="Add the amount yourself"
+        />
+      </div>
+      <FieldError id={`${ids}-link-error`} message={errors.link} alert />
+    </>
+  )
+}

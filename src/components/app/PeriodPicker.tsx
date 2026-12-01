@@ -1,20 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Select } from '~/components/ui/Select'
 import { useSpending } from '~/hooks/useSpending'
-import { usePreferences } from '~/lib/preferences'
+import { usePreferences } from '~/hooks/usePreferences'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import type { Period } from '~/lib/spending/schema'
 
-/**
- * "Showing this month ▾": the period every figure on the page is for, as a
- * sentence with the choice inline. Picking the default period drops it from
- * the address, and any table goes back to its first page.
- *
- * `bare` drops the word "Showing" on phones, where the picker shares a row
- * with the page title ("Transactions  this month ▾"); `lead` swaps the word
- * for another that reads on into the period ("Spent [this month ▾]"). The
- * control is named "Showing" for screen readers either way.
- */
+/** "Showing [this month ▾]"; `bare` drops the lead word on phones, and `lead` swaps it ("Spent"). */
 export function PeriodPicker({ className = '', bare = false, lead = 'Showing' }: { className?: string; bare?: boolean; lead?: string }) {
   const { period } = useSpending()
   const { defaultPeriod } = usePreferences()
@@ -28,7 +19,7 @@ export function PeriodPicker({ className = '', bare = false, lead = 'Showing' }:
 
   return (
     <div className={`flex items-baseline gap-2 text-base text-foreground-muted lg:text-lg ${className}`}>
-      {/* The control is named "Showing" itself, so screen readers hear the sentence once. */}
+      {/* The control is named "Showing" itself, so screen readers hear it once. */}
       <span aria-hidden="true" className={bare ? 'max-lg:hidden' : undefined}>
         {lead}
       </span>

@@ -4,7 +4,7 @@ import { accountLabel, MANUAL_ACCOUNT_ID } from './accounts'
 import { buildDashboard, type DashboardInput } from './insights'
 import {
   describeSource,
-  MOST_HIDDEN,
+  MAX_HIDDEN,
   pruneHidden,
   statementCounts,
   visibleBank,
@@ -154,11 +154,11 @@ describe('removing bank transactions', () => {
       pruneHidden([hidden('old', '2025-11-30'), hidden('new', '2025-12-01')], '2025-12-01').map((h) => h.id),
       ['new'],
     )
-    const many = Array.from({ length: MOST_HIDDEN + 3 }, (_, i) => hidden(`h${i}`))
+    const many = Array.from({ length: MAX_HIDDEN + 3 }, (_, i) => hidden(`h${i}`))
     const kept = pruneHidden(many, '2025-12-01')
-    assert.equal(kept.length, MOST_HIDDEN)
+    assert.equal(kept.length, MAX_HIDDEN)
     assert.equal(kept[0]?.id, 'h3')
-    assert.equal(kept.at(-1)?.id, `h${MOST_HIDDEN + 2}`)
+    assert.equal(kept.at(-1)?.id, `h${MAX_HIDDEN + 2}`)
   })
 
   it('brings rows back by id, or every removal on accounts that stopped syncing', () => {
@@ -185,9 +185,9 @@ describe('where a transaction came from', () => {
     assert.equal(describeSource(own('m1'), accounts, statements).label, 'Added by you')
     assert.equal(describeSource(own('s1', 'st_a'), accounts, statements).label, 'Imported from st_a.csv')
     const orora = describeSource(tx('b1'), accounts, statements)
-    assert.equal(orora.label, 'From ORORA Bank · Everyday cheque ··2411')
+    assert.equal(orora.label, 'From ORORA Bank · Everyday cheque ·· 2411')
     assert.ok(orora.kind === 'bank' && orora.bank === 'ORORA Bank')
-    assert.equal(describeSource(tx('b2', { accountId: 'ext_cc' }), accounts, statements).label, 'From FNB · FNB credit card ··8749')
+    assert.equal(describeSource(tx('b2', { accountId: 'ext_cc' }), accounts, statements).label, 'From FNB · FNB credit card ·· 8749')
   })
 
   it('still reads sensibly when the statement or account is gone', () => {

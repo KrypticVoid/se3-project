@@ -2,8 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { setTheme, themeStore } from '~/lib/theme'
 import { Icon } from './Icon'
 
-/** Light / dark switch. Defaults to the OS setting until the customer picks one. */
-export default function ThemeToggle() {
+export function ThemeToggle() {
   const theme = useSyncExternalStore(themeStore.subscribe, themeStore.getSnapshot, themeStore.getServerSnapshot)
   const dark = theme === 'dark'
 

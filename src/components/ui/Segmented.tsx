@@ -1,10 +1,7 @@
 import { useId } from 'react'
 
-/**
- * A small set of mutually exclusive options as one pill (a radio group styled
- * like tabs). Arrow keys move between options, as with any radio group.
- */
-export function Segmented({
+/** A few mutually exclusive options as one pill: a radio group styled like tabs. */
+export function Segmented<T extends string>({
   label,
   value,
   onChange,
@@ -12,11 +9,11 @@ export function Segmented({
   hideLabel = false,
 }: {
   label: string
-  value: string
-  onChange: (value: string) => void
-  /** `detail` is a quieter second line, e.g. an account number under its name. */
-  options: { value: string; label: string; detail?: string }[]
-  /** Keep the label for screen readers only, when the question above already says it. */
+  value: T
+  onChange: (value: T) => void
+  /** `detail` is a quieter second line, e.g. an account number. */
+  options: readonly { value: T; label: string; detail?: string }[]
+  /** For screen readers only, when the question above already says it. */
   hideLabel?: boolean
 }) {
   const name = useId()

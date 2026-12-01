@@ -1,30 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ConnectBankDialog } from '~/components/banking/ConnectBankDialog'
 import { StatementDialog } from '~/components/banking/StatementDialog'
-import FormAlert from '~/components/ui/FormAlert'
-import { useToast } from '~/components/ui/Toast'
+import { FormAlert } from '~/components/ui/FormAlert'
 import { useSpending } from '~/hooks/useSpending'
+import { useToast } from '~/hooks/useToast'
 import { track } from '~/lib/analytics'
 import { ApiError } from '~/lib/api'
 import { markStarted, refreshUser } from '~/lib/auth-client'
 import { listConnections } from '~/lib/banking/client'
 import type { Connection } from '~/lib/banking/schema'
 import type { Statement } from '~/lib/spending/schema'
-import { Choice, StepHeading } from './parts'
+import { StartChoice } from './StartChoice'
+import { StepHeading } from './StepHeading'
 
-/**
- * Step 2: how the person would like to start. ORORA works with no bank at
- * all, so every choice is equal: bring in a bank, a statement, or nothing yet.
- * Only finishing is recorded (the server learns that the welcome is done,
- * never which way): a dialog closed halfway leaves them here, free to choose
- * again. A connection left halfway (at the bank's approval) is offered first.
- */
+/** Step 2: a bank, a statement or nothing yet; the server learns only that the welcome is done. */
 export function StartStep({
   line,
   onStatement,
 }: {
   line: string | null
-  /** A statement came in: the page can open the app on the period it covers. */
+  /** A statement came in, so the page can open the app on the period it covers. */
   onStatement?: (statement: Statement) => void
 }) {
   const { dashboard, sync } = useSpending()
@@ -34,7 +29,7 @@ export function StartStep({
   const [waiting, setWaiting] = useState<Connection | null>(null)
   const [finishing, setFinishing] = useState(false)
   const [failed, setFailed] = useState<{ message: string; retry: () => void } | null>(null)
-  /** The bank just linked in the dialog, until it closes. */
+  // The bank just linked in the dialog, until it closes.
   const linked = useRef<Connection | null>(null)
 
   const lookForWaiting = useCallback(async () => {
@@ -50,10 +45,7 @@ export function StartStep({
     void lookForWaiting()
   }, [lookForWaiting])
 
-  /**
-   * The welcome is done: the server notes it, and the page moves on to the app.
-   * Only analytics (with consent) hears which way they started; the server never does.
-   */
+  // Only analytics, with consent, hears which way they started; the server never does.
   async function finish(choice: 'bank' | 'statement' | 'skip', message: string | null) {
     setFailed(null)
     setFinishing(true)
@@ -61,10 +53,9 @@ export function StartStep({
       await markStarted()
       track('onboarding_started', { choice })
       if (message) notify({ message })
-      // The welcome page sees the account has started and opens the app.
     } catch (error) {
       setFinishing(false)
-      // The code was replaced elsewhere meanwhile: the account says so, and step 1 comes back.
+      // The code was replaced elsewhere meanwhile: step 1 comes back.
       if (error instanceof ApiError && error.code === 'recovery_unsaved') return void refreshUser().catch(() => undefined)
       setFailed({
         message: error instanceof Error && error.message ? error.message : 'That didn’t go through. Please try again.',
@@ -84,7 +75,7 @@ export function StartStep({
       <ul className="mt-6 flex flex-col gap-2.5" aria-busy={finishing}>
         {waiting && (
           <li>
-            <Choice
+            <StartChoice
               illustration="card"
               title={`Finish connecting ${waiting.institutionName}`}
               line="You started this earlier. Pick up where you left off."
@@ -94,7 +85,7 @@ export function StartStep({
           </li>
         )}
         <li>
-          <Choice
+          <StartChoice
             illustration="card"
             title="Connect a bank"
             line="ORORA Bank or another bank. Read-only, and you can remove it any time."
@@ -103,17 +94,17 @@ export function StartStep({
           />
         </li>
         <li>
-          <Choice
+          <StartChoice
             illustration="receipt"
             title="Upload a statement"
             line={dashboard ? 'A CSV, OFX or PDF from any bank. You check every row first.' : 'Getting ready…'}
             onClick={() => setUploading(true)}
-            // The statement reader checks rows against what's already here, so it waits for the first load.
+            // The reader checks rows against what's already here, so it waits for the first load.
             disabled={busy || !dashboard}
           />
         </li>
         <li>
-          <Choice
+          <StartChoice
             illustration="goal"
             title="Not now, I’ll add things myself"
             line="Start with a clean page and add what you spend as you go."
@@ -144,7 +135,7 @@ export function StartStep({
         resume={connect?.resume}
         onConnected={(connection) => {
           linked.current = connection
-          // Start bringing its transactions in now, while the person reads the last screen.
+          // Start bringing its transactions in while the person reads the last screen.
           sync()
         }}
         onClose={() => {

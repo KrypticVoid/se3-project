@@ -3,15 +3,6 @@ import { SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categ
 import type { Dashboard, Insight } from '~/lib/spending/insights'
 import { budgetsAndGoals, recurringPayments, spendingSummary } from './answers'
 
-/*
- * ORORA's read: a short written take on the period the overview shows, by
- * Claude, worked out from the same small summaries Ask ORORA's tools hand it
- * (./answers.ts). The browser builds the request, because only it holds the
- * data; /api/ai/read passes it to the model and returns a tidied answer; the
- * overview shows it in place of the app's own notes. Only for customers who
- * turned it on (src/lib/preferences.ts), and only behind the ask-orora flag.
- */
-
 export const AI_READ_LIMITS = {
   /** The three summaries for even a busy year are a few KB. */
   maxRequestBytes: 48_000,
@@ -21,7 +12,7 @@ export const AI_READ_LIMITS = {
 
 const summary = z.record(z.string(), z.unknown())
 
-/** POST /api/ai/read: the period's summaries, as the browser worked them out. */
+/** POST /api/ai/read. The browser builds it, since only it holds the data. */
 export const readRequestSchema = z.object({ spending: summary, plans: summary, recurring: summary })
 export type ReadRequest = z.infer<typeof readRequestSchema>
 
@@ -31,11 +22,7 @@ export function readRequest(d: Dashboard): ReadRequest {
 
 const NOTE_CATEGORIES = [...SPENDING_CATEGORIES, 'none'] as const
 
-/**
- * What the model is asked to write. Lengths are guidance in the descriptions,
- * not hard limits, so a slightly long sentence never fails the whole read;
- * tidyRead() trims what comes back.
- */
+// Lengths are guidance, not limits, so a long sentence never fails the read; tidyRead trims them.
 export const readOutputSchema = z.object({
   headline: z
     .string()

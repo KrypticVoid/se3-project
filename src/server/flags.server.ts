@@ -8,31 +8,11 @@ import { store } from './auth-api.server'
 import { currentSession } from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 
-/*
- * Feature flags, with OpenFeature (https://openfeature.dev): code asks an
- * OpenFeature client, and a provider decides.
- *
- * The provider is PostHog (https://posthog.com; flags are free up to a million
- * requests a month). Flags are switched on, rolled out to a share of accounts,
- * or aimed at chosen people in PostHog's dashboard, and a change reaches the
- * server within a minute, with no redeploy. It needs:
- *
- *   POSTHOG_KEY         the project API key (phc_…)
- *   POSTHOG_SECRET_KEY  a project secret API key with the "Local feature flag evaluation" preset (phs_…)
- *   POSTHOG_HOST        https://us.i.posthog.com (the default) or https://eu.i.posthog.com
- *
- * The server downloads the flags' rules and decides here ("local evaluation"),
- * so an account's id and email never go to PostHog: strictLocalEvaluation
- * stops it asking PostHog about anyone, and no events are sent. A rule that
- * can only be decided on PostHog's side (experience continuity, static
- * cohorts), or PostHog being unreachable, leaves the flag at its default.
- *
- * Without PostHog (local development, tests), ORORA_FLAGS switches flags on or
- * off for everyone: ORORA_FLAGS=ask-orora=on.
- */
+// PostHog's rules are downloaded and decided here (local evaluation), so an account's id and email
+// never go to PostHog. Without PostHog, ORORA_FLAGS (ask-orora=on) sets flags for everyone.
 
-const DOMAIN = 'orora'
-/** How often the server fetches the rules. With PostHog's ETags, about 45 000 of the free million a month. */
+const OPENFEATURE_DOMAIN = 'orora'
+/** With PostHog's ETags, about 45 000 of the free million requests a month. */
 const POLL_MS = 60_000
 
 /** "ask-orora=on, other=off". Anything it doesn't understand is skipped, with a warning. */
@@ -57,7 +37,6 @@ type Setup =
 
 let setup: Setup | null = null
 
-/** Build the flags from the environment (first use, or tests). */
 export function configureFlags(env: Record<string, string | undefined> = process.env): Promise<void> {
   void closeFlags()
   const key = env.POSTHOG_KEY?.trim()
@@ -72,7 +51,7 @@ export function configureFlags(env: Record<string, string | undefined> = process
     })
     posthog.on('error', (error: unknown) => console.error('[flags] PostHog:', error instanceof Error ? error.message : error))
     const provider = new PostHogServerProvider(posthog, { sendFeatureFlagEvents: false })
-    setup = { source: 'posthog', posthog, ready: OpenFeature.setProviderAndWait(DOMAIN, provider) }
+    setup = { source: 'posthog', posthog, ready: OpenFeature.setProviderAndWait(OPENFEATURE_DOMAIN, provider) }
     if (env.ORORA_FLAGS) console.warn('[flags] PostHog decides the flags; ORORA_FLAGS is ignored.')
     return setup.ready
   }
@@ -84,11 +63,11 @@ export function configureFlags(env: Record<string, string | undefined> = process
       return [flag, { variants: { on: true, off: false }, defaultVariant: on ? 'on' : 'off', disabled: false }] as const
     }),
   )
-  setup = { source: 'environment', rules, ready: OpenFeature.setProviderAndWait(DOMAIN, new TypedInMemoryProvider(flags)) }
+  setup = { source: 'environment', rules, ready: OpenFeature.setProviderAndWait(OPENFEATURE_DOMAIN, new TypedInMemoryProvider(flags)) }
   return setup.ready
 }
 
-/** Stops fetching PostHog's rules (tests, or before configuring again). */
+/** Stops fetching PostHog's rules; for tests, or before configuring again. */
 export async function closeFlags() {
   const previous = setup
   setup = null
@@ -97,12 +76,12 @@ export async function closeFlags() {
 
 type Who = Pick<User, 'id' | 'email' | 'demo'> | null
 
-/** Every flag's answer for this account. Signed out, every flag is at its default. */
+/** Signed out, every flag is at its default. */
 export async function evaluateFlags(user: Who): Promise<Flags> {
   if (!user) return DEFAULT_FLAGS
   if (!setup) void configureFlags()
   await setup!.ready
-  const client = OpenFeature.getClient(DOMAIN)
+  const client = OpenFeature.getClient(OPENFEATURE_DOMAIN)
   // Person properties PostHog's rules can match, here on the server (they're never sent).
   const context: EvaluationContext = { targetingKey: user.id, email: user.email, demo: user.demo === true }
   const answers = await Promise.all(FLAG_KEYS.map(async (key) => [key, await client.getBooleanValue(key, FLAGS[key].default, context)] as const))
@@ -113,11 +92,7 @@ export async function flagOn(key: FlagKey, user: Who): Promise<boolean> {
   return (await evaluateFlags(user))[key]
 }
 
-/**
- * For the health check: where the flags come from, and whether PostHog's rules
- * have arrived (false means the keys, the host or PostHog itself is wrong, so
- * every flag is at its default). With ORORA_FLAGS, each flag's setting.
- */
+/** For the health check. `ready: false` means bad keys or host, so every flag is at its default. */
 export function flagStatus(): { source: 'posthog'; ready: boolean } | { source: 'environment'; flags: Record<FlagKey, string> } {
   if (!setup) void configureFlags()
   const current = setup!

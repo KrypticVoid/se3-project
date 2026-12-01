@@ -2,17 +2,8 @@ import { toolDefinition } from '@tanstack/ai'
 import { z } from 'zod'
 import { CATEGORIES, SPENDING_CATEGORIES } from '~/lib/spending/categories'
 
-/*
- * The tools Ask ORORA's model can call. The server and the browser both import
- * these definitions; only the browser implements them (src/components/ai), because
- * the customer's data is decrypted only there. The server hands the model the
- * definitions, the browser runs the call on the data it holds, and only the
- * answer to that one call travels back through the server to the model.
- *
- * The read tools return small, already-summarised results, never the whole
- * history. The two tools that change something wait for the customer to
- * approve them in the chat first.
- */
+// Only the browser implements these, as only it can decrypt the data. Read tools return small
+// summaries, never the whole history; tools that change something wait for the customer's approval.
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 

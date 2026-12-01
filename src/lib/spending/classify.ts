@@ -1,12 +1,5 @@
 import { CATEGORY_LABELS, type SpendingCategory } from './categories'
 
-// Category suggestions for a transaction the customer types in. Two signals:
-//  1. their own history: merchants they've paid before, and the category those
-//     purchases ended up in (including their own corrections);
-//  2. keyword rules for merchants they haven't used yet.
-// Pure and synchronous, so suggestions update on every keystroke.
-
-/** One known merchant, built on the server from the customer's history. */
 export type MerchantHint = {
   merchant: string
   category: SpendingCategory
@@ -20,7 +13,6 @@ export type Suggestion = {
   /** 0–1. At or above AUTO_PICK it's confident enough to pick for the customer. */
   confidence: number
   reason: string
-  /** The customer's own history with this merchant, or the app's keyword rules. */
   source: 'history' | 'keyword'
 }
 
@@ -38,16 +30,12 @@ const KEYWORDS: [RegExp, SpendingCategory][] = [
   [/\b(flights?|airline|flysafair|airlink|hotel|airbnb|booking\.com|lodge|holiday|car hire|avis|hertz)\b/, 'travel'],
 ]
 
-/**
- * Confidence needed to choose a category without asking: a merchant from the
- * customer's own history, or exactly one keyword rule matching. When rules
- * disagree, the options are only suggested.
- */
+/** Confidence to pick without asking: a merchant from history, or exactly one keyword rule. */
 export const AUTO_PICK = 0.7
 
 const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
 
-/** Up to three ranked category suggestions for what the customer typed. */
+/** Up to three, best first. Pure and synchronous, so it can run on every keystroke. */
 export function suggestCategories(text: string, merchants: MerchantHint[]): Suggestion[] {
   const query = normalize(text)
   if (query.length < 2) return []

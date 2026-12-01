@@ -1,17 +1,11 @@
-import { useEffect, useSyncExternalStore } from 'react'
 import { useLocation, useRouter } from '@tanstack/react-router'
-import { analyticsStore, chooseAnalytics, startAnalytics, trackPageview } from '~/lib/analytics'
-
-const useAnalyticsState = () => useSyncExternalStore(analyticsStore.subscribe, analyticsStore.getSnapshot, analyticsStore.getServerSnapshot)
+import { useEffect } from 'react'
+import { useAnalyticsState } from '~/hooks/useAnalyticsState'
+import { chooseAnalytics, startAnalytics, trackPageview } from '~/lib/analytics'
 
 const PROMISE = 'Never your transactions, amounts, balances or searches.'
 
-/**
- * Starts analytics on every page (src/lib/analytics.ts) and asks once whether
- * ORORA may count which features get used. Only when analytics is on for this
- * site; until the visitor answers, nothing is sent. Both answers carry the
- * same weight.
- */
+/** Starts analytics and asks once whether ORORA may count feature use; nothing is sent until they answer. */
 export function AnalyticsConsent() {
   const router = useRouter()
   const { pathname } = useLocation()
@@ -26,11 +20,10 @@ export function AnalyticsConsent() {
   }, [router])
 
   if (!available || consent !== null) return null
-  // A new account's welcome is one decision at a time: ask once they're in the app.
+  // The welcome is one decision at a time: ask once they're in the app.
   if (pathname.startsWith('/dashboard/welcome')) return null
   return (
-    // A card above the bottom bar on phones (which grows by the home indicator's inset); one slim row
-    // over the footer on large screens.
+    // Phones: a card above the bottom bar; large screens: one slim row over the footer.
     <section
       aria-labelledby="analytics-consent-title"
       className="card fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md p-4 sm:p-5 lg:inset-x-0 lg:bottom-4 lg:flex lg:max-w-4xl lg:items-center lg:gap-6 lg:px-5 lg:py-3"

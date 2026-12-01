@@ -4,26 +4,17 @@ import { promisify } from 'node:util'
 import { secrets } from './secret.server'
 import type { AccountStore, SessionRecord, UserRecord } from './store.server'
 
-/*
- * Sign-in on the server: hashing the keys browsers prove passwords with, and
- * sessions held in an HttpOnly cookie that page scripts can't read.
- */
-
-/* ------------------------------------------------------------------ hashing */
-
 const scryptAsync = promisify(scrypt) as (password: Buffer, salt: Buffer, keylen: number, options: object) => Promise<Buffer>
 
-// The auth key is already stretched by 600 000 PBKDF2 rounds in the browser, and
-// can't be tested without the server secret, so this only has to make a stolen
-// hash expensive to test, not slow every sign-in. 2^12 (4 MiB) takes ~10 ms of
-// CPU: about a tenth of a second on a free-plan server's tenth of a core.
+// The auth key is already stretched by PBKDF2 in the browser and peppered here, so this only has
+// to make a stolen hash expensive to test: 2^12 (4 MiB) is ~10 ms of CPU per sign-in.
 const LOG_N = 12
 const scryptOptions = (logN: number) => ({ N: 2 ** logN, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
 const HASH_BYTES = 32
 
 const pepper = (value: string, secret: Buffer) => createHmac('sha256', secret).update(value).digest()
 
-/** "s2$<secret id>$<log2 N>$<salt>$<hash>": scrypt over the auth key, peppered with the server secret. */
+/** "s2$<secret id>$<log2 N>$<salt>$<hash>": scrypt over the auth key, peppered with the secret. */
 export async function hashKey(authKey: string): Promise<string> {
   const { current } = secrets()
   const salt = randomBytes(16)
@@ -32,7 +23,7 @@ export async function hashKey(authKey: string): Promise<string> {
 }
 
 /** Reads "s2$id$logN$salt$hash", and the older "s1$id$salt$hash" (always 2^14). */
-function parse(stored: string) {
+function parseHash(stored: string) {
   const parts = stored.split('$')
   if (parts[0] === 's1' && parts.length === 4) return { secretId: parts[1]!, logN: 14, salt: parts[2]!, hash: parts[3]! }
   if (parts[0] === 's2' && parts.length === 5) {
@@ -44,13 +35,13 @@ function parse(stored: string) {
 
 /** Whether a hash was made with a secret this server still has (if not, nothing can ever match it). */
 export function knowsSecretOf(stored: string) {
-  const parsed = parse(stored)
+  const parsed = parseHash(stored)
   return !!parsed && secrets().all.some((s) => s.id === parsed.secretId)
 }
 
 /** Whether the key matches, and whether the hash should be re-made (older secret or settings). */
 export async function verifyKey(authKey: string, stored: string): Promise<{ ok: boolean; stale: boolean }> {
-  const parsed = parse(stored)
+  const parsed = parseHash(stored)
   const { current, all } = secrets()
   const secret = parsed && all.find((s) => s.id === parsed.secretId)
   if (!parsed || !secret) {
@@ -68,9 +59,7 @@ export async function burn() {
   await scryptAsync(Buffer.alloc(32), Buffer.alloc(16), HASH_BYTES, scryptOptions(LOG_N))
 }
 
-/* ----------------------------------------------------------------- sessions */
-
-/** Sessions last 30 days from the last time they were used. */
+/** Sliding: 30 days from last use. */
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000
 /** Only push the expiry forward once a day, so ordinary requests don't all write. */
 const EXTEND_AFTER_MS = 24 * 60 * 60 * 1000
@@ -92,22 +81,15 @@ export async function startSession(store: AccountStore, userId: string, now = Da
 
 export type ActiveSession = { user: UserRecord; session: SessionRecord }
 
-/**
- * The stored hash of the request's session token, or null without a usable
- * cookie. Also names a session that has already ended, so a 401 can say why
- * (src/server/session-events.server.ts).
- */
+/** Also names a session that already ended, so a 401 can say why. */
 export function tokenHashOf(request: Request): string | null {
   const token = readCookie(request)
   if (!token || token.length > 100) return null
   return sha256(token)
 }
 
-/**
- * The signed-in account for a request, or null; expired sessions are removed on
- * sight. A session in use slides forward once a day; `extend: false` looks without sliding, for the background checks an open
- * tab makes by itself, so a forgotten tab doesn't keep a session alive forever.
- */
+// Expired sessions are removed on sight. `extend: false` is for a tab's own background checks, so
+// a forgotten tab doesn't keep its session alive forever.
 export async function currentSession(
   store: AccountStore,
   request: Request,
@@ -131,11 +113,8 @@ export async function currentSession(
   return { user, session }
 }
 
-/* ------------------------------------------------------------------ cookies */
-
-// Over HTTPS the cookie takes the __Host- prefix: browsers then insist it's
-// Secure, has no Domain and covers the whole site, so a subdomain can't plant
-// or overwrite it. Local http://localhost gets a plain name.
+// Over HTTPS the __Host- prefix makes browsers insist on Secure, no Domain and Path=/, so a
+// subdomain can't plant or overwrite the cookie.
 const SECURE_NAME = '__Host-orora_session'
 const PLAIN_NAME = 'orora_session'
 
@@ -155,10 +134,7 @@ function readCookie(request: Request): string | null {
   return null
 }
 
-/**
- * HttpOnly: scripts on the page can't read it. SameSite=Strict: other sites
- * can't make the browser send it. Only /api/auth/* reads it.
- */
+/** HttpOnly so page scripts can't read it; SameSite=Strict so other sites can't make it be sent. */
 export function sessionCookie(request: Request, token: string, expiresAt: number) {
   const secure = isHttps(request)
   const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))

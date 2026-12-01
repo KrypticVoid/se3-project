@@ -71,7 +71,6 @@ describe('a linked bank transfer and a savings goal', () => {
     assert.equal(row(before, 'g_laptop').current, 100_000)
     assert.equal(row(after, 'g_laptop').current, 200_000)
     assert.equal(row(after, 'g_laptop').thisMonth, 100_000)
-    // No other goal sees it.
     assert.equal(row(after, 'g_holiday').current, 0)
   })
 
@@ -94,7 +93,6 @@ describe('a linked bank transfer and a savings goal', () => {
   it('counts money in linked to savings as money into the pot', () => {
     const d = dashboard([tx('tx_bonus', '2026-11-12', 300_000, 'income')], { tx_bonus: 'g_holiday' })
     assert.equal(row(d, 'g_holiday').current, 300_000)
-    // Still money in for the month.
     assert.equal(d.totals.income.current, 300_000)
   })
 })
@@ -150,7 +148,6 @@ describe('a linked card payment and a debt goal that follows the card', () => {
     assert.deepEqual(goalsToCount(cardSide, goals, d.allTransactions), [])
     // Without the list it can't tell; the add flow and the sheet always pass it.
     assert.equal(linkStatus(cardSide, card, goals).ok, true)
-    // A payment of another size isn't its twin.
     const other = { ...cardSide, id: 'tx_other', amount: 90_000 }
     assert.equal(linkStatus(other, card, goals, d.allTransactions).ok, true)
   })
@@ -191,7 +188,6 @@ describe('one goal per transaction', () => {
 
   it('never links an entry made for a goal, nor one linked already', () => {
     const d = dashboard([ownSave, transfer], { man_own: 'g_laptop', tx_transfer: 'g_holiday' })
-    // The entry's own goal wins; the stray link is ignored.
     assert.equal(row(d, 'g_holiday').current, 50_000 + 100_000)
     assert.equal(row(d, 'g_laptop').current, 100_000)
     const own = d.allTransactions.find((t) => t.id === 'man_own')!
@@ -254,7 +250,6 @@ describe('finding the transaction', () => {
       linkCandidates(d.allTransactions, card, goals, TODAY).map((t) => t.id),
       ['tx_cheque_paid'],
     )
-    // Once one side counts, the other side isn't offered at all.
     const linked = dashboard(all, { tx_cheque_paid: 'g_card' })
     assert.deepEqual(linkCandidates(linked.allTransactions, card, goals, TODAY), [])
   })

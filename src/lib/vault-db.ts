@@ -2,18 +2,13 @@ import type { SignOutReason } from './auth'
 import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 
-// IndexedDB is the app's database on the device. Everything in it is sealed in
-// this browser with the account's data key (AES-256-GCM, src/lib/crypto), which
-// only the account's password or recovery code can unlock, so a copy of this
-// database reveals nothing but record counts and dates. The customer's own
-// settings are also kept, still sealed, in their account's backup
-// (src/lib/spending/backup.ts); each copy here remembers which version of the
-// backup it matches. Browser only.
+// Records are sealed in this browser with the account's data key, so a copy of this database
+// reveals only record counts and dates.
 
 const DB_NAME = 'orora-vault-2'
 const DB_VERSION = 1
 
-/** Before end-to-end encryption, records were sealed by the server under a key it held; they can't be opened now. */
+/** Sealed by the server under a key it held, before end-to-end encryption; unreadable now. */
 const LEGACY_DB_NAME = 'orora-vault'
 
 type MonthRecord = SealedMonth & { userId: string }
@@ -28,19 +23,15 @@ type SettingRecord = {
   pending?: boolean
 }
 
-/** A sealed setting on this device, and where it stands with the account's backup. */
 export type StoredSetting = { envelope: Envelope; version: number; pending: boolean }
 
-/** How the settings being written stand with the backup. */
 export type BackupState = { versions?: Partial<Record<SettingName, number>>; pending?: boolean }
 
 export type VaultMeta = {
   userId: string
-  /** When the bank data was last pulled and sealed. */
   syncedAt: string
   /** The calendar day that sync covered up to. */
   asOf: string
-  /** First day of the history held on the device. */
   historyFrom: string
   months: number
   transactions: number
@@ -136,7 +127,7 @@ export const vaultDb = {
       .map(({ month, count, envelope }) => ({ month, count, envelope }))
   },
 
-  /** Every sealed month held for a user (for a full export). */
+  /** For a full export. */
   async getAllMonths(userId: string): Promise<SealedMonth[]> {
     const db = await openDb()
     const records = await result<MonthRecord[]>(db.transaction('months').objectStore('months').getAll(ownedBy(userId)))
@@ -162,7 +153,7 @@ export const vaultDb = {
     )
   },
 
-  /** Write several settings in one transaction, so they can't end up out of step. */
+  /** One transaction, so the settings can't end up out of step. */
   async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>, backup: BackupState = {}) {
     const db = await openDb()
     const tx = db.transaction('settings', 'readwrite')
@@ -196,7 +187,6 @@ export const vaultDb = {
     return [...months, ...settings].reduce((total, r) => total + r.envelope.ct.length + r.envelope.iv.length, 0)
   },
 
-  /** Remove everything held for a user on this device. */
   async clear(userId: string) {
     const db = await openDb()
     const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
@@ -206,12 +196,7 @@ export const vaultDb = {
     await committed(tx)
   },
 
-  /**
-   * Remove what this device holds that's kept elsewhere: the bank's data (the
-   * bank sends it again) and settings the backup already has. Settings changed
-   * here and not saved to the backup yet stay, still sealed, so nothing that
-   * exists only here is lost; they're saved at the next sign-in.
-   */
+  /** Keeps only what exists nowhere else: settings changed here and not yet in the backup. */
   async clearSynced(userId: string) {
     const db = await openDb()
     const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
@@ -230,7 +215,6 @@ export const vaultDb = {
     await committed(tx)
   },
 
-  /** Let go of the database; the next call opens it again. */
   close() {
     const open = dbPromise
     dbPromise = null
@@ -241,7 +225,7 @@ export const vaultDb = {
   },
 }
 
-/** Sessions ended from elsewhere: who cut this device off meant it to keep nothing it doesn't need. */
+/** Ended from elsewhere: whoever cut this device off meant it to keep nothing it doesn't need. */
 const CUT_OFF: ReadonlySet<SignOutReason> = new Set(['signed_out_elsewhere', 'password_changed', 'password_reset'])
 
 registerSignOutCleanup(async (userId, reason) => {

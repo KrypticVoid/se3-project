@@ -1,17 +1,11 @@
 import '@tanstack/react-start/server-only'
+/* eslint-disable @typescript-eslint/no-explicit-any -- a stand-in for the model in development, reading loosely shaped inputs */
 import type { AnyTextAdapter, ModelMessage, TextOptions } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { suggestCategories } from '~/lib/spending/classify'
 import { formatMoneyWhole } from '~/lib/money'
 
-/*
- * A stand-in for Claude in development (ORORA_AI_FAKE=true, never in a
- * production build): it follows the same steps as the real model, using the
- * same tools and answer shapes, so the AI features can be tried and tested
- * with no API key and no cost. The chat asks the browser for data, then
- * answers from what came back; the read and statement sorting answer from
- * what they're sent.
- */
+// A stand-in for Claude in development (ORORA_AI_FAKE=true): same tools and shapes, no key, no cost.
 
 type Message = ModelMessage & { toolCalls?: Array<{ function: { name: string } }> }
 

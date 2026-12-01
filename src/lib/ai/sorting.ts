@@ -3,14 +3,7 @@ import { roundCents } from '~/lib/money'
 import { SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
 import type { MerchantHint } from '~/lib/spending/classify'
 
-/*
- * Sorting a statement's purchases into categories with AI, for the rows ORORA
- * hasn't seen before. The browser sends one line per distinct merchant (the
- * bank's text with long numbers hidden, and the amount), plus a few of the
- * customer's own merchant-to-category choices as examples; /api/ai/classify
- * returns a category and a confidence for each. Nothing changes until the
- * customer imports the reviewed statement.
- */
+// One line per distinct merchant with long numbers hidden; nothing changes until the customer imports.
 
 export const SORT_LIMITS = { items: 120, examples: 40, text: 80 }
 
@@ -54,10 +47,7 @@ export function tidySort(asked: SortRequest['items'], raw: z.infer<typeof sortOu
   })
 }
 
-/**
- * Bank text as the model sees it: runs of four or more digits (references,
- * account and card numbers) are hidden, and it's cut to a short line.
- */
+/** Hides runs of 4+ digits (references, account and card numbers) and cuts it to a short line. */
 export function maskForModel(text: string): string {
   return text
     .replace(/\d[\d\s-]{2,}\d/g, (run) => (run.replace(/\D/g, '').length >= 4 ? '#' : run))
@@ -66,26 +56,23 @@ export function maskForModel(text: string): string {
     .slice(0, SORT_LIMITS.text)
 }
 
-const key = (merchant: string) => merchant.trim().toLowerCase().replace(/\s+/g, ' ')
+const merchantKey = (merchant: string) => merchant.trim().toLowerCase().replace(/\s+/g, ' ')
 
 export type SortRow = { key: number; merchant: string; description: string; amount: number }
 
-/**
- * One item per distinct merchant (the same shop on ten lines is asked about
- * once), and which rows each answer applies to.
- */
+/** Asks about each distinct merchant once; `rowsFor` maps each answer back to its rows. */
 export function sortItems(rows: SortRow[], known: MerchantHint[]): { request: SortRequest; rowsFor: Map<string, number[]> } {
   const byMerchant = new Map<string, { id: string; rows: number[] }>()
   const items: SortRequest['items'] = []
   for (const row of rows) {
-    if (items.length >= SORT_LIMITS.items && !byMerchant.has(key(row.merchant))) continue
-    const existing = byMerchant.get(key(row.merchant))
+    if (items.length >= SORT_LIMITS.items && !byMerchant.has(merchantKey(row.merchant))) continue
+    const existing = byMerchant.get(merchantKey(row.merchant))
     if (existing) {
       existing.rows.push(row.key)
       continue
     }
     const id = String(items.length)
-    byMerchant.set(key(row.merchant), { id, rows: [row.key] })
+    byMerchant.set(merchantKey(row.merchant), { id, rows: [row.key] })
     const text = maskForModel(row.description.length > row.merchant.length ? row.description : row.merchant) || maskForModel(row.merchant) || 'Unknown'
     items.push({ id, text, amount: roundCents(row.amount) / 100 })
   }

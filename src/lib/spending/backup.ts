@@ -24,25 +24,8 @@ import {
 } from './schema'
 import { openSetting, requestPersistence, sealSetting } from './sealed'
 
-/*
- * The account's backup of the customer's own settings: budgets, goals,
- * category changes, transactions they added or imported, statements, bank
- * transactions they removed from ORORA, transactions they count towards a goal,
- * and the choices that follow them (AI mode).
- * It's what makes them follow the customer to another device, or come back
- * after this browser's storage is cleared.
- *
- * The server only ever gets the sealed envelopes (src/server/backup-api.server.ts):
- * the same ciphertext this device stores, which only the account's data key opens.
- *
- * A change counts once the backup has it: it's saved there first, from the
- * version this device last saw, then here. If another device saved since, the
- * change is made again on top of that copy, so neither overwrites the other.
- * If the server can't be reached, the change fails and nothing is half-saved.
- * Opening the app, or coming back to it, catches up with other devices.
- *
- * The shared demo account has no backup; its changes stay on each device.
- */
+// A change is saved to the backup first, from the version this device last saw, then here. If
+// another device saved since, it's made again on top of that copy, so neither overwrites the other.
 
 const SHAPES: { [N in BackedUpSetting]: { schema: z.ZodType<SettingValues[N]>; empty: () => SettingValues[N] } } = {
   budgets: { schema: storedBudgetsSchema, empty: () => [] },
@@ -55,11 +38,8 @@ const SHAPES: { [N in BackedUpSetting]: { schema: z.ZodType<SettingValues[N]>; e
   goalLinks: { schema: goalLinksSchema, empty: () => ({}) },
 }
 
-/**
- * Writes to a setting take turns on its lock, across tabs. An import writes
- * transactions and statements together; removed bank rows share their lock.
- * Goal links share the goals' lock, as removing a goal drops its links too.
- */
+// Settings written together share a lock: an import writes rows and statements together, and
+// removing a goal drops its links.
 const LOCKS: Record<BackedUpSetting, string> = {
   budgets: 'budgets',
   goals: 'goals',
@@ -71,10 +51,9 @@ const LOCKS: Record<BackedUpSetting, string> = {
   goalLinks: 'goals',
 }
 
-/** Accounts the server keeps no backup for (the demo account): their changes are saved on this device only. */
+/** Accounts without a backup (the demo account): changes stay on this device. */
 const deviceOnly = new Set<string>()
 
-/** Another device kept changing the same thing while this one tried to save. */
 export class BackupConflictError extends Error {
   constructor() {
     super('This was being changed on another device at the same moment. Please try again.')
@@ -123,12 +102,7 @@ async function save(items: { name: BackedUpSetting; baseVersion: number; envelop
   }
 }
 
-/**
- * Take the backup's copies where they're newer than this device's. A copy
- * changed here that the backup doesn't have yet is merged with the backup's
- * rather than replaced, and stays pending until it's saved. Call it holding
- * the settings' lock. True when anything on this device changed.
- */
+/** Hold the settings' lock. Local copies not yet backed up are merged, not replaced. */
 async function adopt(userId: string, items: BackupItem[]): Promise<boolean> {
   const stored = await vaultDb.getStoredSettings(userId)
   let changed = false
@@ -155,11 +129,7 @@ async function adopt(userId: string, items: BackupItem[]): Promise<boolean> {
   return changed
 }
 
-/**
- * Change some of the customer's settings: open the latest copies, apply
- * `change` (which must not modify what it's given, as it may run again), and
- * save the result to the backup and then this device, as described above.
- */
+/** `change` must not modify its input: it runs again if another device saved first. */
 export function editSettings<N extends BackedUpSetting>(
   userId: string,
   names: readonly [N, ...N[]],
@@ -194,12 +164,7 @@ export function editSettings<N extends BackedUpSetting>(
   })
 }
 
-/**
- * Catch up with the account's backup: take what other devices saved, then save
- * whatever this device has that the backup doesn't (changes from before
- * backups existed). Says whether the account has a backup, and whether
- * anything on this device changed.
- */
+/** Takes what other devices saved, then saves what this device has that the backup doesn't. */
 export async function syncBackup(userId: string): Promise<{ enabled: boolean; changed: boolean }> {
   const stored = await vaultDb.getStoredSettings(userId)
   const have = BACKED_UP_SETTINGS.map((name) => {

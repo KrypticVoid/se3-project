@@ -1,15 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '~/components/ui/Icon'
-import Illustration from '~/components/ui/Illustration'
-import { useToast } from '~/components/ui/Toast'
+import { Illustration } from '~/components/ui/Illustration'
 import { useSpending } from '~/hooks/useSpending'
-import { analyticsStore, chooseAnalytics, track } from '~/lib/analytics'
+import { useToast } from '~/hooks/useToast'
+import { track } from '~/lib/analytics'
 import { formatDayYear, formatRelativeTime, todayIso } from '~/lib/dates'
+import { errorText } from '~/lib/error-text'
 import { formatCount } from '~/lib/money'
 import { exportCsv } from '~/lib/spending/client'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
-import { Section, SwitchRow } from './parts'
-import { errorText } from './views'
+import { AnalyticsRow } from './AnalyticsRow'
+import { ProfileSection } from './ProfileSection'
 
 const PROTECTION = [
   'Encrypted in this browser with AES-256-GCM before it’s stored or backed up',
@@ -17,11 +18,7 @@ const PROTECTION = [
   'Each record is bound to your account and slot, so it can’t be swapped or altered unnoticed',
 ]
 
-/**
- * What's stored, on this device and in the account's backup: one sentence
- * and how it stands, with how it's protected a tap away, the analytics
- * choice, and ways to refresh, export or remove it.
- */
+/** What's stored, how it's protected, and ways to sync, export or remove it. */
 export function DataSection({ className }: { className?: string }) {
   const { sync, activity, backup, user } = useSpending()
   const userId = user.id
@@ -43,7 +40,7 @@ export function DataSection({ className }: { className?: string }) {
 
   useEffect(() => {
     if (activity === null) void refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run per account and sync, not per render
   }, [userId, activity])
 
   async function download() {
@@ -88,8 +85,8 @@ export function DataSection({ className }: { className?: string }) {
   const meta = state?.meta
   const backupText = !backedUp ? 'Backup is off for the demo' : backup === 'on' ? 'Backup up to date' : backup === 'unreachable' ? 'Backup not reachable just now' : 'Checking the backup…'
   return (
-    <Section id="data-title" title="Your data" className={className} action={<Illustration name="padlock" className="-my-2 w-12 shrink-0" />}>
-      <p className="mt-1 text-[0.9375rem] leading-relaxed text-foreground-secondary">
+    <ProfileSection id="data-title" title="Your data" className={className} action={<Illustration name="padlock" className="-my-2 w-12 shrink-0" />}>
+      <p className="mt-1 text-md leading-relaxed text-foreground-secondary">
         {backedUp
           ? 'Encrypted on this device so the app opens fast. Your budgets, goals, changes and added transactions are also backed up to your account, sealed the same way.'
           : 'Encrypted on this device so the app opens fast. The demo account isn’t backed up, so changes stay here.'}
@@ -165,21 +162,6 @@ export function DataSection({ className }: { className?: string }) {
           </div>
         )}
       </div>
-    </Section>
-  )
-}
-
-/** The usage analytics choice (src/lib/analytics.ts), as a switch. Hidden when analytics is off for this site. */
-function AnalyticsRow() {
-  const { available, consent } = useSyncExternalStore(analyticsStore.subscribe, analyticsStore.getSnapshot, analyticsStore.getServerSnapshot)
-  if (!available) return null
-  return (
-    <SwitchRow
-      className="mt-1"
-      title="Usage analytics"
-      detail="Count which features you use, with PostHog. Never your transactions, amounts, balances or searches."
-      checked={consent === 'allowed'}
-      onChange={(on) => chooseAnalytics(on ? 'allowed' : 'declined')}
-    />
+    </ProfileSection>
   )
 }

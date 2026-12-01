@@ -1,18 +1,10 @@
 import { importDataKey } from './crypto/envelope'
 import { importDeviceKey, unwrapKey, wrapKey, type WrappedKey } from './crypto/keys'
 
-/*
- * The signed-in account's data key, unlocked in memory only.
- *
- * So that reloading the page doesn't ask for the password again, this device
- * also keeps the data key wrapped by the session's device key, which only the
- * server holds and hands back to this browser's session cookie. Signing out,
- * or the session ending, deletes the server's half, leaving that copy useless.
- */
-
+// The data key lives in memory only. A copy wrapped by the session's device key (held by the
+// server) survives reloads; ending the session deletes the server's half, voiding that copy.
 let unlocked: { userId: string; raw: Uint8Array<ArrayBuffer>; key: CryptoKey } | null = null
 
-/** The data key isn't unlocked for this account (signed out, or another account). */
 export class VaultLockedError extends Error {
   constructor() {
     super('Your data is locked. Please sign in again.')
@@ -21,35 +13,30 @@ export class VaultLockedError extends Error {
 }
 
 export async function unlock(userId: string, raw: Uint8Array<ArrayBuffer>) {
-  // Keep a private copy: lock() zeroes what it holds, and the caller may still be
-  // using the bytes it passed in (for example, saving the device copy).
+  // A private copy: lock() zeroes it, and the caller may still be using the bytes it passed.
   const own = raw.slice()
   unlocked = { userId, raw: own, key: await importDataKey(own) }
 }
 
-/** Forget the data key. Its bytes are zeroed too (WebCrypto copied them when the key was made). */
+/** Zeroes the raw bytes too; WebCrypto copied them when the key was imported. */
 export function lock() {
   unlocked?.raw.fill(0)
   unlocked = null
 }
 
-/** The key that seals and opens this account's records. */
 export function vaultKey(userId: string): CryptoKey {
   if (unlocked?.userId !== userId) throw new VaultLockedError()
   return unlocked.key
 }
 
-/** The raw data key, to wrap again under a new password or recovery code. */
+/** For wrapping again under a new password or recovery code. */
 export function dataKeyBytes(userId: string): Uint8Array<ArrayBuffer> {
   if (unlocked?.userId !== userId) throw new VaultLockedError()
   return unlocked.raw
 }
 
-/* ------------------------------------------------------------ device copy */
-
 const slot = (userId: string) => `orora.device-key.${userId}`
 
-/** Keep the data key on this device, wrapped by the session's device key. */
 export async function rememberOnDevice(userId: string, raw: Uint8Array<ArrayBuffer>, deviceKey: string) {
   const wrapped = await wrapKey(raw, await importDeviceKey(deviceKey), 'device')
   try {
@@ -59,7 +46,6 @@ export async function rememberOnDevice(userId: string, raw: Uint8Array<ArrayBuff
   }
 }
 
-/** Unlock from this device's copy with the session's device key. False when there's no usable copy. */
 export async function unlockFromDevice(userId: string, deviceKey: string): Promise<boolean> {
   if (unlocked?.userId === userId) return true
   let wrapped: WrappedKey
@@ -89,10 +75,7 @@ export function forgetOnDevice(userId: string) {
   }
 }
 
-/**
- * Remove every account's device copy. For a session found to have ended when
- * the page opens, before it knows whose it was. Returns those accounts' ids.
- */
+/** For a session that ended before the page knew whose it was. Returns the forgotten account ids. */
 export function forgetAllOnDevice(): string[] {
   const prefix = slot('')
   const ids: string[] = []

@@ -23,7 +23,7 @@ import {
 import { formatMoneyWhole, formatPercent, roundCents, roundDownCents, roundUpCents } from '~/lib/money'
 import {
   CATEGORY_LABELS,
-  DISCRETIONARY,
+  DISCRETIONARY_CATEGORIES,
   FOOD_CATEGORIES,
   isSpendingCategory,
   SPENDING_CATEGORIES,
@@ -31,13 +31,9 @@ import {
   type SpendingCategory,
 } from './categories'
 import type { MerchantHint } from './classify'
-import { categoryLine, type LineId, type LineKind } from './lines'
+import { categoryLine, type LineId, type LineKind } from './chart-lines'
 import { periodWindow, type Granularity, type PeriodWindow } from './periods'
 import type { Account, Budget, Budgets, Goal, GoalLinks, Goals, HiddenTransaction, Overrides, Period, Statement, Transaction } from './schema'
-
-// Pure functions: transactions in, dashboard view model out. The browser runs
-// this after opening the customer's vault with their key (src/lib/spending/client.ts);
-// no server ever sees the transactions.
 
 export type Delta = {
   current: number
@@ -58,23 +54,19 @@ export type SeriesBucket = {
   future: boolean
   /** Spent from the start of the period to the end of this step; null for days still to come. */
   total: number | null
-  /** The same running total at the matching step of the period before; null when there's nothing to compare. */
+  /** The same running total at the matching step of the period before; null with nothing to compare. */
   previous: number | null
 }
 
-/**
- * One line the overview chart can draw, step for step with the series buckets.
- * Running totals (kind 'total') start at 0 and can sit beside the period
- * before; balances (kind 'balance') say where something stood at each step's end.
- */
+/** Totals start at 0 and can sit beside the period before; balances say where something stood. */
 export type ChartLine = {
   id: LineId
   kind: LineKind
-  /** Where the line stands at the chart's left edge: 0 for totals; for balances the day before, or null if nothing was tracked yet. */
+  /** At the left edge: 0 for totals; for balances the day before, or null if nothing was tracked. */
   start: number | null
-  /** At the end of each step; null for steps still to come and, for balances, before tracking began. */
+  /** At each step's end; null for steps to come and, for balances, before tracking began. */
   values: (number | null)[]
-  /** Totals only: the same running total at the matching step of the period before; null when there's nothing to compare. */
+  /** Totals only: the period before at the matching step; null with nothing to compare. */
   previous: (number | null)[] | null
   /** Totals only: what each step added (can be negative for "left over"). */
   steps: number[] | null
@@ -86,7 +78,7 @@ export type ChartLine = {
   since: IsoDate | null
 }
 
-/** The lines on offer this period, by id. A line with nothing to show (no food bought, no debt tracked) is absent. */
+/** A line with nothing to show (no food bought, no debt tracked) is absent. */
 export type ChartLines = Partial<Record<LineId, ChartLine>>
 
 export type CategoryRow = {
@@ -119,7 +111,6 @@ export type BudgetRow = {
   id: string
   name: string
   category: SpendingCategory | null
-  /** The saved definition, for editing. */
   budget: Budget
   /** The stretch of dates being counted now: this month, or the budget's own dates. */
   window: DateRange
@@ -127,30 +118,28 @@ export type BudgetRow = {
   periodLabel: string
   limit: number
   spent: number
-  /** Spend expected by the end of the window: what's spent, plus the day-to-day pace for the days left. */
+  /** By the window's end: what's spent, plus the day-to-day pace for the days left. */
   projected: number
   ratio: number
   remaining: number
   daysLeft: number
   status: BudgetStatus
-  /**
-   * Each day of the window so far, from its first day to today (or to its last
-   * day once it's over): what counted towards it. Empty before it starts.
-   */
+  /** Each day from the window's first to today (or its last, once over); empty before it starts. */
   days: BudgetDay[]
   /** How many days the window has, both ends included. */
   windowDays: number
-  /** What can go each day from today to the end, today included; null when it isn't running or nothing is left. */
+  /** Per day from today to the end, today included; null when not running or nothing's left. */
   perDay: number | null
-  /** The regular payments (debit orders, subscriptions) already in `spent`; the rest is day-to-day spending. */
+  /** Debit orders and subscriptions already in `spent`; the rest is day-to-day spending. */
   fixed: number
   /** Where most of it went: up to two merchants, most first. */
   topMerchants: { merchant: string; spent: number }[]
-  /** Monthly budgets: what counted towards it over the whole month before; null for dated budgets or without that month's history. */
+  /** Monthly budgets only: the whole month before; null without that month's history. */
   lastMonth: number | null
 }
 
-export type BudgetDay = { spent: number; count: number }
+/** `fixed`: how much of `spent` was regular payments. */
+export type BudgetDay = { spent: number; count: number; fixed: number }
 
 export type GoalStatus = 'done' | 'on-track' | 'behind' | 'open'
 
@@ -170,11 +159,7 @@ export type GoalRow = {
   lastActivity: IsoDate | null
   /** When tracking began: the day it was set up, or its first move if that came earlier. */
   since: IsoDate
-  /**
-   * Progress per month lately, in cents: the average over the last three months,
-   * or since tracking began if that's shorter. Negative when it went backwards;
-   * null with under two weeks to go on.
-   */
+  /** Cents a month over the last three months (or since tracking began); null under two weeks in. */
   pace: number | null
   /** When it gets there at that pace; null when it's done, not moving, or more than ten years out. */
   projectedDate: IsoDate | null
@@ -198,11 +183,7 @@ export type DashboardTransaction = Transaction & {
   /** The category the bank assigned, before any change by the customer. */
   bankCategory: Category
   recategorized: boolean
-  /**
-   * The customer counts it towards `goalId` (a goal link, src/lib/spending/goal-links.ts)
-   * rather than it being an entry made for the goal. Money out it then moves
-   * is filed as savings or debt, not spending.
-   */
+  /** Counts towards `goalId` via a link, not as its own entry; money out is then savings or debt. */
   goalLinked?: true
 }
 
@@ -212,13 +193,7 @@ export type Dashboard = {
   window: PeriodWindow
   comparable: boolean
   totals: { spent: Delta; income: Delta; dailyAverage: Delta; purchases: Delta }
-  /**
-   * How spending built up over the period, a day, week or month at a time,
-   * beside the period before. Recurring payments are included, so the last
-   * running total is the headline figure. `lines` holds every line the chart
-   * can follow this period (all spending, food, a category, money in, debt…),
-   * only those with something to show.
-   */
+  /** Includes recurring payments, so the last running total is the headline figure. */
   series: { granularity: Granularity; buckets: SeriesBucket[]; recurring: number; lines: ChartLines }
   categories: CategoryRow[]
   merchants: MerchantRow[]
@@ -245,13 +220,13 @@ export type Dashboard = {
   accounts: Account[]
   /** Uploaded statements, newest first. */
   statements: Statement[]
-  /** No transactions at all, in any period (bank ones the customer removed don't count): nothing to show yet. */
+  /** No transactions in any period (removed bank ones don't count): nothing to show yet. */
   empty: boolean
-  /** Bank transactions the customer removed from ORORA (their bank still has them), for "Bring back" on Accounts. */
+  /** Removed bank transactions, for "Bring back" on Accounts. */
   hidden: HiddenTransaction[]
-  /** The goal links in effect (transaction id -> goal id); ones to a removed goal or a transaction that can't take one are left out. */
+  /** In effect only: links to a removed goal or a transaction that can't take one are left out. */
   goalLinks: GoalLinks
-  /** Every transaction on the device up to today, newest first: for finding one to count towards a goal. */
+  /** Everything up to today, newest first, for finding one to count towards a goal. */
   allTransactions: DashboardTransaction[]
 }
 
@@ -266,7 +241,7 @@ export type DashboardInput = {
   overrides: Overrides
   accounts: Account[]
   statements?: Statement[]
-  /** Bank transactions the customer removed; already left out of `transactions`, passed through for Accounts. */
+  /** Already left out of `transactions`; passed through for Accounts. */
   hidden?: HiddenTransaction[]
   /** Transactions the customer counts towards a goal (transaction id -> goal id). */
   goalLinks?: GoalLinks
@@ -423,11 +398,7 @@ function fill(buckets: SeriesBucket[], spends: Transaction[]) {
   return buckets.map((b) => (running += b.spent))
 }
 
-/**
- * The period step by step with its running total, and the period before's
- * running total at the same step. Month-to-date compares with the whole of
- * last month, so the line for the days still to come shows where it ended.
- */
+/** Month-to-date compares with all of last month, so the days to come show where it ended. */
 function buildSeries(window: PeriodWindow, asOf: IsoDate, transactions: Transaction[], comparable: boolean) {
   const spends = transactions.filter(isSpend)
   const within = (range: DateRange) => spends.filter((t) => inRange(t.date, range))
@@ -450,7 +421,7 @@ function buildSeries(window: PeriodWindow, asOf: IsoDate, transactions: Transact
 
 /* ----------------------------------------------------------- chart lines */
 
-/** The step a date falls in (steps are sorted and don't overlap), or -1. A binary search, so every line is one pass. */
+/** The step a date falls in, or -1. Steps are sorted and disjoint, so a binary search works. */
 function stepIndex(buckets: Pick<SeriesBucket, 'from' | 'to'>[], date: IsoDate) {
   let low = 0
   let high = buckets.length - 1
@@ -466,11 +437,7 @@ function stepIndex(buckets: Pick<SeriesBucket, 'from' | 'to'>[], date: IsoDate) 
 
 type Tally = { steps: number[]; counts: number[] }
 
-/**
- * What every running-total line added at each step, in one pass over the
- * transactions in `range`: spending (all, by category, food), money in, what's
- * left over, net paid towards debt, and net put into savings goals.
- */
+/** Every running-total line's step amounts, in one pass over the transactions in `range`. */
 function tallyTotals(buckets: Pick<SeriesBucket, 'from' | 'to'>[], transactions: Transaction[], range: DateRange, saveGoals: Goal[]) {
   const tallies = new Map<LineId, Tally>()
   const add = (id: LineId, i: number, amount: number, counted: boolean) => {
@@ -511,11 +478,7 @@ const running = (steps: number[]) => {
   return steps.map((step) => (total += step))
 }
 
-/**
- * Where the customer's debts or savings goals stood at the day before the chart
- * starts and at the end of every step, by the same rules as the goals list:
- * a goal counts from the day it was set up, a debt never goes below zero.
- */
+/** By the goals list's rules: a goal counts from the day it was set up; a debt never goes below 0. */
 function buildBalance(
   kind: Goal['kind'],
   id: 'owed' | 'saved',
@@ -562,13 +525,7 @@ function buildBalance(
   return { id, kind: 'balance', start, values, previous: null, steps: null, counts: null, joins, since }
 }
 
-/**
- * Every line the overview chart can follow this period, step for step with
- * `buckets`. Built from the same transactions as everything else (with the
- * customer's category changes), so a purchase moved to Groceries moves into
- * Food too. Running totals line up with the period before exactly as the
- * all-spending series does.
- */
+/** Built from the same recategorised transactions as everything else, so the lines always agree. */
 function buildLines(
   window: PeriodWindow,
   asOf: IsoDate,
@@ -589,7 +546,7 @@ function buildLines(
   const total = (id: LineId, counted: boolean): ChartLine => {
     const steps = now.get(id)?.steps ?? buckets.map(() => 0)
     const sums = running(steps)
-    // The period before has its own number of steps (30 days against 31); past its end there's no partner.
+    // The period before has its own step count (30 days against 31); past its end there's no partner.
     const previousSums = running(before.get(id)?.steps ?? beforeBuckets.map(() => 0))
     return {
       id,
@@ -666,11 +623,8 @@ function buildMerchants(spends: Transaction[]): MerchantRow[] {
   return [...merchants.values()].sort((a, b) => b.spent - a.spent).slice(0, 5)
 }
 
-/**
- * A payment is recurring when the same merchant charged exactly once in at
- * least three of the last four full months, at a similar amount. One with that
- * history that has gone quiet for 45 days counts as cancelled.
- */
+// Recurring: the same merchant charged exactly once in at least three of the last four full
+// months, at a similar amount. Quiet for 45 days after that counts as cancelled.
 function detectRecurring(transactions: DashboardTransaction[], asOf: IsoDate) {
   const windowStart = startOfMonth(addMonths(asOf, -11))
   const fullMonths = monthsBetween(startOfMonth(addMonths(asOf, -4)), endOfMonth(addMonths(asOf, -1)))
@@ -731,22 +685,18 @@ function detectRecurring(transactions: DashboardTransaction[], asOf: IsoDate) {
   return { payments, cancelled, chargeIds, monthlyTotal: sum(payments.map((p) => p.amount)) }
 }
 
-/** A budget's display name: its own, or its category's. */
 export const budgetName = (b: Budget) => b.name || (b.category ? CATEGORY_LABELS[b.category] : 'Budget')
 
-/** The dates a budget is counting right now. */
 export function budgetWindow(budget: Budget, asOf: IsoDate): DateRange {
   return budget.period.kind === 'monthly'
     ? { from: startOfMonth(asOf), to: endOfMonth(asOf) }
     : { from: budget.period.from, to: budget.period.to }
 }
 
-/** A purchase counts towards a budget when its category matches, or when it was assigned to it. */
 export function countsToward(t: Pick<Transaction, 'amount' | 'category' | 'budgetId'>, budget: Budget) {
   return isSpend(t) && (t.budgetId === budget.id || (budget.category !== null && t.category === budget.category))
 }
 
-/** The two merchants with the most spend among these purchases, most first. */
 function topMerchantsOf(spends: Transaction[]) {
   const totals = new Map<string, number>()
   for (const t of spends) totals.set(t.merchant, (totals.get(t.merchant) ?? 0) + spendOf(t))
@@ -787,7 +737,7 @@ function buildBudgets(
     const daysLeft = phase === 'active' ? daysBetween(asOf, window.to) - 1 : 0
     const projected = elapsed >= 3 ? spent + roundCents((variable / elapsed) * daysLeft) : spent
     const ratio = spent / budget.limit
-    // "Near" means more spending is still likely: a budget of fixed charges already paid is simply done.
+    // "Near" means more spending is likely; a budget of fixed charges already paid is simply done.
     const stillSpending = phase === 'active' && variable > 0
     const status: BudgetStatus =
       spent > budget.limit
@@ -798,12 +748,13 @@ function buildBudgets(
 
     // Day by day up to today (the whole window once it's over), for the budget's pace chart.
     const shown = phase === 'upcoming' ? 0 : phase === 'ended' ? daysBetween(window.from, window.to) : elapsed
-    const days: BudgetDay[] = Array.from({ length: shown }, () => ({ spent: 0, count: 0 }))
+    const days: BudgetDay[] = Array.from({ length: shown }, () => ({ spent: 0, count: 0, fixed: 0 }))
     for (const t of counted) {
       const slot = days[daysBetween(window.from, t.date) - 1]
       if (!slot) continue
       slot.spent += spendOf(t)
       slot.count += 1
+      if (recurringIds.has(t.id)) slot.fixed += spendOf(t)
     }
     const remaining = budget.limit - spent
     return {
@@ -823,7 +774,7 @@ function buildBudgets(
       status,
       days,
       windowDays: daysBetween(window.from, window.to),
-      // Today counts: what's bought today is already in `spent`. An allowance, so it rounds down (lib/money).
+      // Today counts, as today's buys are in `spent`. An allowance, so it rounds down.
       perDay: phase === 'active' && remaining > 0 ? roundDownCents(remaining / (daysLeft + 1)) : null,
       fixed: spent - variable,
       topMerchants: topMerchantsOf(counted),
@@ -848,11 +799,7 @@ function buildBudgets(
   return { month, day, daysInMonth: length, rows, monthSpent, suggestions }
 }
 
-/**
- * The debt goal that already counts this transaction by itself, because it
- * follows the transaction's account (a credit card's purchases add to what's
- * owed). Only for transactions not made for a goal.
- */
+/** The debt goal that counts this by itself, as it follows its account. Only for non-goal entries. */
 export function followingGoal(
   t: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'>,
   goals: readonly Goal[],
@@ -861,16 +808,7 @@ export function followingGoal(
   return goals.find((goal) => goal.kind === 'debt' && goal.accountId !== undefined && goalEffect(t, goal) !== 0)
 }
 
-/**
- * The goal a transaction counts towards through a goal link, or undefined when
- * the link doesn't apply:
- * - the goal no longer exists;
- * - the transaction was made for a goal of its own (an entry added for it);
- * - a debt goal already counts it because it follows its account. A link never
- *   takes a transaction away from that goal; money in on that account (a
- *   payment) may be linked to that same goal, and then counts once, as a payment.
- */
-/** Two sides of one move between the customer's own accounts: the same size, opposite ways, a few days apart. */
+/** Two sides of one move between the customer's accounts: same size, opposite ways, days apart. */
 export const mirrors = (
   a: Pick<Transaction, 'id' | 'accountId' | 'amount' | 'date'>,
   b: Pick<Transaction, 'id' | 'accountId' | 'amount' | 'date'>,
@@ -880,12 +818,8 @@ export const mirrors = (
   a.amount === -b.amount &&
   Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= 3 * 86_400_000
 
-/**
- * The links that count, by transaction id. The app never offers the second side
- * of a move once the first counts, but two devices working from older copies
- * could still link both; then only the earlier side (by date, then id) counts,
- * so one transfer can never move a goal twice.
- */
+// Two devices on older copies could link both sides of a move; then only the earlier side (by
+// date, then id) counts, so one transfer never moves a goal twice.
 function acceptedGoalLinks(
   transactions: readonly DashboardTransaction[],
   links: GoalLinks | undefined,
@@ -923,26 +857,14 @@ export function linkedGoal(
   return goal
 }
 
-/**
- * A transaction as it counts once linked to a goal: it points at the goal, and
- * money out that was filed as spending becomes savings (or debt) instead, as
- * moving money into a goal isn't spending. Money in keeps its category.
- */
+/** Linked money out becomes savings or debt, as moving money into a goal isn't spending. */
 export function withGoalLink<T extends DashboardTransaction>(t: T, goal: Pick<Goal, 'id' | 'kind'>): T {
   const moved = t.amount < 0 && isSpendingCategory(t.category)
   return { ...t, goalId: goal.id, goalLinked: true, ...(moved ? { category: goal.kind === 'save' ? 'savings' : 'debt' } : {}) }
 }
 
-/**
- * How far a transaction moves a goal, in cents. Positive is progress: money into
- * a savings pot, or debt paid down. Negative is a step back: savings taken out,
- * money borrowed, or a purchase made on a linked credit account.
- *
- * A transaction linked to a goal (`goalLinked`) is progress by its whole size,
- * whichever way it went: money moved into the pot, or a payment off the debt
- * (from the account that paid, or arriving on the card). It moves that goal
- * only, and once: no other goal's rules see it.
- */
+// Cents of progress; negative is a step back. A linked transaction moves only its own goal, by
+// its whole size, whichever way it went.
 export function goalEffect(
   t: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'> & { goalLinked?: boolean },
   goal: Goal,
@@ -974,11 +896,7 @@ const MIN_PACE_DAYS = 14
 /** Further out than ten years isn't a date anyone plans by. */
 const MAX_PROJECTION_DAYS = 3653
 
-/**
- * How a goal has been moving lately and where that leads: progress per month
- * over the last three months (or since tracking began, if that's shorter), the
- * date it gets there at that pace, and, for a goal that's done, the day it did.
- */
+/** Recent pace, the date it gets there at that pace, and for a finished goal the day it did. */
 function goalPace(goal: Goal, moves: { date: IsoDate; effect: number }[], remaining: number, asOf: IsoDate) {
   const sorted = [...moves].sort((a, b) => a.date.localeCompare(b.date))
   const first = sorted[0]
@@ -1227,7 +1145,7 @@ function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     })
   }
 
-  const discretionary = spends.filter((t) => DISCRETIONARY.has(t.category as SpendingCategory))
+  const discretionary = spends.filter((t) => DISCRETIONARY_CATEGORIES.has(t.category as SpendingCategory))
   const discretionaryTotal = sum(discretionary.map(spendOf))
   if (discretionaryTotal >= 50_000) {
     const share = sum(discretionary.filter((t) => isWeekend(t.date)).map(spendOf)) / discretionaryTotal

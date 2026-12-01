@@ -262,7 +262,6 @@ describe('chart lines', () => {
     assert.equal(none.series.lines.owed, undefined)
     assert.equal(none.series.lines.saved, undefined)
     assert.equal(none.series.lines['saved-in'], undefined)
-    // Debt payments still show where there are some.
     assert.ok(none.series.lines['paid-debt'])
   })
 
@@ -324,7 +323,7 @@ describe('budget rows for the plan', () => {
     const groceries = byId.b_groceries!
     assert.equal(groceries.days.length, 20)
     assert.equal(groceries.days.reduce((total, day) => total + day.spent, 0), groceries.spent)
-    assert.deepEqual(groceries.days[2], { spent: 14_000, count: 2 })
+    assert.deepEqual(groceries.days[2], { spent: 14_000, count: 2, fixed: 0 })
     assert.equal(groceries.windowDays, 30)
   })
 

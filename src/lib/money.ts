@@ -1,24 +1,5 @@
-// Money is always integer cents (minor units) so sums never drift.
-// Formatting is the only place cents become rands.
-//
-// Display and rounding rules (what South African banks show):
-// - Stored amounts are whole cents. Anything computed from them (averages,
-//   per-day amounts, projections, splits) goes through roundCents, which rounds
-//   half away from zero: 2,5 → 3 and −2,5 → −3. (Math.round alone turns −2,5
-//   into −2, so nothing here uses it on money directly.)
-// - The exceptions lean to the safe side, on purpose. An allowance the person
-//   will spend from ("R 120 a day left") rounds down (roundDownCents), so
-//   following it never overspends. An amount they need to put aside ("about
-//   R 1 250 a month" to reach a goal by its date, a suggested limit with room
-//   for the usual spend) rounds up (roundUpCents), so following it never falls
-//   short.
-// - Individual transactions, balances and the amounts in forms and detail
-//   sentences show cents (formatMoney: R 1 234,56). Headlines, chart axes and
-//   "about …" estimates may show whole rands (formatMoneyWhole: R 1 235),
-//   rounded half away from zero, never truncated.
-// - en-ZA style: a non-breaking space between thousands and a decimal comma.
-//   A negative amount has a true minus sign before the currency (−R 720,82),
-//   and nothing ever shows as −R 0.
+// Money is integer cents. Computed amounts round half away from zero (roundCents); allowances
+// round down and amounts to put aside round up, so following either is always safe.
 
 export const CURRENCY = 'ZAR'
 export const LOCALE = 'en-ZA'
@@ -26,19 +7,19 @@ export const LOCALE = 'en-ZA'
 /** The true minus sign (U+2212), which lines up with + in figures. */
 export const MINUS = '−'
 
-/** The largest amount a form takes by default: R 100 000 000. */
+/** R 100 000 000: the largest amount a form takes by default. */
 export const MAX_AMOUNT_CENTS = 100_000_000 * 100
 
-const exact = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY })
-const whole = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 })
-const compact = new Intl.NumberFormat(LOCALE, {
+const exactFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY })
+const wholeFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 })
+const compactFmt = new Intl.NumberFormat(LOCALE, {
   style: 'currency',
   currency: CURRENCY,
   notation: 'compact',
   maximumFractionDigits: 1,
 })
-const percent = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 })
-const count = new Intl.NumberFormat(LOCALE)
+const percentFmt = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 })
+const countFmt = new Intl.NumberFormat(LOCALE)
 
 /* --------------------------------------------------------------- rounding */
 
@@ -48,32 +29,20 @@ const settle = (value: number) => Number(value.toPrecision(15))
 /** −0 becomes 0, so nothing ever prints as "−R 0". */
 const unsign = (value: number) => (Object.is(value, -0) ? 0 : value)
 
-/**
- * The one rounding rule for computed money: to whole cents, half away from
- * zero (2,5 → 3, −2,5 → −3), as banks round. Use it for averages, per-day
- * amounts, projections and splits; never Math.round on money.
- */
+/** To whole cents, half away from zero (−2,5 → −3) as banks round; never Math.round on money. */
 export function roundCents(value: number): number {
   if (!Number.isFinite(value)) return 0
   const size = Math.round(Math.abs(settle(value)))
   return unsign(value < 0 ? -size : size)
 }
 
-/**
- * Rounds down, for an allowance someone will spend from ("R 120 a day left"):
- * following it can never take them over. Pass a step of 100 for whole rands.
- */
+/** For an allowance to spend from, so following it never overspends. A step of 100 is whole rands. */
 export function roundDownCents(value: number, step = 1): number {
   if (!Number.isFinite(value)) return 0
   return unsign(Math.floor(settle(value / step)) * step)
 }
 
-/**
- * Rounds up, for an amount someone needs to put aside: the monthly amount a
- * goal needs to be reached by its date, or a suggested budget with room for
- * the usual spend. Following it never falls short. Pass a step of 100 for
- * whole rands, or 10 000 for the next R 100.
- */
+/** For an amount to put aside, so following it never falls short. A step of 100 is whole rands. */
 export function roundUpCents(value: number, step = 1): number {
   if (!Number.isFinite(value)) return 0
   return unsign(Math.ceil(settle(value / step)) * step)
@@ -92,32 +61,28 @@ function signed(cents: number, format: (rands: number) => string, plus = false) 
 }
 
 /** R 1 234,56, to the cent; −R 720,82 when negative. */
-export const formatMoney = (cents: number) => signed(roundCents(cents), (rands) => exact.format(rands))
+export const formatMoney = (cents: number) => signed(roundCents(cents), (rands) => exactFmt.format(rands))
 
 /** R 1 235, whole rands rounded half away from zero; for headlines, axes and estimates. */
-export const formatMoneyWhole = (cents: number) => signed(roundToRand(cents), (rands) => whole.format(rands))
+export const formatMoneyWhole = (cents: number) => signed(roundToRand(cents), (rands) => wholeFmt.format(rands))
 
-/**
- * Whole rands like formatMoneyWhole, except an amount that would read "R 0"
- * without being nothing shows its cents (R 0,30), so a note never says
- * "R 0 more" about something that did change.
- */
+/** Whole rands, but cents when it would read "R 0" without being nothing (R 0,30). */
 export const formatMoneyWholeOrCents = (cents: number) =>
   roundCents(cents) !== 0 && roundToRand(cents) === 0 ? formatMoney(cents) : formatMoneyWhole(cents)
 
 /** R 12,9K, for axis ticks and tight labels. */
-export const formatMoneyCompact = (cents: number) => signed(roundToRand(cents), (rands) => compact.format(rands))
+export const formatMoneyCompact = (cents: number) => signed(roundToRand(cents), (rands) => compactFmt.format(rands))
 
 /** +R 38 500,00 for money in; −R 120,00 for money out; R 0,00 for nothing. */
-export const formatSignedMoney = (cents: number) => signed(roundCents(cents), (rands) => exact.format(rands), true)
+export const formatSignedMoney = (cents: number) => signed(roundCents(cents), (rands) => exactFmt.format(rands), true)
 
 /** +R 38 500 / −R 120, whole rands, for summaries of money in and out. */
-export const formatSignedMoneyWhole = (cents: number) => signed(roundToRand(cents), (rands) => whole.format(rands), true)
+export const formatSignedMoneyWhole = (cents: number) => signed(roundToRand(cents), (rands) => wholeFmt.format(rands), true)
 
 /** 23% (ratio 0.23). Pass an absolute value when the sign is shown separately. */
-export const formatPercent = (ratio: number) => percent.format(ratio)
+export const formatPercent = (ratio: number) => percentFmt.format(ratio)
 
-export const formatCount = (value: number) => count.format(value)
+export const formatCount = (value: number) => countFmt.format(value)
 
 /* ------------------------------------------------------------------ input */
 
@@ -136,16 +101,11 @@ const GROUP_SPACE = /[\s   '’]/g
 const MINUSES = /^[-−–—(]|[-−–—)]$/
 const DIGITS = /^\d+$/
 
-/** Message for an amount that has more than cents. */
 const TOO_PRECISE = 'Amounts go to the cent, so two decimals at most.'
 const NOT_A_NUMBER = 'Use numbers only, like 250 or 99,95.'
 
-/**
- * Splits typed money into whole rands and cents digits, or explains what's wrong.
- * A single comma or point is the decimal mark (1,5 and 1.5 both mean R 1,50);
- * when both appear, or one repeats, the earlier ones group thousands
- * (1 234,56 · 1,234.56 · 1.234,56 · 1,234,567).
- */
+// One comma or point is the decimal mark (1,5 is R 1,50); when both appear, or one repeats,
+// the earlier ones group thousands (1 234,56 · 1,234.56 · 1.234,56 · 1,234,567).
 function splitAmount(text: string): { rands: string; cents: string } | { error: string } | null {
   let body = text.trim()
   if (body === '') return null
@@ -183,11 +143,7 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
   return { rands, cents: fraction }
 }
 
-/**
- * Reads an amount someone typed into exact cents, straight from the digits
- * (no floating point): "19.99" → 1999, "1 234,56" → 123456, "0,5" → 50.
- * Gives a calm, specific error instead when it isn't an amount we can take.
- */
+/** Exact cents straight from the digits, no floating point: "1 234,56" → 123456, "0,5" → 50. */
 export function parseMoneyInput(text: string, options: MoneyParseOptions = {}): MoneyParse {
   const { max = MAX_AMOUNT_CENTS, allowZero = false, required = true } = options
   const split = splitAmount(text)
@@ -204,11 +160,7 @@ export function parseMoneyInput(text: string, options: MoneyParseOptions = {}): 
   return { cents }
 }
 
-/**
- * Rands typed in a form ("1 250,50" or "1250.5") to cents, or null if it isn't
- * a positive amount. No upper limit, so callers can word their own; new code
- * should use parseMoneyInput, which explains what's wrong.
- */
+/** No upper limit, so callers can word their own; prefer parseMoneyInput, which explains errors. */
 export function parseRandsToCents(input: string): number | null {
   return parseMoneyInput(input, { max: Number.MAX_SAFE_INTEGER }).cents
 }
@@ -226,21 +178,14 @@ export function formatMoneyInput(cents: number): string {
 const MAX_RAND_DIGITS = 13
 
 export type MoneyEdit = {
-  /** The text to keep in the field. */
   text: string
-  /** Where the caret goes in that text. */
   caret: number
   /** Whether anything typed or pasted was left out. */
   filtered: boolean
 }
 
-/**
- * Keeps an amount field to digits, one decimal mark and two decimals as
- * someone types, pastes or drops text into it. Only what was just added is
- * filtered, so the rest stays put and the caret moves back by exactly what
- * was left out. A pasted amount with its own formatting (R 1 234,56 or
- * 1,234.56) is read whole and tidied, so its meaning survives.
- */
+// Filters only what was just added, so the rest stays put and the caret moves back by what was
+// dropped. A whole formatted amount pasted in (R 1 234,56) is read and tidied, keeping its meaning.
 export function sanitizeMoneyEdit(next: string, previous: string, caret: number = next.length): MoneyEdit {
   if (next === previous) return { text: next, caret, filtered: false }
 
@@ -313,15 +258,11 @@ export function sanitizeMoneyEdit(next: string, previous: string, caret: number 
   return { text, caret: caretAt, filtered: removed > 0 }
 }
 
-/** The text an amount field should hold after this edit (see sanitizeMoneyEdit). */
 export function sanitizeMoneyTyping(next: string, previous: string): string {
   return sanitizeMoneyEdit(next, previous).text
 }
 
-/**
- * The field's text tidied when it loses focus: thousands grouped and cents
- * shown (1234,5 → 1 234,50). Text that isn't an amount is left as typed.
- */
+/** On blur: groups thousands and shows cents (1234,5 → 1 234,50); non-amounts stay as typed. */
 export function tidyMoneyInput(text: string): string {
   if (text.trim() === '') return ''
   const read = parseMoneyInput(text, { allowZero: true, max: Number.MAX_SAFE_INTEGER })

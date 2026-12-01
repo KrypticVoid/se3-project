@@ -22,14 +22,10 @@ export const PERIOD_OPTIONS: { id: Period; label: string; short: string }[] = [
 
 export const DEFAULT_PERIOD: Period = 'this-month'
 
-/**
- * How much history the device keeps (and syncs), counting the current month:
- * 24 full months so "last 12 months" can be compared with the 12 before, plus this one.
- */
+/** Counting this month: 24 full months, so the last 12 can be compared with the 12 before. */
 export const HISTORY_MONTHS = 25
 
 export type PeriodWindow = {
-  /** The period being reported on. */
   range: DateRange
   /** The same length of time just before it, for comparisons. */
   previous: DateRange
@@ -40,10 +36,7 @@ export type PeriodWindow = {
   previousLabel: string
 }
 
-/**
- * Month-to-date compares with the same days of last month. Multi-month periods
- * use whole months only, ending with last month, so every bar is complete.
- */
+/** Month-to-date compares with the same days last month; longer periods use whole months only. */
 export function periodWindow(period: Period, asOf: IsoDate): PeriodWindow {
   switch (period) {
     case 'this-month': {
@@ -97,11 +90,7 @@ export function periodWindow(period: Period, asOf: IsoDate): PeriodWindow {
 /** First day of the history the device keeps. */
 export const historyStart = (asOf: IsoDate) => startOfMonth(addMonths(asOf, -(HISTORY_MONTHS - 1)))
 
-/**
- * Months the server needs to build a period's dashboard: the period, the one
- * before it, and the last 12 months (for the trend line, budgets and recurring
- * payments), whichever reaches further back.
- */
+/** Covers the period, the one before it, and the last 12 months (trend, budgets, recurring). */
 export function monthsNeeded(period: Period, asOf: IsoDate): MonthKey[] {
   const { previous } = periodWindow(period, asOf)
   const trendStart = startOfMonth(addMonths(asOf, -11))

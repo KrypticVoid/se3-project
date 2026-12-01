@@ -1,22 +1,22 @@
-import Field from '~/components/ui/Field'
-import FormAlert from '~/components/ui/FormAlert'
-import Illustration from '~/components/ui/Illustration'
+import { Field } from '~/components/ui/Field'
+import { FormAlert } from '~/components/ui/FormAlert'
+import { Illustration } from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
+import { track } from '~/lib/analytics'
 import { loginInputSchema, type User } from '~/lib/auth'
 import { login } from '~/lib/auth-client'
-import { mocksEnabled } from '~/lib/env'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
-import { track } from '~/lib/analytics'
+import { MOCKS_ENABLED } from '~/lib/mocks-enabled'
 
 type LoginProps = {
   onSuccess: (user: User) => void
   onSwitchToRegister: () => void
   onForgotPassword: () => void
-  /** Filled in when coming from sign-up with an email that already has an account. */
+  /** From sign-up, with an email that already has an account. */
   defaultEmail?: string
 }
 
-export default function Login({ onSuccess, onSwitchToRegister, onForgotPassword, defaultEmail }: LoginProps) {
+export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, defaultEmail }: LoginProps) {
   const { formProps, formRef, errorFor, formError, pending } = useAuthForm(loginInputSchema, async (values) => {
     const user = await login(values)
     track('user_logged_in')
@@ -67,7 +67,7 @@ export default function Login({ onSuccess, onSwitchToRegister, onForgotPassword,
               autoComplete="current-password"
               revealable
               required
-              // Arriving from sign-up with the email already filled in: the password is what's left.
+              // From sign-up with the email filled in, the password is what's left.
               autoFocus={Boolean(defaultEmail)}
               error={errorFor('password')}
             />
@@ -88,7 +88,7 @@ export default function Login({ onSuccess, onSwitchToRegister, onForgotPassword,
         </button>
       </p>
 
-      {mocksEnabled && (
+      {MOCKS_ENABLED && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3.5 py-2.5 text-xs text-foreground-secondary">
           <span>
             Demo · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>

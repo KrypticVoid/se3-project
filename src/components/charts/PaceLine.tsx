@@ -1,92 +1,27 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useElementSize } from '~/hooks/useElementSize'
-import { formatDayYear, formatRange } from '~/lib/dates'
 import { formatCount, formatMoneyCompact, formatMoneyWhole, formatMoneyWholeOrCents } from '~/lib/money'
-import type { SeriesBucket } from '~/lib/spending/insights'
-import type { LineKind, Slot } from '~/lib/spending/lines'
+import type { LineKind, Slot } from '~/lib/spending/chart-lines'
 import type { Granularity } from '~/lib/spending/periods'
+import { ChartTooltip } from './ChartTooltip'
+import { LineKey } from './LineKey'
+import { bucketLabel, CONTEXT_COLOR, SLOT_COLORS, type ChartStep, type Comparison, type PlotLine } from './pace-line'
 import { balanceScale, niceScale } from './scale'
 
 const MARGIN = { top: 24, right: 6, bottom: 24, left: 50 }
-/** Minimum gap between x-axis labels, by what they say ("12", "3 Nov", "Sept"). */
+// The least gap between x-axis labels, by what they say ("12", "3 Nov", "Sept").
 const LABEL_SPACING: Record<Granularity, number> = { day: 40, week: 60, month: 40 }
 const UNIT: Record<Granularity, string> = { day: 'day', week: 'week', month: 'month' }
 
-/** Series colours by slot: the indigo of old, then copper and plum (tokens in app.css). */
-export const SLOT_COLORS: Record<Slot, string> = {
-  0: 'var(--color-chart-line)',
-  1: 'var(--color-chart-line-2)',
-  2: 'var(--color-chart-line-3)',
-}
-const CONTEXT = 'var(--color-chart-context)'
-/** The comparison is dashed as well as grey, so it reads beside any hue, in forced colours and in print. */
+// The comparison is dashed as well as grey, so it reads beside any hue, in forced colours and in print.
 const COMPARISON_DASH = '4 4'
 const PROJECTION_DASH = '6 4'
-
-/** A step on the x-axis: only its dates and label matter here. */
-export type ChartStep = Pick<SeriesBucket, 'key' | 'label' | 'from' | 'to'>
-
-export function bucketLabel(bucket: Pick<SeriesBucket, 'from' | 'to'>, granularity: Granularity) {
-  if (granularity === 'day') return formatDayYear(bucket.from)
-  return formatRange({ from: bucket.from, to: bucket.to })
-}
-
-/**
- * The short line that keys a series in a legend or tooltip: a slot's colour, or
- * (tone "previous") the dashed grey of the comparison.
- */
-export function LineKey({ tone = 'current', slot = 0, dashed = false }: { tone?: 'current' | 'previous'; slot?: Slot; dashed?: boolean }) {
-  const context = tone === 'previous'
-  return (
-    <svg aria-hidden="true" width="14" height="2" viewBox="0 0 14 2" className={`shrink-0 ${context ? '' : `chart-slot-${slot}`}`}>
-      <line
-        x1={context || dashed ? 0 : 1}
-        x2={context || dashed ? 14 : 13}
-        y1="1"
-        y2="1"
-        stroke={context ? CONTEXT : SLOT_COLORS[slot]}
-        strokeWidth="2"
-        strokeLinecap={context || dashed ? 'butt' : 'round'}
-        strokeDasharray={context || dashed ? '4 3' : undefined}
-        opacity={dashed && !context ? 0.6 : undefined}
-      />
-    </svg>
-  )
-}
-
-/** One line on the chart, step for step with `buckets`. */
-export type PlotLine = {
-  id: string
-  /** In the tooltip and the screen-reader readout, e.g. "This month" or "Food". */
-  name: string
-  slot: Slot
-  /** Where the line starts at the left edge (0 for running totals); null to start at its first value. */
-  start: number | null
-  /** At the end of each step; null where there's nothing to draw (steps to come, before tracking began). */
-  values: (number | null)[]
-  /** What each step added, for "R 120 that day · 3 purchases" when it's the only line. */
-  steps?: number[] | null
-  counts?: number[] | null
-  /** What one transaction on the line is; without it the per-step note is left out. */
-  noun?: 'purchase' | 'payment' | null
-  /** Where something joined the line part-way (a goal set up mid-period): a hollow dot and a note. */
-  joins?: { index: number; name: string }[]
-  /**
-   * Where the line is heading: values from its last actual point to the end of
-   * the window (null before), drawn dashed at half strength in its colour.
-   */
-  projection?: { values: (number | null)[]; name?: string } | null
-}
-
-/** A grey dashed line to measure against, e.g. the period before or an even pace; drawn only beside a single running total. */
-export type Comparison = { name: string; values: (number | null)[]; start?: number }
 
 type PaceLineProps = {
   buckets: ChartStep[]
   granularity: Granularity
   /** Running totals share a zero-based axis; balances get one that may start above zero. */
   kind?: LineKind
-  /** One to three lines. */
   lines: PlotLine[]
   comparison?: Comparison | null
   /** Accessible name, e.g. "Spending so far, 1 – 27 Nov 2026". */
@@ -101,14 +36,8 @@ const lastIndex = (values: (number | null)[]) => {
   return -1
 }
 
-/**
- * How money added up over the period, or where a balance stood: up to three
- * lines in calm, distinct hues on one axis. A single running total keeps its
- * faint wash and the period before as a grey dashed line beside it. Recessive
- * grid, values at the line ends, and a crosshair readout on hover or arrow keys.
- */
-export default function PaceLine({ buckets, granularity, kind = 'total', lines, comparison = null, label }: PaceLineProps) {
-  // Fills the height its container gives it.
+/** Up to three running totals or balances on one axis, read with a crosshair on hover or arrow keys. */
+export function PaceLine({ buckets, granularity, kind = 'total', lines, comparison = null, label }: PaceLineProps) {
   const [ref, { width, height: measured }] = useElementSize<HTMLDivElement>()
   const height = Math.max(120, measured || 180)
   const [active, setActive] = useState<number | null>(null)
@@ -128,7 +57,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
   ].filter((v): v is number => v !== null && v !== undefined)
   const low = Math.min(...all, Infinity)
   const high = Math.max(...all, -Infinity)
-  // A balance zooms in only once there are two points to show a change between; one point sits on a plain axis from zero.
+  // A balance zooms in only once there are two points to show a change between.
   const zoom = kind === 'balance' && all.length >= 2
   const { bottom, top, ticks } = zoom ? balanceScale(low, high) : niceScale(Math.min(0, low), Math.max(1, high))
   const compactAxis = Math.max(Math.abs(top), Math.abs(bottom)) >= 1_000_000
@@ -136,7 +65,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
   const x = (i: number) => MARGIN.left + ((i + 1) / Math.max(n, 1)) * plotWidth
   const y = (value: number) => MARGIN.top + plotHeight - ((value - bottom) / (top - bottom)) * plotHeight
 
-  /** Each unbroken run of values, from the start value at the left edge when there is one. */
+  // Each unbroken run of values, from the start value at the left edge when there is one.
   const runs = (values: (number | null)[], start: number | null) => {
     const found: Point[][] = []
     let run: Point[] = start !== null && values[0] !== null && values[0] !== undefined ? [{ x: MARGIN.left, y: y(start) }] : []
@@ -166,8 +95,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
   // The faint wash belongs to a lone running total that stays above zero.
   const washed = kind === 'total' && single && drawn[0]!.last >= 0 && [single.start, ...single.values].every((v) => v === null || v >= 0)
 
-  // Values at the line ends, in text ink. Labels for the lines stack upwards out of
-  // each other's way (or drop out if there's no room); the grey ones give way entirely.
+  // End labels stack upwards out of each other's way, or drop out; the grey ones give way entirely.
   const box = (l: Label) => {
     const w = l.text.length * 7
     const left = l.anchor === 'end' ? l.x - w : l.anchor === 'middle' ? l.x - w / 2 : l.x
@@ -181,7 +109,6 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
     return { key, x: px, y: y(value) - 10, text: formatMoneyWhole(value), anchor, tone }
   }
   const live = drawn.filter((d) => d.last >= 0).map((d) => ({ ...d, value: d.line.values[d.last]! }))
-  // The dot where each line stands now.
   const dots = live.map((d) => {
     const cx = x(d.last)
     const cy = y(d.value)
@@ -189,14 +116,14 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
   })
   const ends: Label[] = []
   const taken: Box[] = []
-  // Lowest on screen first; each label moves up until it's clear of the ones already placed.
+  // Lowest first; each label moves up until it's clear of the ones already placed.
   for (const d of [...live].sort((a, b) => a.value - b.value)) {
     const labelled = endLabel(d.line.id, d.last, d.value, 'line')
     for (let blocker = taken.find((b) => clash(box(labelled), b)); blocker; blocker = taken.find((b) => clash(box(labelled), b))) {
       labelled.y = blocker.top - 4
     }
     const own = box(labelled)
-    // No room above the plot, or it would sit on another line's dot: the value is still in the readout and the table.
+    // No room, or it would sit on another line's dot: the readout and the table still have it.
     if (own.top < 0 || dots.some((dot) => dot.id !== d.line.id && clash(own, dot.box))) continue
     ends.push(labelled)
     taken.push(own)
@@ -257,7 +184,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
     }
   }
 
-  /** What one step reads as: one row per line, the projection where the line hasn't got there, the comparison. */
+  // One row per line, the projection where the line hasn't got there yet, then the comparison.
   const rowsAt = (i: number) => {
     const rows: { key: string; name: string; value: number; slot?: Slot; tone: 'line' | 'projection' | 'context' }[] = []
     for (const l of lines) {
@@ -271,7 +198,6 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
     return rows
   }
 
-  /** The quiet line under the values: what the step added, how a balance has moved, a goal joining. */
   const noteAt = (i: number) => {
     const notes: string[] = []
     if (single && at(single.values, i) !== null) {
@@ -375,7 +301,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
               <path
                 d={comparisonPath}
                 fill="none"
-                stroke={CONTEXT}
+                stroke={CONTEXT_COLOR}
                 strokeWidth={1.5}
                 strokeDasharray={COMPARISON_DASH}
                 strokeLinejoin="round"
@@ -414,7 +340,6 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
                 ),
             )}
 
-            {/* Where a goal started being tracked part-way through. */}
             {drawn.flatMap((d) =>
               (d.line.joins ?? []).map((j) =>
                 d.line.values[j.index] === null || d.line.values[j.index] === undefined ? null : (
@@ -443,12 +368,11 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
               />
             )}
 
-            {/* Where each line stands now, or the readout's points while reading. */}
             {(active === null
               ? drawn.filter((d) => d.last >= 0).map((d) => ({ key: d.line.id, at: d.last, value: d.line.values[d.last]!, color: d.color }))
               : [...activeRows]
                   .reverse()
-                  .map((r) => ({ key: r.key, at: active, value: r.value, color: r.tone === 'context' ? CONTEXT : SLOT_COLORS[r.slot ?? 0] }))
+                  .map((r) => ({ key: r.key, at: active, value: r.value, color: r.tone === 'context' ? CONTEXT_COLOR : SLOT_COLORS[r.slot ?? 0] }))
             ).map((p) => (
               <circle key={p.key} cx={x(p.at)} cy={y(p.value)} r={4} fill={p.color} stroke="var(--color-page)" strokeWidth={2} />
             ))}
@@ -470,7 +394,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
                 </text>
               ))}
 
-            {/* Hit target: the whole plot, snapping to the nearest step. */}
+            {/* The whole plot is the hit target, snapping to the nearest step. */}
             <rect
               x={MARGIN.left}
               y={0}
@@ -486,15 +410,14 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
       </svg>
 
       {activeBucket && activeRows.length > 0 && (
-        <div
-          className="pointer-events-none absolute z-10 w-max max-w-64 rounded-control border border-border-light bg-card px-3 py-2 shadow-[var(--shadow-pop)]"
+        <ChartTooltip
+          title={bucketLabel(activeBucket, granularity)}
           style={{
             top: MARGIN.top - 12,
             left: tooltipOnLeft ? undefined : activeX + 12,
             right: tooltipOnLeft ? width - activeX + 12 : undefined,
           }}
         >
-          <p className="text-xs text-foreground-secondary">{bucketLabel(activeBucket, granularity)}</p>
           <dl className="mt-1 grid grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-0.5 text-sm">
             {activeRows.map((r) => (
               <div key={r.key} className="contents">
@@ -509,7 +432,7 @@ export default function PaceLine({ buckets, granularity, kind = 'total', lines, 
               {note}
             </p>
           ))}
-        </div>
+        </ChartTooltip>
       )}
     </div>
   )

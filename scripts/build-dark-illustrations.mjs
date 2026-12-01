@@ -1,10 +1,5 @@
-// Builds the dark-mode twin of every illustration in public/illustrations:
-// <name>.svg -> <name>.dark.svg, using the palette and swap in
-// scripts/illustration-palette.mjs. Run it after editing or adding an
-// illustration:  pnpm illustrations:dark
-//
+// Builds the *.dark.svg twins in public/illustrations: pnpm illustrations:dark
 // The light files are the source of truth; never edit a *.dark.svg by hand.
-// src/components/ui/illustrations.test.ts fails if a twin is out of date.
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'

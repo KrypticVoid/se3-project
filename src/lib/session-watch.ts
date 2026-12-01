@@ -1,23 +1,8 @@
 import { apiErrorSchema, signOutReasonSchema, type SignOutReason } from './auth'
 import { apiRequest } from './api'
 
-// The browser's side of the session stream (src/server/session-events.server.ts):
-// how a device hears, within about a second, that its session was ended from
-// elsewhere (signed out from another device, a password changed or reset, the
-// account closed).
-//
-// - One tab per browser holds the stream: tabs share the session cookie, so one
-//   is enough, and a browser allows only six connections per site over HTTP/1.1.
-//   Web Locks pick it; when that tab closes, the next one takes over.
-// - The stream is read with fetch, not EventSource, to see the 401 that says why
-//   and to choose when to reconnect.
-// - Coming back to the page (shown, focused, online again, back from the
-//   back-forward cache) asks the server once, in every tab, so a device that was
-//   asleep or offline finds out as soon as it wakes.
-// - If something between here and the server holds the stream back, this page
-//   asks once a minute instead.
-//
-// Signing out itself is the caller's job (src/lib/auth-client.ts endSession).
+// One tab per browser holds the stream (Web Locks): HTTP/1.1 allows only six connections per site.
+// It's read with fetch, not EventSource, to see the 401 that says why and to choose when to reconnect.
 
 const EVENTS_PATH = '/api/auth/events'
 const SESSION_PATH = '/api/auth/session'
@@ -25,26 +10,22 @@ const LOCK_NAME = 'orora:session-watch'
 
 /** The server pings every 25 s; two missed in a row means the connection died quietly. */
 const WATCHDOG_MS = 60_000
-/** The server says 'ready' at once; if it doesn't arrive, something is buffering the stream. */
+/** 'ready' comes at once; if it doesn't, something is buffering the stream. */
 const READY_TIMEOUT_MS = 10_000
-/** A stream that lasted this long was healthy: the next drop retries from the shortest wait. */
+/** A stream that lasted this long was healthy, so the backoff starts over. */
 const HEALTHY_MS = 60_000
-/** At most one "am I still signed in?" per tab this often, however many events ask. */
+/** At most one session check per tab this often, however many events ask. */
 const CHECK_EVERY_MS = 15_000
-/** Without a usable stream: ask this often while the page is visible. */
+/** Without a usable stream, poll this often while the page is visible. */
 const POLL_MS = 60_000
-/** No real event comes close; more without a blank line means it isn't our stream. */
+/** No real event comes close; more without a blank line isn't our stream. */
 const MAX_BUFFER = 64 * 1024
 
 /* --------------------------------------------------------------- pure parts */
 
 export type SseEvent = { event: string; data: string }
 
-/**
- * Split server-sent events out of what has arrived so far. `rest` is an
- * unfinished event, to put in front of the next chunk. Comment lines (": ping")
- * are skipped; an event without data isn't one (as the spec says).
- */
+/** `rest` is an unfinished event for the next chunk; events without data are dropped (per spec). */
 export function parseSse(buffer: string): { events: SseEvent[]; rest: string } {
   // A chunk can end between the \r and \n of one line break: keep the \r for next time.
   const held = buffer.endsWith('\r') ? '\r' : ''
@@ -69,7 +50,7 @@ export function parseSse(buffer: string): { events: SseEvent[]; rest: string } {
   return { events, rest: rest + held }
 }
 
-/** How long to wait before reconnect number `attempt` (from 0): 1 s, 2 s, 4 s … up to 30 s, give or take 30%. */
+/** Wait before reconnect `attempt` (from 0): 1 s, 2 s, 4 s … up to 30 s, give or take 30%. */
 export function backoffDelay(attempt: number, random: () => number = Math.random): number {
   const base = Math.min(30_000, 1000 * 2 ** Math.max(0, Math.min(attempt, 10)))
   return Math.round(base * (0.7 + 0.6 * random()))
@@ -91,17 +72,13 @@ type Outcome = 'retry' | 'stop' | 'unneeded' | 'buffered'
 
 const running = new Set<() => void>()
 
-/**
- * Watch this browser's session until the returned function is called. Calls
- * `onEnded` once if the server says the session ended. (A 401 from the check
- * signs out through apiRequest instead: src/lib/api.ts.)
- */
+/** Calls `onEnded` once when the stream says the session ended; a check's 401 goes via apiRequest. */
 export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () => void {
   if (typeof window === 'undefined') return () => {}
   const stopped = new AbortController()
   /** This tab's turn at the stream: waiting for the lock, or holding it. */
   let turn: AbortController | null = null
-  /** Cut the wait before the next reconnect short (the page came back, or the network did). */
+  /** Cuts the reconnect wait short (the page or the network came back). */
   let wake: (() => void) | null = null
   /** False once the stream proved unusable (buffered) or unneeded (the demo account). */
   let streaming = true
@@ -115,8 +92,7 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
     onEnded(reason)
   }
 
-  /** Ask once whether the session still stands. */
-  function check() {
+  function checkSession() {
     const now = Date.now()
     if (stopped.signal.aborted || now - lastCheck < CHECK_EVERY_MS) return
     lastCheck = now
@@ -125,7 +101,7 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
 
   function startPolling() {
     poll ??= setInterval(() => {
-      if (document.visibilityState === 'visible') check()
+      if (document.visibilityState === 'visible') checkSession()
     }, POLL_MS)
   }
 
@@ -144,7 +120,6 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
     })
   }
 
-  /** One connection, read until it ends. */
   async function connect(signal: AbortSignal): Promise<Outcome> {
     const attempt = new AbortController()
     const abort = () => attempt.abort()
@@ -152,7 +127,7 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
     let buffered = false
     let watchdog: ReturnType<typeof setTimeout> | undefined
     let readyTimer: ReturnType<typeof setTimeout> | undefined
-    // Any bytes at all (pings included) prove the connection is alive. Also bounds a request that never answers.
+    // Any bytes prove the connection alive; this also bounds a request that never answers.
     const alive = () => {
       clearTimeout(watchdog)
       watchdog = setTimeout(abort, WATCHDOG_MS)
@@ -210,7 +185,6 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
     }
   }
 
-  /** Hold the stream for as long as this turn lasts, reconnecting with growing waits. */
   async function stream(signal: AbortSignal): Promise<Outcome> {
     let attempt = 0
     while (!signal.aborted) {
@@ -251,7 +225,7 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
       })
   }
 
-  /** Give the stream (and the lock) up, e.g. so the page can go into the back-forward cache. */
+  /** Releases the stream and lock, e.g. so the page can enter the back-forward cache. */
   function stepDown() {
     turn?.abort()
     turn = null
@@ -259,19 +233,19 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
 
   const onVisibility = () => {
     if (document.visibilityState !== 'visible') return
-    check()
+    checkSession()
     wake?.()
   }
   const onOnline = () => {
-    check()
+    checkSession()
     wake?.()
   }
-  const onFocus = () => check()
+  const onFocus = () => checkSession()
   const onPageShow = (event: PageTransitionEvent) => {
     if (!event.persisted) return
     // Back from the back-forward cache: anything could have happened meanwhile.
     lastCheck = 0
-    check()
+    checkSession()
     lead()
   }
   const onPageHide = () => stepDown()
@@ -299,7 +273,7 @@ export function startSessionWatch(onEnded: (reason: SignOutReason) => void): () 
   return stop
 }
 
-// An edited copy of this file replaces this one in development: let go of the old watches.
+// HMR: an edited copy replaces this module, so let go of the old watches.
 import.meta.hot?.dispose(() => {
   for (const stop of [...running]) stop()
 })

@@ -1,28 +1,23 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useDismiss } from '~/hooks/useDismiss'
 import { Icon } from './Icon'
 
 export type SelectOption<T extends string = string> = {
   value: T
   label: string
-  /** Shown before the label, in the list and on the closed control (e.g. a category icon). */
+  /** Before the label, in the list and on the closed control. */
   icon?: ReactNode
 }
 
-/**
- * Trigger styles, so every dropdown in the app looks the same:
- * - field   a form control (the shared .field-input)
- * - inline  a word in a sentence: "Showing [this month ▾]"
- * - quiet   borderless until hovered, for rows in tables and lists
- */
+/** `field`: a form control; `inline`: a word in a sentence; `quiet`: borderless until hovered. */
 type Variant = 'field' | 'inline' | 'quiet'
 
 type SelectProps<T extends string> = {
   value: T
   options: readonly SelectOption<T>[]
   onChange: (value: T) => void
-  /** Id for the control, so a <label htmlFor> can name it. */
   id?: string
-  /** Names the list of options for screen readers (defaults to aria-label). */
+  /** Names the list of options (defaults to aria-label). */
   label?: string
   variant?: Variant
   size?: 'sm' | 'md'
@@ -40,28 +35,14 @@ const TRIGGER: Record<Variant, string> = {
   quiet: 'select-quiet select-trigger',
 }
 
-/** Space between the control and its list, the margin kept from the viewport edge, and the tallest the list grows. */
+// The gap to the control, the margin from the viewport edge, and the tallest the list grows.
 const GAP = 6
 const EDGE = 8
 const MAX_HEIGHT = 320
 
 const isPrintable = (e: KeyboardEvent) => e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey
 
-/**
- * A select-only combobox (WAI-ARIA pattern) whose list drops down from the
- * control itself, styled like the rest of the app in both themes.
- *
- * Focus never leaves the control: the highlighted option is announced through
- * aria-activedescendant. The list is a manual popover, so it sits in the top
- * layer, above dialogs and outside any scrolling or clipping container, while
- * staying in the control's subtree (it isn't made inert by a modal dialog).
- * It opens below the control, or above it when there's more room there, and
- * follows the control when the page or a panel scrolls.
- *
- * Keys: Down/Up/Enter/Space open; then Up/Down, Home/End and Page Up/Down move,
- * typing jumps to a matching option, Enter/Space or Tab choose, Escape closes
- * without changing anything.
- */
+/** A select-only combobox; the list is a manual popover, above dialogs yet not made inert by a modal. */
 export function Select<T extends string>({
   value,
   options,
@@ -100,7 +81,7 @@ export function Select<T extends string>({
     if (option && option.value !== value) onChange(option.value)
   }
 
-  /** Type-ahead: letters typed in quick succession build a prefix; repeating one letter cycles through its matches. */
+  // Type-ahead: quick letters build a prefix; repeating one letter cycles through its matches.
   function match(char: string, from: number) {
     const now = Date.now()
     const t = typed.current
@@ -116,7 +97,6 @@ export function Select<T extends string>({
     return -1
   }
 
-  /** Below the control, or above it when that side has more room; kept inside the viewport. */
   const place = useCallback(() => {
     const trigger = triggerRef.current
     const list = listRef.current
@@ -138,7 +118,7 @@ export function Select<T extends string>({
     list.dataset.side = up ? 'top' : 'bottom'
   }, [])
 
-  // Into the top layer (or out of it) and into position, before the browser paints.
+  // Into the top layer and into position before the browser paints.
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list) return
@@ -157,31 +137,25 @@ export function Select<T extends string>({
     const onScroll = (event: Event) => {
       if (event.target !== listRef.current) place()
     }
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (!listRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false)
-    }
     window.addEventListener('resize', place)
     document.addEventListener('scroll', onScroll, true)
-    document.addEventListener('pointerdown', onPointer, true)
     return () => {
       window.removeEventListener('resize', place)
       document.removeEventListener('scroll', onScroll, true)
-      document.removeEventListener('pointerdown', onPointer, true)
     }
   }, [open, place])
+  useDismiss(open, [listRef, triggerRef], () => setOpen(false), { capture: true })
 
-  // Keep the highlighted option in view inside the list (without scrolling anything else).
+  // Keeps the highlighted option in view without scrolling anything else.
   useEffect(() => {
     const list = listRef.current
-    const option = open ? (document.getElementById(optionId(active)) as HTMLElement | null) : null
+    const option = open ? document.getElementById(`${autoId}-option-${active}`) : null
     if (!list || !option) return
     if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop
     else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight
     }
-    // optionId only depends on the stable useId value, so open and active are the real inputs.
-  }, [open, active])
+  }, [open, active, autoId])
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const move = (index: number) => {
@@ -226,13 +200,13 @@ export function Select<T extends string>({
         event.preventDefault()
         return choose(active)
       case 'Escape':
-        // Close the list only: the dialog around it, if any, stays open.
+        // Closes the list only, not a dialog around it.
         event.preventDefault()
         event.stopPropagation()
         setOpen(false)
         return
       case 'Tab':
-        // Choose and let focus move on, like a native select.
+        // Chooses and lets focus move on, like a native select.
         return choose(active)
       default:
         if (isPrintable(event)) {
@@ -262,7 +236,7 @@ export function Select<T extends string>({
         disabled={disabled}
         className={`${TRIGGER[variant]} ${size === 'sm' ? 'select-sm' : ''} ${className}`}
         onClick={() => {
-          // Safari doesn't focus buttons on click; the keys and blur handling need focus here.
+          // Safari doesn't focus buttons on click; the keys and blur handling need focus.
           triggerRef.current?.focus()
           if (open) setOpen(false)
           else openAt(selectedIndex < 0 ? 0 : selectedIndex)
@@ -282,25 +256,28 @@ export function Select<T extends string>({
         aria-label={label ?? aria['aria-label']}
         data-open={open || undefined}
         className="select-list"
-        // Pressing in the list must not take focus from the control (that would close it).
+        // A press in the list mustn't take focus from the control, which would close it.
         onPointerDown={(event) => event.preventDefault()}
       >
-        {options.map((option, i) => (
-          <div
-            key={option.value}
-            id={optionId(i)}
-            role="option"
-            aria-selected={option.value === value}
-            data-active={(open && i === active) || undefined}
-            className="select-option"
-            onPointerMove={() => setActive(i)}
-            onClick={() => choose(i)}
-          >
-            {option.icon}
-            <span className="min-w-0 flex-1 truncate">{option.label}</span>
-            {option.value === value && <Icon name="check" className="size-4 shrink-0 text-accent-text" />}
-          </div>
-        ))}
+        {/* Only while open, so a table of dropdowns doesn't carry every option of every row. */}
+        {open &&
+          options.map((option, i) => (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- keys stay on the control
+            <div
+              key={option.value}
+              id={optionId(i)}
+              role="option"
+              aria-selected={option.value === value}
+              data-active={i === active || undefined}
+              className="select-option"
+              onPointerMove={() => setActive(i)}
+              onClick={() => choose(i)}
+            >
+              {option.icon}
+              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              {option.value === value && <Icon name="check" className="size-4 shrink-0 text-accent-text" />}
+            </div>
+          ))}
       </div>
     </>
   )

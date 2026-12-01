@@ -1,7 +1,4 @@
-// Only the context lives here. Editing the provider's file during development
-// hot-reloads that file, and a context created there would be re-created with
-// it, leaving components that already re-rendered looking for a provider that
-// isn't on the page. In its own module the context object never changes.
+// In its own module, so hot-reloading the provider never re-creates the context object.
 import { createContext } from 'react'
 
 export type ToastInput = {

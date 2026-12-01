@@ -3,9 +3,6 @@ import { open, seal, VaultError } from '~/lib/crypto/envelope'
 import { vaultKey } from '~/lib/keyring'
 import type { Envelope, SettingName } from './schema'
 
-// Sealing and opening the customer's settings with the account's data key, in
-// this browser. Shared by the device store (./client.ts) and the backup (./backup.ts).
-
 /** The device copy won't open with this account's key (or was tampered with). */
 export class VaultUnreadableError extends Error {
   constructor() {
@@ -18,7 +15,7 @@ export const settingSlot = (name: SettingName) => `setting:${name}`
 
 export const sealSetting = (userId: string, name: SettingName, value: unknown) => seal(vaultKey(userId), userId, settingSlot(name), value)
 
-/** Open a sealed setting; one that won't open stops the change instead of overwriting it. */
+/** One that won't open stops the change rather than being overwritten. */
 export async function openSetting<T>(userId: string, name: SettingName, envelope: Envelope | undefined, schema: z.ZodType<T>, fallback: T) {
   if (!envelope) return fallback
   try {
@@ -29,10 +26,7 @@ export async function openSetting<T>(userId: string, name: SettingName, envelope
   }
 }
 
-/**
- * Ask the browser not to clear on-device data under storage pressure (it holds
- * changes the backup may not have yet, and the demo account's). Best effort.
- */
+/** Best effort: on-device data may hold changes the backup doesn't have yet. */
 export async function requestPersistence(): Promise<boolean> {
   try {
     if (!navigator.storage?.persist) return false

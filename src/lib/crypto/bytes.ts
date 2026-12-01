@@ -1,5 +1,3 @@
-// Small byte helpers for Web Crypto, the same in the browser and in Node.
-
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 

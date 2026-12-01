@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-// Shared auth contract: the client validates forms with these schemas, and the
-// server (src/server/auth-api.server.ts) validates requests with the same ones,
-// so the two never drift. Passwords and recovery codes never leave the browser:
-// the server gets keys derived from them (src/lib/crypto/keys.ts).
+// Used by both the forms and the server, so they never drift. Passwords never leave the browser.
 
 export const userSchema = z.object({
   id: z.string(),
@@ -12,12 +9,7 @@ export const userSchema = z.object({
   createdAt: z.iso.datetime(),
   /** The shared demo account, which can't be changed or closed. */
   demo: z.boolean().optional(),
-  /**
-   * How far the person got with setting up (src/lib/onboarding.ts): whether
-   * they confirmed saving their recovery code, and whether they finished the
-   * welcome. Account metadata only, never anything about their money. Missing
-   * (an older server) means both done.
-   */
+  /** Account metadata only, never anything about money. Missing (an older server) means both done. */
   setup: z.object({ recoverySaved: z.boolean(), started: z.boolean() }).optional(),
 })
 export type User = z.infer<typeof userSchema>
@@ -25,11 +17,7 @@ export type SetupState = NonNullable<User['setup']>
 
 /* ------------------------------------------------------------ form fields */
 
-/**
- * Passwords people pick first, and the ones a breach list tries first. Short
- * on purpose: it catches the obvious ones without shipping a dictionary, and
- * the 8-character minimum already rules out the shorter favourites.
- */
+// Short on purpose: catches the obvious ones without shipping a dictionary.
 const COMMON_PASSWORDS = new Set([
   'password', 'password1', 'password12', 'password123', 'password!', 'passw0rd', 'p@ssw0rd', 'p@ssword', 'mypassword',
   '12345678', '123456789', '1234567890', '0123456789', '87654321', '987654321', '11111111', '00000000', '12341234',
@@ -46,10 +34,7 @@ const COMMON_PASSWORDS = new Set([
 /** A blocklisted password, or one character over and over ("aaaaaaaa"). Case doesn't help. */
 export const isCommonPassword = (password: string) => COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/s.test(password)
 
-/**
- * A new password, checked only here in the browser: the server never sees
- * passwords, just keys stretched from them (src/lib/crypto/keys.ts).
- */
+/** Checked only in the browser: the server only ever sees keys stretched from passwords. */
 export const passwordSchema = z
   .string()
   .min(8, 'Use at least 8 characters')
@@ -59,7 +44,7 @@ export const passwordSchema = z
 
 const nameSchema = z.string().trim().min(2, 'Enter your full name').max(80, 'Keep it under 80 characters')
 
-/** Typed in a form: spaces a phone keyboard adds are forgiven, and each problem gets its own words. */
+/** Forgives the spaces a phone keyboard adds; each problem gets its own words. */
 const emailInput = z
   .string()
   .trim()
@@ -67,11 +52,11 @@ const emailInput = z
   .max(254, 'That email is too long')
   .pipe(z.email('Enter a valid email address, like name@example.com'))
 
-/** "Type it again": a separate field, so a typo in a new password can't lock someone out of their data. */
+/** Typed twice, as a typo in a new password could lock someone out of their data. */
 const confirmField = z.string().min(1, 'Type your password again')
 const MISMATCH = 'The passwords don’t match'
 
-/** Checks `confirmPassword` against `field` once both have been typed, reported under the confirm field. */
+/** Compares once both are typed, and reports under the confirm field. */
 function confirming<K extends string>(field: K) {
   return {
     path: ['confirmPassword'],
@@ -89,7 +74,6 @@ export const loginInputSchema = z.object({
 })
 export type LoginInput = z.infer<typeof loginInputSchema>
 
-/** What register() needs: the form below without the retyped password. */
 export const registerInputSchema = z.object({
   name: nameSchema,
   email: emailInput,
@@ -97,7 +81,6 @@ export const registerInputSchema = z.object({
 })
 export type RegisterInput = z.infer<typeof registerInputSchema>
 
-/** The sign-up form: name, email, a password, and the same password again. */
 export const registerFormSchema = registerInputSchema
   .extend({ confirmPassword: confirmField })
   .refine((v) => v.password === v.confirmPassword, confirming('password'))
@@ -121,7 +104,6 @@ export const passwordChangeSchema = z.object({
 })
 export type PasswordChange = z.infer<typeof passwordChangeSchema>
 
-/** Profile's change-password form: the new one typed twice. */
 export const passwordChangeFormSchema = passwordChangeSchema
   .extend({ confirmPassword: confirmField })
   .refine((v) => v.newPassword === v.confirmPassword, confirming('newPassword'))
@@ -137,7 +119,6 @@ export const recoverInputSchema = z.object({
 })
 export type RecoverInput = z.infer<typeof recoverInputSchema>
 
-/** The forgot-password form, with the new password typed twice. */
 export const recoverFormSchema = recoverInputSchema
   .extend({ confirmPassword: confirmField })
   .refine((v) => v.newPassword === v.confirmPassword, confirming('newPassword'))
@@ -153,7 +134,7 @@ export const wrappedKeySchema = z.object({
   ct: z.string().regex(/^[A-Za-z0-9+/]{64}$/),
 })
 
-/** PBKDF2 settings for an account. New ones must use at least the recommended rounds. */
+/** New accounts must use at least the recommended rounds. */
 export const kdfSchema = z.object({
   salt: z.string().regex(/^[A-Za-z0-9+/]{22}==$/),
   iterations: z.number().int().min(600_000).max(5_000_000),
@@ -192,7 +173,7 @@ export const deleteRequestSchema = z.object({ authKey: keySchema })
 export const recoveryStartSchema = z.object({ email, recoveryAuthKey: keySchema })
 export const recoveryStartResponseSchema = z.object({ recoveryKey: wrappedKeySchema })
 
-/** POST /api/auth/recovery/finish: a new password and a new recovery code; every device is signed out. */
+/** POST /api/auth/recovery/finish: a new password and recovery code; every device is signed out. */
 export const recoveryFinishSchema = z.object({
   email,
   recoveryAuthKey: keySchema,
@@ -203,15 +184,10 @@ export const recoveryFinishSchema = z.object({
   newRecoveryKey: wrappedKeySchema,
 })
 
-/** POST /api/auth/recovery/rotate: replace the recovery code (needs the password). Answers with the user. */
+/** POST /api/auth/recovery/rotate: needs the password; answers with the user. */
 export const recoveryRotateSchema = z.object({ authKey: keySchema, recoveryAuthKey: keySchema, recoveryKey: wrappedKeySchema })
 
-/**
- * POST /api/auth/setup: one step of setting up, answered with the user.
- *  - 'recovery-saved': the person says they kept their recovery code. The key
- *    stretched from it proves it's the current one, not a code since replaced.
- *  - 'started': the welcome is done. Refused until the recovery code is saved.
- */
+/** POST /api/auth/setup. 'recovery-saved' proves the current code by its key; 'started' needs it. */
 export const setupRequestSchema = z.discriminatedUnion('step', [
   z.object({ step: z.literal('recovery-saved'), recoveryAuthKey: keySchema }),
   z.object({ step: z.literal('started') }),
@@ -229,11 +205,7 @@ export const meResponseSchema = z.object({ user: userSchema })
 
 export type FieldErrors = Partial<Record<string, string[]>>
 
-/**
- * Why a session ended. The server says so on the session stream and on the
- * 401s that follow (src/server/session-events.server.ts), so a device that was
- * signed out from elsewhere can tell the person why, calmly.
- */
+/** Sent on the session stream and later 401s, so a device signed out elsewhere can say why. */
 export const SIGN_OUT_REASONS = ['signed_out_elsewhere', 'password_changed', 'password_reset', 'account_closed', 'signed_out', 'expired'] as const
 export const signOutReasonSchema = z.enum(SIGN_OUT_REASONS)
 export type SignOutReason = z.infer<typeof signOutReasonSchema>
@@ -244,15 +216,12 @@ export const apiErrorSchema = z.object({
     code: z.string(),
     message: z.string(),
     fields: z.record(z.string(), z.array(z.string())).optional(),
-    /** On a 401: why the session ended, when the server knows. A reason this build doesn't know is dropped. */
+    /** On a 401: why the session ended, if known. A reason this build doesn't know is dropped. */
     reason: signOutReasonSchema.optional().catch(undefined),
   }),
 })
 
-/**
- * Only follow same-origin paths after sign-in: rejects absolute URLs and
- * protocol-relative ones ("//evil.com", "/\evil.com") to avoid open redirects.
- */
+/** Rejects absolute and protocol-relative URLs ("//evil.com", "/\evil.com"): no open redirects. */
 export function safeRedirectPath(path: string | undefined, fallback = '/dashboard') {
   if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
     return fallback

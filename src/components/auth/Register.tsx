@@ -1,28 +1,28 @@
 import { useState } from 'react'
-import Field from '~/components/ui/Field'
-import FormAlert from '~/components/ui/FormAlert'
-import Illustration from '~/components/ui/Illustration'
+import { Field } from '~/components/ui/Field'
+import { FormAlert } from '~/components/ui/FormAlert'
+import { Illustration } from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
+import { track } from '~/lib/analytics'
 import { registerFormSchema, type User } from '~/lib/auth'
 import { register, type RegisterStage } from '~/lib/auth-client'
-import { track } from '~/lib/analytics'
 
 type RegisterProps = {
   onSuccess: (user: User) => void
-  /** Sign in instead, with the email typed here (when it already has an account). */
+  /** Sign in instead, with the email typed here. */
   onSwitchToLogin: (email?: string) => void
-  /** The account exists and is opening on this device, so the panel can say so instead of "Welcome back". */
+  /** The account exists and is opening, so the panel says so instead of "Welcome back". */
   onOpening?: () => void
 }
 
-/** Making an account takes a few seconds (the password is stretched here, on purpose slowly): say what's happening. */
+// Stretching the password is slow on purpose, so say what's happening.
 const STAGE_TEXT: Record<RegisterStage, string> = {
   securing: 'Securing your account…',
   creating: 'Creating your account…',
   opening: 'Opening ORORA…',
 }
 
-export default function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProps) {
+export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProps) {
   const [stage, setStage] = useState<RegisterStage | null>(null)
   const { formProps, formRef, errorFor, errorCode, formError, pending } = useAuthForm(
     registerFormSchema,
@@ -101,7 +101,7 @@ export default function Register({ onSuccess, onSwitchToLogin, onOpening }: Regi
           />
           <Field id="confirmPassword" label="Retype password" type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
         </fieldset>
-        {/* Not disabled while busy (that would drop focus); the form ignores a second submit instead. */}
+        {/* Not disabled while busy, which would drop focus; the form ignores a second submit. */}
         <button type="submit" aria-disabled={pending} className="btn btn-primary mt-1 w-full px-5 py-3">
           {pending ? busyText : 'Create account'}
         </button>

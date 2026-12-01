@@ -2,19 +2,9 @@ import '@tanstack/react-start/server-only'
 import { chat, type AnyTextAdapter } from '@tanstack/ai'
 import { AI_READ_LIMITS, readOutputSchema, readRequestSchema, tidyRead } from '~/lib/ai/read'
 import { sortOutputSchema, sortRequestSchema, tidySort } from '~/lib/ai/sorting'
-import { admit, charge, claude, json, modelOptions, refused, today, type Refusal } from './ai.server'
+import { admit, charge, claudeAdapter, isRefusal, json, modelOptions, todayInSouthAfrica, type Refusal } from './ai.server'
 
-/*
- * The two one-shot AI requests, each answered as JSON in a fixed shape:
- *
- * - POST /api/ai/read: ORORA's read of the period on the overview, from the
- *   summaries the browser worked out (src/lib/ai/read.ts).
- * - POST /api/ai/classify: categories for a statement's purchases that ORORA
- *   hasn't seen before (src/lib/ai/sorting.ts).
- *
- * Same gate as the chat (./ai.server.ts): signed in, the ask-orora flag, the
- * daily limits. Nothing is kept or logged but the fact that a request failed.
- */
+// Same gate as the chat (./ai.server.ts). Nothing is kept or logged but the fact a request failed.
 
 const READ_PROMPT = `You write "ORORA's read": a short, warm take on one customer's spending for the period they're looking at, in ORORA, a South African money app.
 
@@ -59,20 +49,12 @@ type Deps = {
   adapter?: () => AnyTextAdapter | Promise<AnyTextAdapter>
 }
 
-/**
- * The error shape every other /api route answers with (src/lib/api.ts). A 401
- * carries why the session ended, when the server knows, so the browser can sign
- * out with the right note without asking /api/auth/session first.
- */
+/** A 401 carries why the session ended, so the browser signs out with the right note at once. */
 const refuse = (r: Refusal) =>
   json({ error: { code: r.code, message: r.message, ...(r.reason && { reason: r.reason }) } }, r.status, r.retryAfter)
 const invalid = () => refuse({ status: 400, code: 'validation_error', message: 'That request isn’t one ORORA’s AI can answer.' })
 
-/**
- * The shared steps: the gate, a valid body, the daily limit, then one model
- * call whose answer must match `output`. A failed call is a 502 with no
- * provider details.
- */
+/** The gate, a valid body, the daily limit, then one model call; a failure is a bare 502. */
 async function answer<I, O>(
   request: Request,
   deps: Deps,
@@ -85,7 +67,7 @@ async function answer<I, O>(
 ): Promise<Response> {
   if (request.method !== 'POST') return json({ error: { code: 'method_not_allowed', message: 'Use POST.' } }, 405)
   const admitted = await admit(request, { maxBodyBytes: task.maxBodyBytes, hasAdapter: Boolean(deps.adapter) })
-  if (refused(admitted)) return refuse(admitted)
+  if (isRefusal(admitted)) return refuse(admitted)
 
   let body: unknown
   try {
@@ -99,7 +81,7 @@ async function answer<I, O>(
   const limited = charge(request, admitted.user)
   if (limited) return refuse(limited)
 
-  const adapter = await (deps.adapter ?? claude)()
+  const adapter = await (deps.adapter ?? claudeAdapter)()
   const abortController = new AbortController()
   request.signal.addEventListener('abort', () => abortController.abort(), { once: true })
   try {
@@ -119,7 +101,7 @@ export function handleRead(request: Request, deps: Deps = {}): Promise<Response>
       const raw = await chat({
         adapter,
         threadId: `read-${crypto.randomUUID()}`,
-        systemPrompts: [READ_PROMPT, `Today is ${today()}.`],
+        systemPrompts: [READ_PROMPT, `Today is ${todayInSouthAfrica()}.`],
         messages: [{ role: 'user', content: JSON.stringify(input) }],
         outputSchema: readOutputSchema,
         reasoning: 'low',

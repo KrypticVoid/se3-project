@@ -1,15 +1,8 @@
 import type { Connection } from '~/lib/banking/schema'
 
-// The mock bank's memory: each customer's links to other banks, and whether
-// ORORA Bank itself is linked. MSW handlers run in the page, not the service
-// worker, so plain memory would be wiped on every reload; this lives in
-// localStorage instead. Accounts and sessions are real and live on the server
-// (src/server), not here.
+// MSW handlers run in the page, so plain memory would be wiped on reload: this lives in localStorage.
 
-/**
- * A customer's link to ORORA Bank. Missing means "never changed", and the
- * default for their account applies (./orora.ts).
- */
+/** Missing means never changed, so the account's default applies (./orora.ts). */
 export type OroraLink = {
   linked: boolean
   /** The ORORA accounts brought into the app; null means all of them. */

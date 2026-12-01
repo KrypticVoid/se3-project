@@ -16,18 +16,10 @@ import type { User } from '~/lib/auth'
 import { accountsFor, generateExternalTransactions, hash, seeded } from './bank'
 import { mockDb } from './db'
 import { currentOroraLink, ororaConnection } from './orora'
-import { apiError, LATENCY_MS, readJson, requestUser } from './utils'
+import { apiError, LATENCY_MS, readJson, requestUser } from './http'
 
-// Mock open-banking aggregator and statement reader.
-//
-// Connecting a bank is a consent flow: ORORA asks for read-only access, the
-// customer approves it on their bank's side (simulated here with a single
-// "approve" call; no banking password ever passes through ORORA), and then
-// picks which of the offered accounts to link. Consent lasts 90 days.
-//
-// ORORA Bank goes through the same steps (./orora.ts): it's listed to connect
-// while it isn't linked, its accounts can be chosen like any bank's, and it
-// can be removed. Its consent never runs out, so there's nothing to renew.
+// Consent flow: the customer approves read-only access at their bank (one simulated call here, no
+// banking password through ORORA), then picks accounts. ORORA Bank goes through the same steps.
 
 export const INSTITUTIONS: Institution[] = [
   { id: 'absa', name: 'Absa', initials: 'AB' },
@@ -42,7 +34,7 @@ export const INSTITUTIONS: Institution[] = [
 
 const DAY_MS = 86_400_000
 
-/** What the bank offers once the customer approves: an everyday account, often a card, sometimes savings. */
+/** Once approved: an everyday account, often a card, sometimes savings. */
 function offeredAccounts(connectionId: string, institution: Institution): Account[] {
   const rand = seeded(hash(`offer:${connectionId}`))
   const mask = () => String(1000 + Math.floor(rand() * 9000))
@@ -237,10 +229,7 @@ export const bankingHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  /**
-   * Statement reader. CSV and OFX are parsed for real. PDFs would need OCR,
-   * which is simulated: it returns a believable month of transactions.
-   */
+  /** CSV and OFX are parsed for real; a PDF's OCR is simulated with a believable month. */
   http.post('/api/statements', async ({ request }) => {
     await delay(LATENCY_MS * 2.5)
     const user = requestUser(request)
@@ -283,7 +272,7 @@ export const bankingHandlers = [
     rows = rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2000)
     const institution =
       INSTITUTIONS.find((i) => `${file.name} ${head}`.toLowerCase().includes(i.name.toLowerCase()))?.name ?? 'Other bank'
-    // Last four digits of an account number in the file's header lines or its name, else a stable stand-in.
+    // Last four digits from the file's header lines or its name, else a stable stand-in.
     const accountNumber = head.match(/\b\d{8,16}\b/)?.[0] ?? file.name.match(/\d{4,}/)?.[0]
     const mask = accountNumber?.slice(-4) ?? String(1000 + (hash(file.name) % 9000))
 

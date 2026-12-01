@@ -1,29 +1,40 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { FieldError } from './FieldError'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   id: string
-  label: string
+  label: ReactNode
+  /** Replaces the default label classes, to match the form's other labels. */
+  labelClassName?: string
   error?: string
-  /** A quiet line under the input, like the rules for it. The error takes its place while there is one. */
+  /** A quiet line under the input; the error takes its place while there is one. */
   hint?: ReactNode
-  /** A way forward from the error, shown just under it ("Sign in instead"). */
+  /** A way forward shown under the error ("Sign in instead"). */
   action?: ReactNode
-  /** A Show/Hide button for a password, so it can be checked before it's sent. */
+  /** A Show/Hide button, so a password can be checked before it's sent. */
   revealable?: boolean
 }
 
-/**
- * Labelled text input. Its hint or error is wired to it with aria-describedby,
- * so a screen reader reads the rule, or what to fix, with the field.
- */
-export default function Field({ id, label, error, hint, action, revealable = false, type, className = '', ...inputProps }: FieldProps) {
+/** A labelled text input, with its hint or error wired to it through aria-describedby. */
+export function Field({
+  id,
+  label,
+  labelClassName = 'text-sm font-medium text-ink',
+  error,
+  hint,
+  action,
+  revealable = false,
+  type,
+  className = '',
+  ...inputProps
+}: FieldProps) {
   const [revealed, setRevealed] = useState(false)
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
   const described = error ? errorId : hint ? hintId : null
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
+      <label htmlFor={id} className={`block ${labelClassName}`}>
         {label}
       </label>
       <div className="relative mt-1.5">
@@ -50,9 +61,7 @@ export default function Field({ id, label, error, hint, action, revealable = fal
       </div>
       {error ? (
         <>
-          <p id={errorId} className="mt-1.5 text-sm text-danger-text">
-            {error}
-          </p>
+          <FieldError id={errorId} message={error} />
           {action && <div className="mt-1 text-sm">{action}</div>}
         </>
       ) : (

@@ -4,23 +4,8 @@ import { apiRequest } from './api'
 import { authStore } from './auth-client'
 import { scrubEvent, type AnalyticsEvent, type AnalyticsEvents } from './analytics-privacy'
 
-/*
- * Product analytics with PostHog, only for visitors who say yes
- * (components/app/AnalyticsConsent.tsx, or Profile). Until then PostHog isn't
- * even downloaded, nothing is stored for it, and nothing is sent.
- *
- * With a yes, ORORA sends the named events in analytics-privacy.ts (which
- * features get used, never what's in them), page views without anything after
- * the path, and the account's id (never its name or email; the shared demo
- * account isn't identified). Everything else PostHog can collect is off in
- * code, so a setting in PostHog's dashboard can't turn it on: autocapture,
- * session recording, heatmaps, surveys, error tracking, feature flags (ORORA's
- * server decides those) and loading scripts from PostHog. Its slim build is
- * bundled with the app and downloaded only after a yes (about 55 kB gzipped);
- * error tracking would need every PostHog extension (about 70 kB more).
- *
- * The answer is kept on this device (localStorage), per browser.
- */
+// PostHog loads only after a yes: until then nothing is downloaded, stored or sent. Every
+// optional collector is off in code, so PostHog's dashboard can't switch one on.
 
 const CONSENT_KEY = 'orora:analytics'
 
@@ -38,7 +23,6 @@ function update(next: Partial<AnalyticsState>) {
   listeners.forEach((listener) => listener())
 }
 
-/** Whether analytics is on for this site, and this visitor's answer (for useSyncExternalStore). */
 export const analyticsStore = {
   subscribe(listener: () => void) {
     listeners.add(listener)
@@ -72,7 +56,6 @@ let checked = false
 let client: Promise<PostHog | null> | null = null
 const allowed = () => state.consent === 'allowed'
 
-/** Once per page load: is analytics on for this site? Starts PostHog if this visitor said yes before. */
 export function startAnalytics() {
   if (checked || typeof window === 'undefined') return
   checked = true
@@ -87,7 +70,6 @@ export function startAnalytics() {
     })
 }
 
-/** The visitor's answer, from the banner or Profile. */
 export function chooseAnalytics(consent: Consent) {
   writeConsent(consent)
   update({ consent })
@@ -113,10 +95,10 @@ export function chooseAnalytics(consent: Consent) {
   }
 }
 
-/** Who PostHog was last told about on this page: an account id, 'demo', nobody (null), or not yet checked. */
+/** An account id, 'demo', nobody (null), or not yet checked (undefined). */
 let identified: string | null | undefined
 
-/** The account id only (never the name or email); the shared demo account stays anonymous. */
+/** The account id only, never the name or email; the shared demo account stays anonymous. */
 function followAccount(posthog: PostHog) {
   if (!allowed()) return
   const auth = authStore.getSnapshot()
@@ -124,8 +106,7 @@ function followAccount(posthog: PostHog) {
   const user = auth.status === 'authenticated' ? auth.user : null
   const who = user ? (user.demo ? 'demo' : user.id) : null
   if (who === identified) return
-  // PostHog remembers who it was told about, across visits. Whenever that isn't this account
-  // (signed out, someone else signed in on this device, or leaving the demo account), start
+  // PostHog remembers who it was told about across visits. When that isn't this account, start
   // a fresh anonymous visitor, so nobody's activity is joined to someone else's.
   const known = posthog.get_property('$user_state') === 'identified' ? posthog.get_distinct_id() : null
   if ((known !== null && known !== who) || (posthog.get_property('demo') === true && who !== 'demo')) posthog.reset()
@@ -143,8 +124,7 @@ function load(): Promise<PostHog | null> {
         api_host: host,
         // The slim build has no extensions, and nothing is ever loaded from PostHog.
         disable_external_dependency_loading: true,
-        // ORORA's server decides feature flags. This also skips PostHog's remote config, so
-        // settings in its dashboard can't switch on anything below.
+        // The server decides flags; skipping remote config stops PostHog's dashboard overriding this.
         advanced_disable_flags: true,
         autocapture: false,
         capture_pageview: false,
@@ -181,13 +161,12 @@ function load(): Promise<PostHog | null> {
   return client
 }
 
-/** A named event (analytics-privacy.ts lists them and the only properties they carry). */
 export function track<E extends AnalyticsEvent>(event: E, ...[properties]: AnalyticsEvents[E] extends undefined ? [] : [AnalyticsEvents[E]]) {
   if (!allowed()) return
   void client?.then((posthog) => posthog?.capture(event, properties))
 }
 
-/** The path of the last page view sent, so a page load and the router's first navigation count once. */
+/** So a page load and the router's first navigation count once. */
 let lastPath: string | null = null
 
 function pageview(posthog: PostHog) {
@@ -196,7 +175,7 @@ function pageview(posthog: PostHog) {
   posthog.capture('$pageview')
 }
 
-/** A page view, when the path changes (never for search or filter changes). */
+/** Only when the path changes, never for search or filter changes. */
 export function trackPageview() {
   if (!allowed()) return
   void client?.then((posthog) => posthog && pageview(posthog))

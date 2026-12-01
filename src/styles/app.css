@@ -23,11 +23,7 @@
         U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/*
- * Metric-matched stand-in shown while DM Sans loads, so text keeps its width and
- * line height and nothing shifts when the web font swaps in.
- * Values measured against DM Sans: 1% wider than Arial, ascent 0.99em, descent 0.31em.
- */
+/* Metric-matched stand-in for DM Sans (1% wider than Arial), so nothing shifts when it loads. */
 @font-face {
     font-family: "DM Sans Fallback";
     src: local("Arial"), local("ArialMT");
@@ -87,36 +83,15 @@
 @custom-variant short (@media (max-height: 820px));
 /* Windows with height to spare for extras such as the site footer inside the app. */
 @custom-variant tall (@media (min-height: 1020px));
-/*
- * Phones with the browser's toolbars showing (iPhone Safari is about 664px tall,
- * an SE about 553): the compact layout trims a little height so the first screen
- * still tells its story. Never matches the large-screen layout.
- */
+/* Phones with the browser's toolbars showing (iPhone Safari is about 664px tall). */
 @custom-variant phone-short (@media (max-width: 1023.98px) and (max-height: 700px));
 
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-    /*
-     * Colour system: colour-blind safe, with a light and a dark set.
-     *
-     * Every pair below stays distinguishable under protanopia, deuteranopia and
-     * tritanopia, and every text pairing meets WCAG AA (4.5:1) on the surfaces it
-     * is used on, in both themes. Control borders meet the 3:1 non-text minimum.
-     *
-     * - Brand anchors (navy ink, indigo accent, lime highlight) differ by
-     *   lightness as well as hue, so they already hold up for colour-blind users.
-     * - Status colours avoid the red/green axis. They use Okabe–Ito hue families
-     *   (teal, amber, vermillion) spread across lightness tiers:
-     *       warning (lightest) · success (mid) · danger (darkest)
-     * - Colour is never the only signal: a status colour always comes with an
-     *   icon or a text label.
-     *
-     * Only the light values live here. The dark set overrides the same custom
-     * properties under [data-theme="dark"] further down, so every utility
-     * (bg-card, text-ink, border-border…) switches with the theme.
-     */
+    /* Colour-blind safe and WCAG AA in both themes; status hues avoid red/green (Okabe–Ito). */
+    /* Light values here; [data-theme="dark"] overrides the same properties further down. */
 
     /* Surfaces */
     --color-page: #f6f7fb;
@@ -150,29 +125,16 @@
     /* Text on the lime highlight: fixed navy in both themes. */
     --color-on-highlight: #1c2550;
 
-    /*
-     * The aurora: three soft lights in the sky above the page (mint, periwinkle,
-     * lavender). Decorative only, faint enough that text over them keeps the
-     * same contrast as on the plain page.
-     */
+    /* The aurora: decorative, faint enough that text over it keeps its contrast. */
     --color-aurora-1: rgb(110 222 189 / 0.34);
     --color-aurora-2: rgb(122 146 255 / 0.28);
     --color-aurora-3: rgb(190 160 255 / 0.28);
 
-    /*
-     * Logo mark and illustrations only. Copper vs indigo is a warm/cool pair, so
-     * the two links stay distinct under every type of colour blindness.
-     * Copper is decorative (2.4:1 on page): never use it for text or UI.
-     */
+    /* Logo and illustrations only: copper is decorative (2.4:1 on page), never text or UI. */
     --color-brand-copper: #d98b6c;
     --color-brand-indigo: #5b5bf0;
 
-    /*
-     * Category chips (CATEGORY_TINT in lib/spending/categories.ts): the
-     * illustrations' pastels lifted a step toward white, because a list repeats
-     * them row after row. Ink icons sit on top. Decorative grouping only; the
-     * category label beside each chip carries the meaning.
-     */
+    /* Category chips: illustration pastels lifted toward white, as lists repeat them row after row. */
     --color-tint-peach: #f8d7c8;
     --color-tint-powder: #dce6fa;
     --color-tint-cream: #f5ead5;
@@ -183,13 +145,7 @@
     /* Content on coloured surfaces */
     --color-on-accent: #ffffff;
 
-    /*
-     * Status. In each family:
-     *   base       fill, icon, border or chart mark (3:1 on card)
-     *   -text      text on card, -soft and -bg
-     *   -soft      opaque tint for banners and badges
-     *   -bg        translucent tint
-     */
+    /* Status: base (fills, icons, marks; 3:1), -text (text), -soft (opaque tint), -bg (translucent). */
     --color-success: #0f7b72;
     --color-success-text: #166f67;
     --color-success-soft: #e1f5f4;
@@ -206,38 +162,30 @@
     --color-danger-bg: rgb(204 90 68 / 0.1);
     --color-danger-bg-strong: rgb(204 90 68 / 0.16);
 
-    /*
-     * Charts. One soft series hue (periwinkle, 3.5:1 on card), a de-emphasis grey
-     * for context marks, faint hairlines for grid and axis, and a meter track one
-     * step off the card.
-     */
+    /* Charts: one soft series hue (3.5:1 on card), a grey for context, faint grid and axis lines. */
     --color-chart-bar: #6f83e2;
     --color-chart-bar-hover: #5468cf;
     --color-chart-muted: #c9d0e3;
     --color-chart-grid: #edf0f7;
     --color-chart-axis: #cdd4e4;
     --color-chart-track: #e9edf6;
-    /* Lines: the period in a deeper indigo than the bars, the period before in grey (validated as a pair). */
+    /* Lines: the period in deeper indigo than the bars, the period before in grey (a validated pair). */
     --color-chart-line: #4f63cc;
     --color-chart-context: #8f98ad;
-    /*
-     * The second and third lines when the chart follows several: copper and plum,
-     * the logo's warm pair and the aurora's lavender, deepened to 4:1+ on the page.
-     * Validated with the indigo as a set for every kind of colour vision.
-     */
+    /* Extra chart lines: copper and plum, 4:1+ on the page, validated with the indigo as a set. */
     --color-chart-line-2: #ad6331;
     --color-chart-line-3: #a1478f;
 
-    /*
-     * Calm type: "bold" is a semibold and "semibold" a medium, everywhere, so
-     * emphasis comes from size and space rather than weight.
-     */
+    /* Calm type: bold is a semibold and semibold a medium, so emphasis comes from size and space. */
     --font-weight-semibold: 500;
     --font-weight-bold: 600;
 
     --font-display: "Space Grotesk", "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
     --font-sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", "Fira Code", monospace;
+
+    /* text-md: 15px, between sm and base. Size only: the line height stays as it was. */
+    --text-md: 0.9375rem;
 
     /* Radius scale: controls, cards, pills. */
     --radius-control: 10px;
@@ -251,11 +199,7 @@
     --animate-settle: settle 0.32s ease-out both;
     /* Phone dialogs rise from the bottom edge (see Dialog.tsx). */
     --animate-sheet-up: sheet-up 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
-    /*
-     * The next question in a guided flow (QuickAdd) drifts in a few pixels from
-     * the side it's coming from: --step-dir is 1 going forward, -1 going back.
-     * Enter-only, so moving on is never held up by an exit.
-     */
+    /* A guided step drifts in from its side (--step-dir: 1 forward, -1 back); enter-only. */
     --animate-step-in: step-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
     @keyframes step-in {
@@ -295,11 +239,7 @@
     }
 }
 
-/*
- * Dark set: deep navy rather than black, so the brand ink carries through.
- * Same roles, re-stepped for the dark surfaces (all text pairs ≥ 4.5:1 on card,
- * page and surface; marks and control borders ≥ 3:1 on card).
- */
+/* Dark set: deep navy rather than black; text pairs stay ≥ 4.5:1, marks and borders ≥ 3:1. */
 :root[data-theme="dark"] {
     color-scheme: dark;
 
@@ -375,11 +315,7 @@
     --color-aurora-3: rgb(170 120 255 / 0.18);
 }
 
-/*
- * Forced colours flatten the chart's hues into one system colour, so when it
- * follows several lines each keeps its own dash (the first stays solid; the
- * comparison is always dashed). Keys in the legend and tooltip match.
- */
+/* Forced colours flatten the hues, so each chart line keeps its own dash (legend and tooltip match). */
 @media (forced-colors: active) {
     [data-lines="many"] .chart-slot-1 {
         stroke-dasharray: 6 3;
@@ -399,11 +335,7 @@
         color-scheme: light;
     }
 
-    /*
-     * App shell: the document never scrolls. The root layout is exactly one
-     * viewport tall and each page fits inside it; long lists and tables scroll
-     * inside their own cards instead.
-     */
+    /* App shell: the document never scrolls; long lists and tables scroll inside their own cards. */
     html,
     body {
         min-width: 320px;
@@ -681,6 +613,11 @@
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
     }
 
+    :where([data-theme="dark"]) .segmented-option:is(:has(input:checked), [aria-selected="true"]) {
+        background: color-mix(in oklab, var(--color-card) 88%, white);
+        box-shadow: inset 0 0 0 1px var(--color-border), 0 1px 2px rgb(0 0 0 / 0.3);
+    }
+
     .segmented-option:has(input:focus-visible) {
         outline: 3px solid var(--color-focus);
         outline-offset: 1px;
@@ -692,12 +629,7 @@
         pointer-events: none;
     }
 
-    /*
-     * On/off switch (components/ui/Switch.tsx). The button is a 44px tall hit
-     * area with the track inside. Off: an outlined track and a small grey
-     * thumb. On: a soft indigo track and a full indigo thumb, so the state
-     * reads from shape and place as well as colour, without a heavy fill.
-     */
+    /* On/off switch: a 44px hit area; the state reads from shape and place as well as colour. */
     .switch {
         --switch-w: 2.75rem;
         --switch-h: 1.625rem;
@@ -814,11 +746,7 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /*
-     * The signed-in app sits under an aurora: three faint lights in the sky above
-     * the page that drift very slowly and fade into the plain page by mid-screen.
-     * Nothing else carries texture, cards or heavy colour.
-     */
+    /* The signed-in app sits under a slowly drifting aurora that fades out by mid-screen. */
     .aurora {
         position: relative;
         isolation: isolate;
@@ -900,11 +828,7 @@
         }
     }
 
-    /*
-     * A button that makes its whole row clickable: an overlay covers the row (its
-     * nearest positioned ancestor) and the focus ring is drawn around the row.
-     * Other controls in the row sit above it with `relative z-10`.
-     */
+    /* Makes a whole row clickable: an overlay covers the row; other controls sit above with z-10. */
     .row-action {
         outline: none;
     }
@@ -921,12 +845,7 @@
         outline-offset: 1px;
     }
 
-    /*
-     * A small action that sits inside a line of text ("Ask about this", "Sync
-     * now", "Show all 4 notes"). On touch screens it keeps its size, so the
-     * line isn't torn open, and an invisible area around it takes the tap: at
-     * least 44 × 44 px, centred on the action. Exempt from the 44px rule below.
-     */
+    /* An action inside a line of text: on touch it keeps its size, with an invisible 44 × 44 hit area. */
     .inline-action {
         position: relative;
     }
@@ -950,12 +869,7 @@
         backdrop-filter: blur(12px);
     }
 
-    /*
-     * Dropdowns (components/ui/Select.tsx). The control comes in three looks
-     * (field, inline, quiet); the list is the same everywhere: a card that drops
-     * from the control, with the highlighted option on the surface tint and the
-     * chosen one ticked.
-     */
+    /* Dropdowns (components/ui/Select.tsx): three control looks, one list. */
     .select-trigger {
         display: flex;
         align-items: center;
@@ -1014,6 +928,19 @@
     .select-quiet:hover,
     .select-quiet[aria-expanded="true"] {
         border-color: var(--color-border-control);
+    }
+
+    /* Mouse screens: a row's chevron shows on hover or focus, so a table doesn't read as a form. */
+    @media (hover: hover) and (pointer: fine) {
+        .select-quiet .select-chevron {
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+
+        :is(tr, li):hover .select-quiet .select-chevron,
+        .select-quiet:is(:hover, :focus-visible, [aria-expanded="true"]) .select-chevron {
+            opacity: 1;
+        }
     }
 
     .select-sm {
@@ -1144,6 +1071,37 @@
     }
 }
 
+/* Scroll areas fade at an edge with more beyond (scroll-driven), so a cut-off row reads as more. */
+/* data-fade="bottom" keeps the top edge crisp under a sticky header. */
+@property --fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes scroll-edges {
+    0% {
+        --fade-top: 0px;
+        --fade-bottom: 1.75rem;
+    }
+    8% {
+        --fade-top: 1.75rem;
+    }
+    92% {
+        --fade-bottom: 1.75rem;
+    }
+    100% {
+        --fade-top: 1.75rem;
+        --fade-bottom: 0px;
+    }
+}
+
 @layer utilities {
     /* Inner scroll areas: thin, themed scrollbar that stays out of the way. */
     .scroll-area {
@@ -1153,6 +1111,18 @@
         overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: var(--color-border) transparent;
+    }
+
+    @supports (animation-timeline: scroll()) {
+        .scroll-area:not([data-page-scroller]) {
+            mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+            animation: scroll-edges linear both;
+            animation-timeline: scroll(self);
+        }
+
+        .scroll-area[data-fade='bottom'] {
+            mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-bottom)), transparent);
+        }
     }
 
     .safe-x {
@@ -1215,13 +1185,7 @@
     }
 }
 
-/*
- * Touch screens: every control is at least 44 × 44 px. Unlayered on purpose, so
- * it beats component and utility sizes (h-8 icon buttons, compact selects).
- * Links count too when they're buttons, icons or whole rows (.tap-row); an
- * .inline-action inside a sentence keeps its size and gets an invisible hit
- * area instead (above).
- */
+/* Touch screens: every control is at least 44 × 44 px. Unlayered, so it beats component sizes. */
 @media (any-pointer: coarse) {
     button:not(.inline-action),
     select,
@@ -1246,20 +1210,8 @@
     }
 }
 
-/*
- * Scrollbars on hover (mouse and trackpad screens). Every inner scroll area
- * (.scroll-area, the dropdown list, and anything with an overflow-*-auto class:
- * the transactions table, the budgets list, insights, profile columns, the
- * chart's table, the line picker) shows a thin, calm thumb while the pointer is
- * over it, while it's pressed or being dragged, and while it or something in it
- * has keyboard focus; otherwise the thumb is transparent. Its track keeps the
- * same width either way, so nothing moves when it appears. Touch screens keep
- * the browser's own overlay scrollbars. The page scroller on narrow windows is
- * left alone. Chromium and Safari draw it with ::-webkit-scrollbar, which
- * Chromium honours only while scrollbar-width and scrollbar-color stay at auto;
- * Firefox uses those two instead. Unlayered, so it beats .scroll-area's own
- * thin scrollbar and any [scrollbar-*] utility.
- */
+/* Mouse screens: inner scrollbars show on hover, press or focus, without shifting layout. */
+/* ::-webkit-scrollbar applies only while scrollbar-width/-color stay auto; Firefox uses those. */
 @media (hover: hover) and (pointer: fine) {
     :is(.scroll-area, .select-list, [class*="overflow-y-auto"], [class*="overflow-x-auto"], [class*="overflow-auto"]):not([data-page-scroller]) {
         --scroll-thumb: transparent;

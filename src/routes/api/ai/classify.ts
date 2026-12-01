@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-// Categories for a statement's new purchases, before import (src/server/ai-tasks.server.ts).
+// Categories for a statement's new purchases, before import.
 export const Route = createFileRoute('/api/ai/classify')({
   server: {
     handlers: {

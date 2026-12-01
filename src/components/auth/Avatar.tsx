@@ -3,8 +3,8 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
 }
 
-/** Initials badge for the signed-in user. Decorative: the name is always shown or labelled nearby. */
-export default function Avatar({ name, className = 'size-9 text-sm' }: { name: string; className?: string }) {
+/** Initials badge; decorative, as the name is always shown or labelled nearby. */
+export function Avatar({ name, className = 'size-9 text-sm' }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden="true"

@@ -1,9 +1,7 @@
 import { z } from 'zod'
 import { LOCALE } from './money'
 
-// Calendar dates as 'YYYY-MM-DD' strings. All arithmetic runs in UTC on
-// midnight timestamps, so server and browser agree regardless of time zone.
-
+// Dates are 'YYYY-MM-DD' strings; arithmetic runs in UTC, so server and browser agree.
 export type IsoDate = string
 export type MonthKey = string
 
@@ -17,14 +15,9 @@ export const isoDateSchema = z
   }, 'Not a real date')
 export const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM')
 
-/** Whether a form's date value is a real calendar date (a date input gives '' while it's half typed). */
 export const isIsoDate = (value: string) => isoDateSchema.safeParse(value).success
 
-/**
- * Whether a date input holds something the browser can't read as a date yet
- * (a day and month typed but no year): its value is '' either way, so only
- * the input itself can tell an unfinished date from an empty one.
- */
+// A half-typed date input's value is '' like an empty one's; only validity.badInput tells them apart.
 export const dateInputUnfinished = (input: Element | RadioNodeList | null | undefined) =>
   typeof HTMLInputElement !== 'undefined' && input instanceof HTMLInputElement && input.validity.badInput
 
@@ -75,7 +68,7 @@ export const dayOfMonth = (iso: IsoDate) => Number(iso.slice(8, 10))
 
 export const inRange = (iso: IsoDate, range: DateRange) => iso >= range.from && iso <= range.to
 
-/** Month keys from the month of `from` through the month of `to`, oldest first. */
+/** Inclusive of both ends' months, oldest first. */
 export function monthsBetween(from: IsoDate, to: IsoDate): MonthKey[] {
   const months: MonthKey[] = []
   for (let cursor = startOfMonth(from); cursor <= to; cursor = addMonths(cursor, 1)) months.push(monthKey(cursor))
@@ -83,11 +76,7 @@ export function monthsBetween(from: IsoDate, to: IsoDate): MonthKey[] {
 }
 
 const utc = { timeZone: 'UTC' } as const
-/**
- * Days are written the British way ("1 Dec 2026", "Tue 1 Dec"): same order as
- * South Africa's, but en-ZA's data pads the day ("01 Dec"), which reads like a
- * form field rather than a sentence. Months and money stay en-ZA.
- */
+// en-GB: the same order as en-ZA, whose padded day ("01 Dec") reads like a form field.
 const DAY_LOCALE = 'en-GB'
 const dayFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short' })
 const dayYearFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short', year: 'numeric' })

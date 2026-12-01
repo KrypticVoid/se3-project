@@ -37,7 +37,7 @@ function row(overrides: Partial<BudgetRow> & { budget?: Budget } = {}): BudgetRo
     remaining: limit - spent,
     daysLeft: 10,
     status: 'ok',
-    days: Array.from({ length: 20 }, (_, i) => ({ spent: i === 2 ? spent : 0, count: i === 2 ? 1 : 0 })),
+    days: Array.from({ length: 20 }, (_, i) => ({ spent: i === 2 ? spent : 0, count: i === 2 ? 1 : 0, fixed: 0 })),
     windowDays: 30,
     perDay: Math.floor((limit - spent) / 11),
     fixed: 0,
@@ -54,7 +54,7 @@ describe('budget words', () => {
     const w = budgetWords(row())
     assert.equal(w.word, `${money(200_000)} left`)
     assert.equal(w.tone, 'quiet')
-    // R 2 000 over 11 days is R 181,82: rounded down to R 181, so following it never goes over (R 182 would).
+    // R 2 000 over 11 days is R 181,82: rounded down to R 181, so following it never goes over.
     assert.equal(w.line, `About ${money(18_100)} a day for 11 days.`)
   })
 
@@ -125,7 +125,6 @@ describe('budget words', () => {
     assert.equal(under.tone, 'quiet')
     const over = budgetWords(row({ budget: trip, phase: 'ended', spent: 1_020_000, remaining: -120_000, status: 'over' }))
     assert.equal(over.word, `${money(120_000)} over`)
-    // History, not an alarm.
     assert.equal(over.tone, 'quiet')
   })
 })
@@ -344,13 +343,23 @@ describe('budget series', () => {
     assert.equal(s.steps[0]?.label, '1')
     assert.equal(s.even.at(-1), 400_000)
     assert.equal(s.even[0], Math.round(400_000 / 30))
-    // Spent so far, then nothing for the days still to come.
     assert.equal(s.values[1], 0)
     assert.equal(s.values[2], 200_000)
     assert.equal(s.values[19], 200_000)
     assert.equal(s.values[20], null)
     assert.equal(s.added[2], 200_000)
     assert.equal(s.counts[2], 1)
+  })
+
+  it('counts regular payments on their day and spreads only the rest, so paid rent sits on the line', () => {
+    const budget = monthly('home', 1_170_000)
+    const days = Array.from({ length: 1 }, () => ({ spent: 1_165_000, count: 1, fixed: 1_165_000 }))
+    const s = budgetSeries(row({ budget, spent: 1_165_000, fixed: 1_165_000, days, daysLeft: 29 }))
+    // Day 1: the rent, plus a thirtieth of the R 50 left over.
+    assert.equal(s.even[0], 1_165_000 + Math.round(5_000 / 30))
+    assert.equal(s.values[0], 1_165_000)
+    assert.ok(s.values[0]! <= s.even[0]!, 'on track, not far above the line')
+    assert.equal(s.even.at(-1), 1_170_000)
   })
 
   it('projects the day-to-day pace from today to the end, joining the line', () => {
@@ -367,7 +376,7 @@ describe('budget series', () => {
 
   it('goes week by week for a long stretch of dates, labelled with dates', () => {
     const budget: Budget = { id: 'b_long', name: 'Summer', category: 'travel', limit: 2_000_000, period: { kind: 'dates', from: '2026-11-04', to: '2027-01-31' } }
-    const days = Array.from({ length: 17 }, () => ({ spent: 10_000, count: 1 }))
+    const days = Array.from({ length: 17 }, () => ({ spent: 10_000, count: 1, fixed: 0 }))
     const s = budgetSeries(row({ budget, window: { from: '2026-11-04', to: '2027-01-31' }, windowDays: 89, days, spent: 170_000, daysLeft: 72 }))
     assert.equal(s.granularity, 'week')
     // Wed 4 Nov starts a clipped first week; Mondays after that.

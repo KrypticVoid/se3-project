@@ -149,7 +149,6 @@ describe('sanitizeMoneyTyping', () => {
     assert.deepEqual(sanitizeMoneyEdit('12,34', '1234', 3), { text: '12,34', caret: 3, filtered: false })
     // Pasting "x9y" in the middle keeps the 9 only.
     assert.deepEqual(sanitizeMoneyEdit('1x9y2', '12', 4), { text: '192', caret: 2, filtered: true })
-    // Deleting is always fine.
     assert.deepEqual(sanitizeMoneyEdit('1 34,50', '1 234,50', 2), { text: '1 34,50', caret: 2, filtered: false })
   })
 

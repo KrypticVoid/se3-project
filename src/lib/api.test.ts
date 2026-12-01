@@ -6,7 +6,6 @@ import { abortSessionRequests, ApiError, apiRequest, onSessionLost } from './api
 // apiRequest against a stubbed fetch, on paths the mock bank never answers.
 const realFetch = globalThis.fetch
 let lost: (SignOutReason | undefined)[] = []
-/** The signal the last request went out with. */
 let sentSignal: AbortSignal | null = null
 
 function answer(status: number, body: unknown) {

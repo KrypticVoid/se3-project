@@ -5,11 +5,9 @@ import type { Dashboard } from '~/lib/spending/insights'
 import { aiReadSchema, readRequest, type AiRead } from './read'
 import { sortItems, sortResponseSchema, type SortResult, type SortRow } from './sorting'
 
-// The browser's side of ORORA's read and statement sorting (the server's is
-// src/server/ai-tasks.server.ts). Both send summaries the browser worked out
-// from data only it can open; the answers aren't stored anywhere.
+// Requests carry summaries only the browser could work out; answers live in memory only.
 
-/** A small, stable fingerprint of a request, so the same data isn't read twice. */
+/** FNV-1a, so the same data isn't read twice. */
 function fingerprint(text: string) {
   let hash = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
@@ -19,14 +17,14 @@ function fingerprint(text: string) {
   return (hash >>> 0).toString(36)
 }
 
-/** Reads made in this page's memory, by account, period and data: gone on reload or sign-out. */
+/** By account, period and data: gone on reload or sign-out. */
 const reads = new Map<string, Promise<AiRead>>()
 const finished = new Map<string, AiRead>()
 const latestByPeriod = new Map<string, AiRead>()
 /** Bumped whenever the reads are forgotten, so an answer that arrives afterwards isn't kept. */
 let era = 0
 
-/** Every read and sort in flight listens to this, so turning AI off can stop them all at once. */
+/** Every read and sort listens to this, so turning AI off stops them all at once. */
 let controller = new AbortController()
 
 /** A request stopped by stopAi() fails quietly, as 'aborted', however the fetch layer reported it. */
@@ -39,18 +37,17 @@ function stoppable<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
 
 export type PreparedRead = { key: string; body: string; userId: string; period: string }
 
-/** The request for a dashboard's read, and the key it's kept under (it changes only when the summaries do). */
+/** The key changes only when the summaries do. */
 export function prepareRead(userId: string, d: Dashboard): PreparedRead {
   const body = JSON.stringify(readRequest(d))
   return { body, key: `${userId}|${d.period}|${fingerprint(body)}`, userId, period: d.period }
 }
 
-/** The read for this data if it has already arrived, so the overview can show it at once. */
+/** Already arrived, so the overview can show it at once. */
 export function readyRead(prepared: PreparedRead): AiRead | null {
   return finished.get(prepared.key) ?? null
 }
 
-/** ORORA's read of the period the dashboard shows: from memory when the data hasn't changed. */
 export function loadRead(prepared: PreparedRead): Promise<AiRead> {
   let pending = reads.get(prepared.key)
   if (!pending) {
@@ -74,10 +71,9 @@ export function loadRead(prepared: PreparedRead): Promise<AiRead> {
   return pending
 }
 
-/** The last read finished for a period, if any (Ask ORORA suggests its questions). */
+/** For Ask ORORA's suggested questions. */
 export const lastRead = (userId: string, period: string) => latestByPeriod.get(`${userId}|${period}`) ?? null
 
-/** Forget every read, e.g. when the customer turns the feature off. */
 export function forgetReads() {
   era += 1
   reads.clear()
@@ -85,25 +81,18 @@ export function forgetReads() {
   latestByPeriod.clear()
 }
 
-/**
- * Turning AI off: stop every read and sort still waiting for an answer (they
- * fail as 'aborted', which the overview and the statement dialog keep quiet
- * about) and forget the reads. Later requests get a fresh signal.
- */
+/** In-flight work fails quietly as 'aborted'; later requests get a fresh signal. */
 export function stopAi() {
   controller.abort()
   controller = new AbortController()
   forgetReads()
 }
-// Reads and sorts belong to the signed-in account: none outlive its session, not even one still on its way.
+// None outlive the session, not even a request still on its way.
 registerSignOutCleanup(() => stopAi())
 
 export type RowCategory = SortResult & { key: number }
 
-/**
- * Categories for a statement's purchases, from the model: one question per
- * distinct merchant, the answer applied to every row with that merchant.
- */
+/** One question per distinct merchant; the answer applies to every row with that merchant. */
 export async function sortWithAi(rows: SortRow[], known: MerchantHint[]): Promise<RowCategory[]> {
   if (!rows.length) return []
   const { request, rowsFor } = sortItems(rows, known)

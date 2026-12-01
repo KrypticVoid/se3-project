@@ -1,0 +1,163 @@
+import { useId, useRef, useState } from 'react'
+import { Amount } from '~/components/ui/Amount'
+import { DialogBody } from '~/components/ui/DialogBody'
+import { DialogFooter } from '~/components/ui/DialogFooter'
+import { useSafeAction } from '~/hooks/useSafeAction'
+import { useToast } from '~/hooks/useToast'
+import { useDashboard } from '~/hooks/useDashboard'
+import { useSpending } from '~/hooks/useSpending'
+import { track } from '~/lib/analytics'
+import { formatSignedMoney } from '~/lib/money'
+import { accountLabel } from '~/lib/spending/accounts'
+import { CATEGORY_LABELS, isSpendingCategory } from '~/lib/spending/categories'
+import type { DashboardTransaction } from '~/lib/spending/insights'
+import { describeSource, type RemovedOwn } from '~/lib/spending/removal'
+import { CategoryPicker } from '../CategoryPicker'
+import { showDescription } from '../show-description'
+import { transactionsWord } from '../transactions-word'
+import { GoalLine } from './GoalLine'
+import { RemoveConfirmation } from './RemoveConfirmation'
+
+type Confirming = null | 'one' | 'statement'
+
+export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransaction; onClose: () => void; onRemoved: () => void }) {
+  const d = useDashboard()
+  const actions = useSpending()
+  const { notify } = useToast()
+  const safely = useSafeAction()
+  const [confirming, setConfirming] = useState<Confirming>(null)
+  const [busy, setBusy] = useState(false)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const categoryId = useId()
+
+  const source = describeSource(t, d.accounts, d.statements)
+  const goal = t.goalId ? d.goals.find((g) => g.goal.id === t.goalId)?.goal : undefined
+  const budget = t.budgetId ? d.budgets.rows.find((b) => b.id === t.budgetId) : undefined
+  const sourceLine = source.kind === 'manual' ? `${source.label} · ${accountLabel(t.accountId, d.accounts)}` : source.label
+
+  // Close first: the page behind a modal dialog is inert, so focus can only move once it has gone.
+  const finish = () => {
+    onClose()
+    requestAnimationFrame(() => requestAnimationFrame(onRemoved))
+  }
+
+  async function removeOwn() {
+    setBusy(true)
+    let removed: RemovedOwn | null = null
+    const ok = await safely(async () => {
+      removed = await actions.removeOwnTransactions([t.id])
+    }, `Couldn’t remove ${t.merchant}. Please try again.`)
+    setBusy(false)
+    if (!ok || !removed) return
+    const undo: RemovedOwn = removed
+    track('transaction_deleted', { source: source.kind })
+    finish()
+    notify({
+      message: `Removed ${t.merchant} (${formatSignedMoney(t.amount)})`,
+      action: { label: 'Undo', onClick: () => void safely(() => actions.restoreOwnTransactions(undo)) },
+    })
+  }
+
+  async function hideFromBank(bank: string) {
+    setBusy(true)
+    const ok = await safely(
+      () => actions.hideTransactions([{ id: t.id, accountId: t.accountId, date: t.date }]),
+      `Couldn’t remove ${t.merchant}. Please try again.`,
+    )
+    setBusy(false)
+    if (!ok) return
+    track('transaction_deleted', { source: 'bank' })
+    finish()
+    notify({
+      message: `Removed ${t.merchant} from ORORA. ${bank === 'your bank' ? 'Your bank' : bank} still has it.`,
+      action: { label: 'Undo', onClick: () => void safely(() => actions.unhideTransactions([t.id])) },
+    })
+  }
+
+  async function removeStatement(statementId: string, fileName: string) {
+    setBusy(true)
+    let removed: Awaited<ReturnType<typeof actions.removeStatement>> = null
+    const ok = await safely(async () => {
+      removed = await actions.removeStatement(statementId)
+    }, `Couldn’t remove ${fileName}. Please try again.`)
+    setBusy(false)
+    if (!ok) return
+    finish()
+    const undo = removed as Awaited<ReturnType<typeof actions.removeStatement>>
+    notify({
+      message: undo ? `Removed ${fileName} and its ${transactionsWord(undo.rows.length)}` : `Removed ${fileName}`,
+      action: undo ? { label: 'Undo', onClick: () => void safely(() => actions.importStatement(undo.statement, undo.rows)) } : undefined,
+    })
+  }
+
+  const keep = () => {
+    setConfirming(null)
+    // Back to where they were: the footer's Remove button, now showing again.
+    requestAnimationFrame(() => removeRef.current?.focus())
+  }
+
+  return (
+    <>
+      <DialogBody>
+        <Amount as="p" size="display" cents={t.amount} />
+        <p className="mt-2 text-sm text-foreground-secondary">{sourceLine}</p>
+        {showDescription(t) && <p className="mt-0.5 text-sm text-foreground-muted">{t.description}</p>}
+
+        <div className="mt-7 flex flex-col gap-5">
+          {t.amount < 0 && isSpendingCategory(t.category) ? (
+            <div>
+              <label htmlFor={categoryId} className="text-sm text-foreground-secondary">
+                Category
+              </label>
+              <div className="mt-1.5">
+                <CategoryPicker transaction={t} variant="field" id={categoryId} />
+              </div>
+            </div>
+          ) : (
+            // Money in, and moves between savings and debt, aren't purchases: their category isn't a choice.
+            <p className="text-sm text-foreground-secondary">
+              Category <span className="ml-1 text-ink">{CATEGORY_LABELS[t.category]}</span>
+            </p>
+          )}
+          <GoalLine t={t} goal={goal} />
+          {budget && (
+            <p className="text-sm text-foreground-secondary">
+              Also counts toward <span className="text-ink">{budget.name}</span>
+            </p>
+          )}
+        </div>
+      </DialogBody>
+
+      <DialogFooter>
+        {confirming ? (
+          <RemoveConfirmation
+            t={t}
+            source={source}
+            whole={confirming === 'statement'}
+            busy={busy}
+            onKeep={keep}
+            onWhole={() => setConfirming('statement')}
+            onConfirm={() => {
+              if (confirming === 'statement' && source.kind === 'statement' && source.statement) {
+                void removeStatement(source.statement.id, source.statement.fileName)
+              } else if (source.kind === 'bank') {
+                void hideFromBank(source.bank)
+              } else {
+                void removeOwn()
+              }
+            }}
+          />
+        ) : (
+          <>
+            <button ref={removeRef} type="button" onClick={() => setConfirming('one')} className="btn btn-ghost mr-auto -ml-2 px-3">
+              Remove
+            </button>
+            <button type="button" onClick={onClose} className="btn btn-primary px-6">
+              Done
+            </button>
+          </>
+        )}
+      </DialogFooter>
+    </>
+  )
+}

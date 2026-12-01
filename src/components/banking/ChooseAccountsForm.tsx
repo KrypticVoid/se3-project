@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import { DialogBody } from '~/components/ui/DialogBody'
+import { DialogFooter } from '~/components/ui/DialogFooter'
+import { FormAlert } from '~/components/ui/FormAlert'
+import { linkAccounts } from '~/lib/banking/client'
+import type { Connection } from '~/lib/banking/schema'
+import { errorText } from '~/lib/error-text'
+import type { Goal } from '~/lib/spending/schema'
+import { AccountChoices } from './AccountChoices'
+import { goalsFollowing } from './bank-removal'
+import { ConfirmRemoveBankFooter } from './ConfirmRemoveBankFooter'
+import { GoalWarnings } from './GoalWarnings'
+
+export function ChooseAccountsForm({
+  connection: c,
+  initiallyOff,
+  goals,
+  onClose,
+  onSaved,
+  onRemoveBank,
+}: {
+  connection: Connection
+  initiallyOff?: string
+  goals: Goal[]
+  onClose: () => void
+  onSaved: (connection: Connection, turnedOff: string[]) => void
+  onRemoveBank: () => Promise<void>
+}) {
+  const bank = c.institutionName
+  const linked = c.linkedAccountIds
+  const [selected, setSelected] = useState(() => new Set(linked.filter((id) => id !== initiallyOff)))
+  const [removing, setRemoving] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const turningOff = linked.filter((id) => !selected.has(id))
+  const changed = turningOff.length > 0 || [...selected].some((id) => !linked.includes(id))
+  // Every account would go: that's removing the bank, so the warnings cover all of them.
+  const leaving = selected.size === 0 ? c.available.map((a) => a.id) : turningOff
+  const followed = goalsFollowing(goals, leaving)
+  const names = c.available.filter((a) => turningOff.includes(a.id)).map((a) => a.name)
+
+  async function run(task: () => Promise<void>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await task()
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+
+  const save = () =>
+    run(async () => {
+      // In the bank's own order, so the list reads the same next time.
+      const chosen = c.available.map((a) => a.id).filter((id) => selected.has(id))
+      const updated = await linkAccounts(c.id, chosen)
+      onSaved(updated, turningOff)
+      onClose()
+    })
+
+  return (
+    <>
+      <DialogBody>
+        <FormAlert message={error} />
+        <AccountChoices accounts={c.available} selected={selected} onChange={setSelected}>
+          Tick the {bank} accounts to bring into ORORA.
+        </AccountChoices>
+        <div aria-live="polite" className="mt-4">
+          {selected.size === 0 ? (
+            <p className="text-sm text-foreground-secondary">
+              To stop syncing {c.available.length === 1 ? 'it' : 'all of them'}, remove {bank} instead.{' '}
+              {!removing && (
+                <button type="button" onClick={() => setRemoving(true)} className="font-medium text-accent-text underline-offset-2 hover:underline">
+                  Remove {bank}
+                </button>
+              )}
+            </p>
+          ) : (
+            names.length > 0 && (
+              <p className="text-sm text-foreground-secondary">
+                Transactions from {names.join(' and ')} will leave ORORA. Anything you added or imported stays.
+              </p>
+            )
+          )}
+          <GoalWarnings goals={followed} accounts={c.available} />
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        {removing && selected.size === 0 ? (
+          <ConfirmRemoveBankFooter bank={bank} busy={busy} onKeep={() => setRemoving(false)} onRemove={() => void run(onRemoveBank)} />
+        ) : (
+          <>
+            <button type="button" onClick={onClose} className="btn btn-ghost px-4">
+              Cancel
+            </button>
+            <button type="button" disabled={busy || selected.size === 0 || !changed} onClick={() => void save()} className="btn btn-primary px-5">
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+          </>
+        )}
+      </DialogFooter>
+    </>
+  )
+}

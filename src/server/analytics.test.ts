@@ -3,7 +3,8 @@ import { describe, it } from 'node:test'
 import { scrubEvent, withoutQuery } from '~/lib/analytics-privacy'
 import { analyticsSetup, handleAnalytics } from './analytics.server'
 
-// Analytics: when the browser is told to use PostHog, and what may leave it.
+process.env.ORORA_TRUST_PROXY = 'true'
+
 describe('analytics', () => {
   it('is on only with a PostHog project key, and can be left out', () => {
     assert.equal(analyticsSetup({}), null)

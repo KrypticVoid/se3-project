@@ -10,11 +10,9 @@ import { accountPreferencesSchema, goalsSchema, type Envelope } from '~/lib/spen
 import { handleAuth, store } from './auth-api.server'
 import { handleBackup } from './backup-api.server'
 
-// The account backup against a throwaway SQLite database: only sealed
-// envelopes go in, saves are refused when another device saved first, and a
-// save of several settings lands whole or not at all.
 const dir = mkdtempSync(join(tmpdir(), 'orora-backup-'))
 process.env.ORORA_DATA_DIR = dir
+process.env.ORORA_TRUST_PROXY = 'true'
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 after(async () => {
   await (await store()).close()
@@ -172,6 +170,17 @@ describe('the account backup', () => {
     ]) {
       assert.equal((await backup('PUT', cookie, { body: { items } })).status, 400, JSON.stringify(items).slice(0, 80))
     }
+  })
+
+  it('refuses a save that would take the account past its backup space', async () => {
+    const big = { ...(await sealGoals('Big')), ct: 'A'.repeat(1_400_000) }
+    const { versions } = (await backup('GET', cookie, { have: '' })).body
+    const save = (names: string[]) => backup('PUT', cookie, { body: { items: names.map((name) => ({ name, baseVersion: versions[name], envelope: big })) } })
+    assert.equal((await save(['budgets', 'overrides'])).status, 200)
+    assert.equal((await save(['manual', 'statements'])).status, 200)
+    const full = await save(['preferences', 'hidden'])
+    assert.equal(full.status, 413)
+    assert.equal(full.body.error.code, 'backup_full')
   })
 
   it('keeps nothing for the shared demo account', async () => {

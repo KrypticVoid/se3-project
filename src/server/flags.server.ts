@@ -37,7 +37,15 @@ type Setup =
 
 let setup: Setup | null = null
 
+/** Starts deciding flags from `env`; resolves once the first answers can be given. */
 export function configureFlags(env: Record<string, string | undefined> = process.env): Promise<void> {
+  return startFlags(env).ready
+}
+
+/** The current setup, started with process.env if nothing has started it yet. */
+const currentSetup = () => setup ?? startFlags(process.env)
+
+function startFlags(env: Record<string, string | undefined>): Setup {
   void closeFlags()
   const key = env.POSTHOG_KEY?.trim()
   const secretKey = env.POSTHOG_SECRET_KEY?.trim()
@@ -53,7 +61,7 @@ export function configureFlags(env: Record<string, string | undefined> = process
     const provider = new PostHogServerProvider(posthog, { sendFeatureFlagEvents: false })
     setup = { source: 'posthog', posthog, ready: OpenFeature.setProviderAndWait(OPENFEATURE_DOMAIN, provider) }
     if (env.ORORA_FLAGS) console.warn('[flags] PostHog decides the flags; ORORA_FLAGS is ignored.')
-    return setup.ready
+    return setup
   }
   if (key || secretKey) console.warn('[flags] PostHog needs both POSTHOG_KEY and POSTHOG_SECRET_KEY; using ORORA_FLAGS until both are set.')
   const rules = parseFlagRules(env.ORORA_FLAGS)
@@ -64,7 +72,7 @@ export function configureFlags(env: Record<string, string | undefined> = process
     }),
   )
   setup = { source: 'environment', rules, ready: OpenFeature.setProviderAndWait(OPENFEATURE_DOMAIN, new TypedInMemoryProvider(flags)) }
-  return setup.ready
+  return setup
 }
 
 /** Stops fetching PostHog's rules; for tests, or before configuring again. */
@@ -79,8 +87,7 @@ type Who = Pick<User, 'id' | 'email' | 'demo'> | null
 /** Signed out, every flag is at its default. */
 export async function evaluateFlags(user: Who): Promise<Flags> {
   if (!user) return DEFAULT_FLAGS
-  if (!setup) void configureFlags()
-  await setup!.ready
+  await currentSetup().ready
   const client = OpenFeature.getClient(OPENFEATURE_DOMAIN)
   // Person properties PostHog's rules can match, here on the server (they're never sent).
   const context: EvaluationContext = { targetingKey: user.id, email: user.email, demo: user.demo === true }
@@ -94,8 +101,7 @@ export async function flagOn(key: FlagKey, user: Who): Promise<boolean> {
 
 /** For the health check. `ready: false` means bad keys or host, so every flag is at its default. */
 export function flagStatus(): { source: 'posthog'; ready: boolean } | { source: 'environment'; flags: Record<FlagKey, string> } {
-  if (!setup) void configureFlags()
-  const current = setup!
+  const current = currentSetup()
   if (current.source === 'posthog') return { source: 'posthog', ready: current.posthog.isLocalEvaluationReady() }
   const describe = (key: FlagKey) => {
     const on = current.rules[key]

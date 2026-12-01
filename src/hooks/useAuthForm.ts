@@ -123,13 +123,13 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
       // Only fields this form shows: a message about one it doesn't would vanish without a trace.
       const shown =
         error instanceof ApiError
-          ? Object.entries(error.fields).filter(([name, messages]) => messages?.length && form.elements.namedItem(name))
+          ? Object.entries(error.fields).flatMap(([name, messages]) => (messages?.length && form.elements.namedItem(name) ? [{ name, messages }] : []))
           : []
       if (shown.length) {
         const errors: FieldErrors = {}
-        for (const [name, messages] of shown) {
+        for (const { name, messages } of shown) {
           errors[name] = messages
-          serverErrors.current.set(name, { value: values[name], messages: messages! })
+          serverErrors.current.set(name, { value: values[name], messages })
         }
         setFieldErrors(errors)
         focusFirst(form, errors)

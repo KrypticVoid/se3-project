@@ -72,7 +72,7 @@ export function newRecoveryCode() {
       bits -= 5
     }
   }
-  return text.match(/.{4}/g)!.join('-')
+  return (text.match(/.{4}/g) ?? []).join('-')
 }
 
 /** The code's bytes, forgiving spaces, dashes, case and look-alike letters; null if it isn't a code. */

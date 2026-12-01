@@ -17,6 +17,8 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
+      // Say what happens when a value is missing (a guard, ?. or ??) instead of asserting it's there.
+      '@typescript-eslint/no-non-null-assertion': 'error',
       // A leading underscore marks an argument or binding that's unused on purpose.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
       // Money is written with non-breaking spaces (R 1 234,56) on purpose.
@@ -32,8 +34,9 @@ export default tseslint.config(
     },
   },
   {
-    // Tests read loosely shaped responses.
-    files: ['**/*.test.ts', 'src/server/*.testing.ts'],
-    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+    // Tests read loosely shaped responses, and assert a value is there before using it (a wrong guess
+    // fails the test, which is the point).
+    files: ['**/*.test.ts', '**/*.test.tsx', 'src/server/*.testing.ts', 'e2e/**'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-non-null-assertion': 'off' },
   },
 )

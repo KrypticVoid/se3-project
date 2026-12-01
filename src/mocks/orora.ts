@@ -25,7 +25,8 @@ export const ororaLinkFor = (user: Pick<User, 'createdAt' | 'demo'>, stored: Oro
 export function linkedOroraIds(link: OroraLink, accounts: Pick<Account, 'id'>[]): Set<string> {
   if (!link.linked) return new Set()
   const all = accounts.map((a) => a.id)
-  return new Set(link.linkedAccountIds ? all.filter((id) => link.linkedAccountIds!.includes(id)) : all)
+  const chosen = link.linkedAccountIds
+  return new Set(chosen ? all.filter((id) => chosen.includes(id)) : all)
 }
 
 /** Made fresh on every read so balances stay current; null while not linked. */

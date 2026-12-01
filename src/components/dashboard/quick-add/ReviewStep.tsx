@@ -37,12 +37,12 @@ export function ReviewStep({
     <>
       <Question id={questionId}>{question}</Question>
       <p className={`${ANSWERS} text-xl leading-[2.1] text-foreground-secondary sm:text-[1.3125rem] sm:leading-[1.8]`}>
-        {reviewParts(draft, ctx).map((part, i) =>
-          part.step ? (
+        {reviewParts(draft, ctx).map(({ step, ...part }, i) =>
+          step ? (
             <button
               key={i}
               type="button"
-              onClick={() => onEdit(part.step!, part.focus)}
+              onClick={() => onEdit(step, part.focus)}
               aria-label={`Change ${part.what}, ${part.text}`}
               className={ANSWER}
             >

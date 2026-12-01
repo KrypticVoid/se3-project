@@ -38,7 +38,9 @@ export async function claudeAdapter(): Promise<AnyTextAdapter> {
   const wanted = modelName()
   const model = (ANTHROPIC_MODELS as readonly string[]).includes(wanted) ? (wanted as (typeof ANTHROPIC_MODELS)[number]) : DEFAULT_MODEL
   if (model !== wanted) console.warn(`[ai] ORORA_AI_MODEL "${wanted}" isn't a known Claude model; using ${DEFAULT_MODEL}.`)
-  return createAnthropicChat(model, anthropicApiKey()!) as AnyTextAdapter
+  const key = anthropicApiKey()
+  if (!key) throw new Error('ANTHROPIC_API_KEY is not set')
+  return createAnthropicChat(model, key) as AnyTextAdapter
 }
 
 /** Room for the answer and the thinking before it, plus a fallback model where Anthropic has one. */

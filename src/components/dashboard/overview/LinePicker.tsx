@@ -181,7 +181,12 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
                         <Icon name="chevron-right" className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-open:rotate-90" />
                         A category
                       </summary>
-                      <div className="pb-1">{categories.map((id) => row(id, <CategoryIcon category={categoryOf(id)!} className="size-6" />))}</div>
+                      <div className="pb-1">
+                        {categories.map((id) => {
+                          const category = categoryOf(id)
+                          return category && row(id, <CategoryIcon category={category} className="size-6" />)
+                        })}
+                      </div>
                     </details>
                   )}
                 </fieldset>

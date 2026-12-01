@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test'
 import { importDataKey, open, seal } from '~/lib/crypto/envelope'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
-import { goalsSchema, type Envelope } from '~/lib/spending/schema'
+import { accountPreferencesSchema, goalsSchema, type Envelope } from '~/lib/spending/schema'
 import { handleAuth, store } from './auth-api.server'
 import { handleBackup } from './backup-api.server'
 
@@ -89,7 +89,7 @@ describe('the account backup', () => {
     const empty = await backup('GET', cookie, { have: '' })
     assert.equal(empty.status, 200)
     assert.equal(empty.body.enabled, true)
-    assert.deepEqual(empty.body.versions, { budgets: 0, goals: 0, overrides: 0, manual: 0, statements: 0 })
+    assert.deepEqual(empty.body.versions, { budgets: 0, goals: 0, overrides: 0, manual: 0, statements: 0, preferences: 0, hidden: 0, goalLinks: 0 })
     assert.deepEqual(empty.body.items, [])
 
     const saved = await backup('PUT', cookie, { body: { items: [{ name: 'goals', baseVersion: 0, envelope: await sealGoals('Car') }] } })
@@ -143,6 +143,19 @@ describe('the account backup', () => {
       ],
     )
     assert.equal((await backup('GET', cookie, { have: 'goals.2' })).body.versions.manual, 0, 'the first item was rolled back')
+  })
+
+  it('keeps the AI choice sealed like any other setting', async () => {
+    const ai = { on: false, read: true, sort: false, changedAt: 1_765_000_000_000 }
+    const envelope = await seal(key, userId, 'setting:preferences', { ai })
+    const saved = await backup('PUT', cookie, { body: { items: [{ name: 'preferences', baseVersion: 0, envelope }] } })
+    assert.equal(saved.status, 200)
+    assert.deepEqual(saved.body.versions, { preferences: 1 })
+    const pulled = await backup('GET', cookie, { have: 'preferences.0' })
+    const item = pulled.body.items.find((i: { name: string }) => i.name === 'preferences')
+    // The server holds only ciphertext: the choice doesn't appear in what it stored or sends back.
+    assert.ok(!JSON.stringify(await (await store()).backups(userId)).includes('changedAt'))
+    assert.deepEqual((await open(key, userId, 'setting:preferences', item.envelope, accountPreferencesSchema)).ai, ai)
   })
 
   it('takes only well-formed envelopes for known settings', async () => {

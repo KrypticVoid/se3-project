@@ -17,6 +17,17 @@ export const isoDateSchema = z
   }, 'Not a real date')
 export const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM')
 
+/** Whether a form's date value is a real calendar date (a date input gives '' while it's half typed). */
+export const isIsoDate = (value: string) => isoDateSchema.safeParse(value).success
+
+/**
+ * Whether a date input holds something the browser can't read as a date yet
+ * (a day and month typed but no year): its value is '' either way, so only
+ * the input itself can tell an unfinished date from an empty one.
+ */
+export const dateInputUnfinished = (input: Element | RadioNodeList | null | undefined) =>
+  typeof HTMLInputElement !== 'undefined' && input instanceof HTMLInputElement && input.validity.badInput
+
 export type DateRange = { from: IsoDate; to: IsoDate }
 
 const DAY_MS = 86_400_000
@@ -72,12 +83,19 @@ export function monthsBetween(from: IsoDate, to: IsoDate): MonthKey[] {
 }
 
 const utc = { timeZone: 'UTC' } as const
-const dayFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, day: 'numeric', month: 'short' })
-const dayYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, day: 'numeric', month: 'short', year: 'numeric' })
-const weekdayFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, weekday: 'short', day: 'numeric', month: 'short' })
+/**
+ * Days are written the British way ("1 Dec 2026", "Tue 1 Dec"): same order as
+ * South Africa's, but en-ZA's data pads the day ("01 Dec"), which reads like a
+ * form field rather than a sentence. Months and money stay en-ZA.
+ */
+const DAY_LOCALE = 'en-GB'
+const dayFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short' })
+const dayYearFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short', year: 'numeric' })
+const weekdayFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, weekday: 'short', day: 'numeric', month: 'short' })
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'short' })
 const monthYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'long', year: 'numeric' })
 const monthShortYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'short', year: 'numeric' })
+const monthNameFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'long' })
 
 /** 3 Nov */
 export const formatDay = (iso: IsoDate) => dayFmt.format(toDate(iso))
@@ -89,8 +107,12 @@ export const formatWeekday = (iso: IsoDate) => weekdayFmt.format(toDate(iso))
 export const formatMonthShort = (month: MonthKey) => monthFmt.format(toDate(`${month}-01`))
 /** September 2026 */
 export const formatMonthLong = (month: MonthKey) => monthYearFmt.format(toDate(`${month}-01`))
+/** Mar 2027: a month further out, where the year matters but the day would be false precision. */
+export const formatMonthYearShort = (month: MonthKey) => monthShortYearFmt.format(toDate(`${month}-01`))
+/** November: a month inside a sentence that already says the year. */
+export const formatMonthName = (month: MonthKey) => monthNameFmt.format(toDate(`${month}-01`))
 
-/** "1 – 26 Nov 2026", "Aug – Oct 2026" or "Dec 2025 – Nov 2026". */
+/** "1 Dec 2026", "1 – 26 Nov 2026", "Aug – Oct 2026" or "Dec 2025 – Nov 2026". */
 export function formatRange({ from, to }: DateRange): string {
   const sameYear = from.slice(0, 4) === to.slice(0, 4)
   const fullMonths = from === startOfMonth(from) && to === endOfMonth(to)
@@ -100,6 +122,7 @@ export function formatRange({ from, to }: DateRange): string {
       ? `${monthFmt.format(toDate(from))} – ${monthShortYearFmt.format(toDate(to))}`
       : `${monthShortYearFmt.format(toDate(from))} – ${monthShortYearFmt.format(toDate(to))}`
   }
+  if (from === to) return formatDayYear(to)
   if (monthKey(from) === monthKey(to)) return `${dayOfMonth(from)} – ${formatDayYear(to)}`
   return sameYear ? `${formatDay(from)} – ${formatDayYear(to)}` : `${formatDayYear(from)} – ${formatDayYear(to)}`
 }

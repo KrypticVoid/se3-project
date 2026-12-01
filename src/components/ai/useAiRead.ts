@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useFlag } from '~/hooks/useFlags'
 import { useSpending } from '~/hooks/useSpending'
-import { forgetReads, loadRead, prepareRead, readyRead } from '~/lib/ai/client'
+import { loadRead, prepareRead, readyRead } from '~/lib/ai/client'
 import type { AiRead } from '~/lib/ai/read'
-import { track } from '~/lib/analytics'
 import { ApiError } from '~/lib/api'
-import { setPreferences, usePreferences } from '~/lib/preferences'
 import type { Dashboard } from '~/lib/spending/insights'
+import { useAiMode } from './useAiMode'
 
 export type ReadView =
-  /** The flag is off, the server has no model, or the customer said no: the app's own notes only. */
+  /** The flag or AI mode is off, the server has no model, or the customer said no: the app's own notes only. */
   | { mode: 'hidden' }
   /** Not asked yet: offer it, and send nothing until they say yes. */
   | { mode: 'offer' }
@@ -17,20 +15,21 @@ export type ReadView =
   | { mode: 'ready'; read: AiRead }
   | { mode: 'error'; message: string }
 
-/** Errors that mean "not here", not "try again": the read just stays out of the way. */
-const QUIET = new Set(['ai_unavailable', 'feature_off', 'unauthorized'])
+/** Errors that mean "not here", not "try again": the read just stays out of the way. 'aborted': AI was just turned off. */
+const QUIET = new Set(['ai_unavailable', 'feature_off', 'unauthorized', 'aborted'])
 
 /**
  * ORORA's read of the dashboard's period, for the overview: written by Claude
- * from the period's summaries (src/lib/ai/read.ts), only once the customer has
- * turned it on. The same data is read once per visit; a change to it (a new
- * period, a budget, a sync) asks again after a short pause.
+ * from the period's summaries (src/lib/ai/read.ts), only while AI mode is on
+ * and once the customer has said yes to the read. The same data is read once
+ * per visit; a change to it (a new period, a budget, a sync) asks again after
+ * a short pause.
  */
 export function useAiRead(d: Dashboard) {
-  const enabled = useFlag('ask-orora')
-  const { aiRead } = usePreferences()
+  const { on: aiOn, read: aiRead, setRead } = useAiMode()
   const { user } = useSpending()
-  const on = enabled && aiRead === true
+  // An empty period has nothing to read: nothing is offered or sent.
+  const on = aiOn && aiRead === true && d.transactions.length > 0
   const prepared = useMemo(() => (on ? prepareRead(user.id, d) : null), [on, user.id, d])
   const [outcome, setOutcome] = useState<{ key: string; read: AiRead | null; error: ApiError | null } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -53,15 +52,16 @@ export function useAiRead(d: Dashboard) {
     }
   }, [prepared, attempt])
 
+  // Turned off: forget how the last attempt went (a stopped read), so turning it back on starts clean.
+  useEffect(() => {
+    if (!on) setOutcome(null)
+  }, [on])
+
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  const answer = useCallback((yes: boolean) => {
-    track('ai_read_answered', { choice: yes ? 'on' : 'off' })
-    if (!yes) forgetReads()
-    setPreferences({ aiRead: yes })
-  }, [])
+  const answer = useCallback((yes: boolean) => setRead(yes, 'overview'), [setRead])
 
   let view: ReadView
-  if (!enabled || aiRead === false) view = { mode: 'hidden' }
+  if (!aiOn || aiRead === false || d.transactions.length === 0) view = { mode: 'hidden' }
   else if (aiRead === null || !prepared) view = { mode: 'offer' }
   else {
     const mine = outcome?.key === prepared.key ? outcome : null

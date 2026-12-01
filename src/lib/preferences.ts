@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { DEFAULT_LINES, parseLines, type LineId } from './spending/lines'
 import { DEFAULT_PERIOD } from './spending/periods'
 import { periodSchema, type Period } from './spending/schema'
 
@@ -14,19 +15,18 @@ export type RowsPerPage = (typeof ROWS_PER_PAGE)[number]
 /**
  * `shortcuts`: the single-key N shortcut for adding a transaction (WCAG 2.1.4 needs an off switch).
  * `rowsPerPage`: the transactions table's page size, as last chosen under the table.
- * `aiRead`: ORORA's read on the overview, written by Claude from a summary of the period.
- *   Null until the customer answers the offer; nothing is sent before a yes.
- * `aiSort`: sort a statement's new purchases with AI as soon as it's read, without asking each time.
+ * `chartLines`: what the overview chart follows (all spending, food, a debt…), as last chosen in its heading.
+ *   Line ids and category keys only, never goal names or amounts.
+ * The AI choices aren't here: they're per account and follow it (src/lib/ai/mode-store.ts).
  */
 export type Preferences = {
   defaultPeriod: Period
   shortcuts: boolean
   rowsPerPage: RowsPerPage
-  aiRead: boolean | null
-  aiSort: boolean
+  chartLines: LineId[]
 }
 
-const DEFAULTS: Preferences = { defaultPeriod: DEFAULT_PERIOD, shortcuts: true, rowsPerPage: 10, aiRead: null, aiSort: false }
+const DEFAULTS: Preferences = { defaultPeriod: DEFAULT_PERIOD, shortcuts: true, rowsPerPage: 10, chartLines: [...DEFAULT_LINES] }
 const listeners = new Set<() => void>()
 let cached: Preferences | null = null
 
@@ -39,8 +39,7 @@ function read(): Preferences {
       defaultPeriod: period.success ? period.data : DEFAULTS.defaultPeriod,
       shortcuts: typeof raw.shortcuts === 'boolean' ? raw.shortcuts : DEFAULTS.shortcuts,
       rowsPerPage: ROWS_PER_PAGE.find((n) => n === raw.rowsPerPage) ?? DEFAULTS.rowsPerPage,
-      aiRead: typeof raw.aiRead === 'boolean' ? raw.aiRead : DEFAULTS.aiRead,
-      aiSort: typeof raw.aiSort === 'boolean' ? raw.aiSort : DEFAULTS.aiSort,
+      chartLines: parseLines(raw.chartLines),
     }
   } catch {
     cached = DEFAULTS

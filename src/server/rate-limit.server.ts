@@ -24,6 +24,12 @@ export const RULES = {
   registrations: { limit: 5, windowMs: 60 * MINUTE },
   /** Any auth request from one address. */
   addressRequests: { limit: 300, windowMs: 5 * MINUTE },
+  /**
+   * The quiet "still signed in?" stream and checks every open tab makes, from one
+   * address. Kept apart from addressRequests, so a room full of people on one
+   * network (or on the shared demo) can't use up the budget sign-in needs.
+   */
+  sessionWatch: { limit: 1200, windowMs: 5 * MINUTE },
   /** Ask ORORA: requests to the model for one account. A question that looks at data takes two to four. */
   chatAccount: { limit: 80, windowMs: 24 * 60 * MINUTE },
   /** Ask ORORA: requests to the model from one address, whichever account (the shared demo account included). */

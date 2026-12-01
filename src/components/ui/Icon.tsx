@@ -1,4 +1,4 @@
-import type { Category } from '~/lib/spending/categories'
+import { CATEGORY_TINT, type Category, type CategoryTint } from '~/lib/spending/categories'
 
 // One stroke icon set on a 24px grid, drawn for this app. Icons inherit
 // currentColor, so they follow text tokens in both themes.
@@ -40,7 +40,8 @@ const PATHS = {
   shopping: 'M5 8h14l-1 13H6L5 8zM9 8V6.5a3 3 0 0 1 6 0V8',
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
   bills: 'M13 2.5L5 13h6l-1 8.5L18 11h-6l1-8.5z',
-  subscriptions: 'M17 3l3 3-3 3M4 12v-2a4 4 0 0 1 4-4h12M7 21l-3-3 3-3M20 12v2a4 4 0 0 1-4 4H4',
+  // A play button inside a renewing loop: media that bills again. Not 'repeat', so the two stay apart in a list.
+  subscriptions: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16M10.5 9.5v5l4-2.5-4-2.5z',
   health: 'M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z',
   entertainment:
     'M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7zM14.5 6v2M14.5 11v2M14.5 16v2',
@@ -99,12 +100,27 @@ export function Icon({ name, className = 'size-5', title }: IconProps) {
   )
 }
 
-/** A category's icon on a soft chip, used in lists and tables. */
+/** Chip backgrounds per tint, written out whole so Tailwind finds every class. */
+const TINT_BG: Record<CategoryTint, string> = {
+  peach: 'bg-tint-peach',
+  powder: 'bg-tint-powder',
+  cream: 'bg-tint-cream',
+  mint: 'bg-tint-mint',
+  periwinkle: 'bg-tint-periwinkle',
+  pistachio: 'bg-tint-pistachio',
+  neutral: 'bg-surface',
+}
+
+/**
+ * A category's icon on a soft pastel chip, used in lists and tables. Ink
+ * strokes keep the icon legible on every tint. The label beside the chip
+ * always names the category, so the tint only groups; it never informs alone.
+ */
 export function CategoryIcon({ category, className = 'size-9' }: { category: Category; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-control bg-surface text-foreground-secondary ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-control text-ink ${TINT_BG[CATEGORY_TINT[category]]} ${className}`}
     >
       <Icon name={category} className="size-[55%]" />
     </span>

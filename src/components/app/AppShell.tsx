@@ -1,15 +1,18 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import Avatar from '~/components/auth/Avatar'
 import { SiteFooter } from '~/components/app/SiteFooter'
+import { AiModeMenuRow } from '~/components/ai/AiModeMenuRow'
 import { AskIconLink, AskNavLink } from '~/components/ai/AskOrora'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { useQuickAdd } from '~/components/dashboard/QuickAdd'
 import { Icon, type IconName } from '~/components/ui/Icon'
+import { Switch } from '~/components/ui/Switch'
 import ThemeToggle from '~/components/ui/ThemeToggle'
 import { useAuth } from '~/hooks/useAuth'
 import type { User } from '~/lib/auth'
 import { usePreferences } from '~/lib/preferences'
+import { setTheme, themeStore } from '~/lib/theme'
 
 type NavItem = { to: string; label: string; short: string; icon: IconName; exact?: boolean }
 
@@ -24,9 +27,10 @@ export const NAV_ITEMS: NavItem[] = [
 export const FRAME = 'mx-auto w-full max-w-[1500px]'
 
 /**
- * The signed-in app frame: a light masthead (logo, page links, Add, account)
- * under a faint aurora, with each page below it on the same open surface.
- * Phones swap the page links for a bottom bar with Add in the middle.
+ * The signed-in app frame: a light masthead (logo; page links and Add on one
+ * centred line; theme and account) under a faint aurora, with each page below
+ * it on the same open surface. Phones swap the page links for a bottom bar
+ * with Add in the middle.
  */
 export function AppShell({ user, children }: { user: User; children: ReactNode }) {
   return (
@@ -36,7 +40,8 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
         Skip to main content
       </a>
       <Masthead user={user} />
-      <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-clip outline-none">
+      {/* safe-x: clear of the notch in landscape (viewport-fit=cover); nothing in portrait. */}
+      <main id="main" tabIndex={-1} className="safe-x relative flex min-h-0 flex-1 flex-col overflow-clip outline-none">
         {children}
       </main>
       {/* Large screens with height to spare; phones have the bottom bar there instead. */}
@@ -47,11 +52,13 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
 }
 
 function Masthead({ user }: { user: User }) {
-  const { openQuickAdd } = useQuickAdd()
-  const { shortcuts } = usePreferences()
   return (
-    <header className="shrink-0">
-      <div className={`${FRAME} grid h-14 grid-cols-[1fr_auto] items-center gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:px-10 lg:short:h-16`}>
+    // The installed app reaches under the status bar (viewport-fit=cover): the masthead starts below it,
+    // and its sides keep clear of the notch in landscape (safe-x, with the usual gutter as the minimum).
+    <header className="shrink-0 pt-[env(safe-area-inset-top)]">
+      <div
+        className={`${FRAME} safe-x grid h-14 grid-cols-[1fr_auto] items-center gap-4 [--safe-x:1.25rem] sm:[--safe-x:1.75rem] lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:[--safe-x:2.5rem] lg:short:h-16`}
+      >
         <Link
           to="/dashboard"
           className="flex min-h-11 items-center gap-2 justify-self-start rounded-control text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl"
@@ -60,43 +67,67 @@ function Masthead({ user }: { user: User }) {
           ORORA
         </Link>
 
-        <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <Link to={item.to} activeOptions={{ exact: item.exact ?? false, includeSearch: false }} className="nav-mark">
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-            <AskNavLink />
-          </ul>
-        </nav>
+        {/* One quiet line in the middle: where to go, a hairline, then the one thing to do. */}
+        <div className="hidden items-center lg:flex">
+          <nav aria-label="Main">
+            {/* Below 1280px the links sit a little closer, so Add still has room to breathe at 1024px. */}
+            <ul className="flex items-center gap-1 max-xl:[&_.nav-mark]:px-3">
+              {NAV_ITEMS.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} activeOptions={{ exact: item.exact ?? false, includeSearch: false }} className="nav-mark">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+              <AskNavLink />
+            </ul>
+          </nav>
+          <span aria-hidden="true" className="mx-2 h-5 w-px bg-border" />
+          <AddButton />
+        </div>
 
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
-          <button
-            type="button"
-            onClick={() => openQuickAdd()}
-            className="btn btn-ink hidden min-h-10 rounded-full pr-4 pl-4 text-sm whitespace-nowrap lg:inline-flex xl:pr-3"
-            aria-keyshortcuts={shortcuts ? 'N' : undefined}
-          >
-            <Icon name="plus" className="size-4" />
-            {/* Mid-size screens show "Add"; the full name stays for screen readers. */}
-            <span className="whitespace-nowrap">
-              Add<span className="sr-only min-[1360px]:not-sr-only"> transaction</span>
-            </span>
-            {shortcuts && (
-              <kbd className="key hidden xl:inline-flex" aria-hidden="true">
-                N
-              </kbd>
-            )}
-          </button>
           <AskIconLink />
-          <ThemeToggle />
+          {/* Phones keep the masthead to Ask and the account; the theme lives in the account menu there. */}
+          <div className="hidden lg:flex">
+            <ThemeToggle />
+          </div>
           <AccountMenu user={user} />
         </div>
       </div>
     </header>
+  )
+}
+
+/**
+ * Add, at the end of the masthead's line: set like the page links (same type,
+ * 40px pill), with the phone bar's round plus as a soft indigo disc and the N
+ * key hint where there's room. An action, so it sits after the nav landmark,
+ * not in it. Hover frosts it like the avatar; the disc deepens a step.
+ */
+function AddButton() {
+  const { openQuickAdd } = useQuickAdd()
+  const { shortcuts } = usePreferences()
+  return (
+    <button
+      type="button"
+      onClick={() => openQuickAdd()}
+      aria-keyshortcuts={shortcuts ? 'N' : undefined}
+      className={`nav-mark group cursor-pointer gap-2 pl-2 text-ink hover:bg-glass active:translate-y-px ${shortcuts ? 'pr-4 xl:pr-3' : 'pr-4'}`}
+    >
+      <span className="flex size-6 items-center justify-center rounded-full bg-accent-bg text-accent-text transition-colors group-hover:bg-accent-bg-strong">
+        <Icon name="plus" className="size-4" />
+      </span>
+      {/* Named "Add a transaction" for screen readers; the key hint is for eyes only (aria-keyshortcuts carries it). */}
+      <span>
+        Add<span className="sr-only"> a transaction</span>
+      </span>
+      {shortcuts && (
+        <kbd className="key hidden text-foreground-muted xl:inline-flex" aria-hidden="true">
+          N
+        </kbd>
+      )}
+    </button>
   )
 }
 
@@ -177,12 +208,34 @@ function AccountMenu({ user }: { user: User }) {
           <Icon name="user" className="size-4.5 text-foreground-muted" />
           Profile & settings
         </Link>
+        <AiModeMenuRow />
+        <DarkModeMenuRow />
         <button type="button" className="menu-item" onClick={() => void signOut()}>
           <Icon name="logout" className="size-4.5 text-foreground-muted" />
           Sign out
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * Dark mode in the account menu, on phones, where the masthead keeps only Ask
+ * and the account. A row with its switch (the whole row toggles it), like AI
+ * mode; the menu stays open so the change shows. Large screens keep the
+ * masthead's own toggle.
+ */
+function DarkModeMenuRow() {
+  const theme = useSyncExternalStore(themeStore.subscribe, themeStore.getSnapshot, themeStore.getServerSnapshot)
+  const titleId = useId()
+  return (
+    <label className="menu-item cursor-pointer justify-between lg:hidden">
+      <span className="flex items-center gap-[0.65rem]">
+        <Icon name="moon" className="size-4.5 text-foreground-muted" />
+        <span id={titleId}>Dark mode</span>
+      </span>
+      <Switch size="sm" checked={theme === 'dark'} onChange={(dark) => setTheme(dark ? 'dark' : 'light')} labelledBy={titleId} />
+    </label>
   )
 }
 
@@ -202,7 +255,8 @@ function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="flex shrink-0 items-stretch border-t border-border-light bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      // The bar owns the bottom inset (the home indicator) and, in landscape, the side ones.
+      className="safe-x flex shrink-0 items-stretch border-t border-border-light bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       {NAV_ITEMS.slice(0, 2).map(render)}
       <div className="flex flex-1 items-center justify-center">

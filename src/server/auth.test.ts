@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { hashKey, verifyKey } from './auth.server'
+import { createHash } from 'node:crypto'
+import { currentSession, hashKey, verifyKey } from './auth.server'
 import { createLimiter } from './rate-limit.server'
 import { resetSecretsForTests } from './secret.server'
 import { sqliteStore, type UserRecord } from './store.server'
@@ -82,6 +86,8 @@ describe('accounts database (SQLite)', () => {
     recoveryHash: 'r',
     recoveryKey: wrapped,
     demo: false,
+    recoverySavedAt: null,
+    startedAt: null,
   })
 
   it('keeps emails unique, on create and on change', async () => {
@@ -97,17 +103,88 @@ describe('accounts database (SQLite)', () => {
     await s.close()
   })
 
-  it('ends sessions selectively, and with the account', async () => {
+  it('ends sessions selectively, and with the account, naming exactly the ones that ended', async () => {
     const s = await sqliteStore(':memory:')
     await s.insertUser(user('usr_a', 'a@x.test'))
-    for (const t of ['t1', 't2', 't3']) await s.insertSession({ tokenHash: t, userId: 'usr_a', deviceKey: 'd', createdAt: 1, expiresAt: 100 })
-    assert.equal(await s.countSessions('usr_a', 50), 3)
+    await s.insertUser(user('usr_b', 'b@x.test'))
+    const session = (tokenHash: string, userId: string) => s.insertSession({ tokenHash, userId, deviceKey: 'd', createdAt: 1, expiresAt: 100 })
+    for (const t of ['t1', 't2', 't3', 't4']) await session(t, 'usr_a')
+    await session('b1', 'usr_b')
+    assert.equal(await s.countSessions('usr_a', 50), 4)
     assert.equal(await s.countSessions('usr_a', 100), 0, 'expired ones don’t count')
-    assert.equal(await s.deleteSessions('usr_a', 't1'), 2)
+
+    assert.deepEqual((await s.deleteSessions('usr_a', 't1')).sort(), ['t2', 't3', 't4'])
     assert.equal((await s.session('t1'))?.userId, 'usr_a')
-    await s.deleteUser('usr_a')
-    assert.equal(await s.session('t1'), null)
+    assert.deepEqual(await s.deleteSessions('usr_a', 't1'), [], 'nothing more to end')
+    await session('t5', 'usr_a')
+    assert.deepEqual((await s.deleteSessions('usr_a')).sort(), ['t1', 't5'])
+
+    await session('t6', 'usr_a')
+    assert.deepEqual(await s.deleteUser('usr_a'), ['t6'])
+    assert.equal(await s.session('t6'), null)
     assert.equal(await s.userById('usr_a'), null)
+    assert.equal((await s.session('b1'))?.userId, 'usr_b', 'another account’s sessions stay')
     await s.close()
+  })
+
+  it('slides a session in use forward, but not for an open tab checking by itself', async () => {
+    const s = await sqliteStore(':memory:')
+    await s.insertUser(user('usr_a', 'a@x.test'))
+    const token = 'tok-' + 'x'.repeat(40)
+    const hash = createHash('sha256').update(token).digest('hex')
+    const now = Date.UTC(2026, 11, 1)
+    const day = 24 * 60 * 60 * 1000
+    await s.insertSession({ tokenHash: hash, userId: 'usr_a', deviceKey: 'd', createdAt: now - 5 * day, expiresAt: now + 25 * day })
+    const request = new Request('http://localhost/api/auth/session', { headers: { cookie: `orora_session=${token}` } })
+
+    assert.ok(await currentSession(s, request, now, { extend: false }))
+    assert.equal((await s.session(hash))?.expiresAt, now + 25 * day, 'a background check leaves it as it was')
+    assert.ok(await currentSession(s, request, now))
+    assert.equal((await s.session(hash))?.expiresAt, now + 30 * day, 'real use slides it forward')
+    await s.close()
+  })
+
+  it('adds the setup columns to an older database once, counting existing accounts as set up', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orora-store-'))
+    const file = join(dir, 'accounts.db')
+    try {
+      // The users table as the first release made it, with one account in it.
+      const { DatabaseSync } = await import('node:sqlite')
+      const old = new DatabaseSync(file)
+      old.exec(`CREATE TABLE users (
+        id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at BIGINT NOT NULL,
+        auth_hash TEXT NOT NULL, kdf_salt TEXT NOT NULL, kdf_iterations INTEGER NOT NULL, password_key TEXT NOT NULL,
+        recovery_hash TEXT NOT NULL, recovery_key TEXT NOT NULL, demo SMALLINT NOT NULL DEFAULT 0)`)
+      old
+        .prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
+        .run('usr_old', 'old@x.test', 'Old', 1_700_000_000_000, 'h', 's', 600_000, JSON.stringify(wrapped), 'r', JSON.stringify(wrapped))
+      old.close()
+
+      let s = await sqliteStore(file)
+      const existing = await s.userById('usr_old')
+      assert.equal(existing?.recoverySavedAt, 1_700_000_000_000, 'an existing account counts its code as saved')
+      assert.equal(existing?.startedAt, 1_700_000_000_000, 'and isn’t sent through the welcome')
+      assert.equal(existing?.passwordKey.iv, wrapped.iv, 'nothing else changes')
+
+      // A new account starts unset, as real NULLs (not the text "null").
+      await s.insertUser(user('usr_new', 'new@x.test'))
+      assert.equal((await s.userById('usr_new'))?.recoverySavedAt, null)
+      await s.updateUser('usr_new', { recoverySavedAt: 5, startedAt: 6 })
+      assert.deepEqual(await s.userById('usr_new').then((u) => [u?.recoverySavedAt, u?.startedAt]), [5, 6])
+      await s.updateUser('usr_new', { recoverySavedAt: null })
+      assert.equal((await s.userById('usr_new'))?.recoverySavedAt, null)
+      assert.equal((await s.userById('usr_new'))?.startedAt, 6, 'only what changed')
+      await s.close()
+
+      // Opening it again doesn't backfill a second time.
+      s = await sqliteStore(file)
+      assert.equal((await s.userById('usr_new'))?.recoverySavedAt, null)
+      await s.close()
+      const raw = new DatabaseSync(file)
+      assert.equal((raw.prepare("SELECT typeof(recovery_saved_at) AS t FROM users WHERE id = 'usr_new'").get() as { t: string }).t, 'null')
+      raw.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

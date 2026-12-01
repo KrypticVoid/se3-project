@@ -87,6 +87,12 @@
 @custom-variant short (@media (max-height: 820px));
 /* Windows with height to spare for extras such as the site footer inside the app. */
 @custom-variant tall (@media (min-height: 1020px));
+/*
+ * Phones with the browser's toolbars showing (iPhone Safari is about 664px tall,
+ * an SE about 553): the compact layout trims a little height so the first screen
+ * still tells its story. Never matches the large-screen layout.
+ */
+@custom-variant phone-short (@media (max-width: 1023.98px) and (max-height: 700px));
 
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -161,6 +167,19 @@
     --color-brand-copper: #d98b6c;
     --color-brand-indigo: #5b5bf0;
 
+    /*
+     * Category chips (CATEGORY_TINT in lib/spending/categories.ts): the
+     * illustrations' pastels lifted a step toward white, because a list repeats
+     * them row after row. Ink icons sit on top. Decorative grouping only; the
+     * category label beside each chip carries the meaning.
+     */
+    --color-tint-peach: #f8d7c8;
+    --color-tint-powder: #dce6fa;
+    --color-tint-cream: #f5ead5;
+    --color-tint-mint: #d9f2e9;
+    --color-tint-periwinkle: #d6d7f9;
+    --color-tint-pistachio: #ebf6c1;
+
     /* Content on coloured surfaces */
     --color-on-accent: #ffffff;
 
@@ -201,6 +220,13 @@
     /* Lines: the period in a deeper indigo than the bars, the period before in grey (validated as a pair). */
     --color-chart-line: #4f63cc;
     --color-chart-context: #8f98ad;
+    /*
+     * The second and third lines when the chart follows several: copper and plum,
+     * the logo's warm pair and the aurora's lavender, deepened to 4:1+ on the page.
+     * Validated with the indigo as a set for every kind of colour vision.
+     */
+    --color-chart-line-2: #ad6331;
+    --color-chart-line-3: #a1478f;
 
     /*
      * Calm type: "bold" is a semibold and "semibold" a medium, everywhere, so
@@ -225,6 +251,19 @@
     --animate-settle: settle 0.32s ease-out both;
     /* Phone dialogs rise from the bottom edge (see Dialog.tsx). */
     --animate-sheet-up: sheet-up 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
+    /*
+     * The next question in a guided flow (QuickAdd) drifts in a few pixels from
+     * the side it's coming from: --step-dir is 1 going forward, -1 going back.
+     * Enter-only, so moving on is never held up by an exit.
+     */
+    --animate-step-in: step-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+    @keyframes step-in {
+        from {
+            opacity: 0;
+            transform: translateX(calc(var(--step-dir, 1) * 10px));
+        }
+    }
 
     @keyframes sheet-up {
         from {
@@ -289,6 +328,14 @@
     --color-brand-copper: #e09477;
     --color-brand-indigo: #7373f5;
 
+    /* Category chips: the same pastels as a faint wash, so a list of them stays quiet on navy. */
+    --color-tint-peach: rgb(245 198 176 / 0.2);
+    --color-tint-powder: rgb(205 220 248 / 0.18);
+    --color-tint-cream: rgb(244 230 203 / 0.15);
+    --color-tint-mint: rgb(200 236 223 / 0.18);
+    --color-tint-periwinkle: rgb(197 198 247 / 0.2);
+    --color-tint-pistachio: rgb(227 242 166 / 0.17);
+
     --color-success: #2fb5a8;
     --color-success-text: #6fd6ca;
     --color-success-soft: #0f2a2b;
@@ -313,6 +360,8 @@
     --color-chart-track: #222b4c;
     --color-chart-line: #8193f0;
     --color-chart-context: #5a6483;
+    --color-chart-line-2: #d0804c;
+    --color-chart-line-3: #bb5f9f;
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);
@@ -324,6 +373,21 @@
     --color-aurora-1: rgb(64 220 170 / 0.2);
     --color-aurora-2: rgb(98 120 255 / 0.24);
     --color-aurora-3: rgb(170 120 255 / 0.18);
+}
+
+/*
+ * Forced colours flatten the chart's hues into one system colour, so when it
+ * follows several lines each keeps its own dash (the first stays solid; the
+ * comparison is always dashed). Keys in the legend and tooltip match.
+ */
+@media (forced-colors: active) {
+    [data-lines="many"] .chart-slot-1 {
+        stroke-dasharray: 6 3;
+    }
+
+    [data-lines="many"] .chart-slot-2 {
+        stroke-dasharray: 1.5 3.5;
+    }
 }
 
 @layer base {
@@ -405,7 +469,8 @@
         cursor: not-allowed;
     }
 
-    @media (max-width: 639px) {
+    /* Touch screens of any size (phones and tablets): 16px text, so iOS never zooms in on focus. */
+    @media (any-pointer: coarse) {
 
         input,
         textarea,
@@ -627,6 +692,116 @@
         pointer-events: none;
     }
 
+    /*
+     * On/off switch (components/ui/Switch.tsx). The button is a 44px tall hit
+     * area with the track inside. Off: an outlined track and a small grey
+     * thumb. On: a soft indigo track and a full indigo thumb, so the state
+     * reads from shape and place as well as colour, without a heavy fill.
+     */
+    .switch {
+        --switch-w: 2.75rem;
+        --switch-h: 1.625rem;
+        --switch-thumb: 1.25rem;
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: flex-end;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .switch[data-size="sm"] {
+        --switch-w: 2.25rem;
+        --switch-h: 1.375rem;
+        --switch-thumb: 1rem;
+    }
+
+    .switch-track {
+        display: inline-flex;
+        align-items: center;
+        width: var(--switch-w);
+        height: var(--switch-h);
+        padding: 2px;
+        border: 1px solid var(--color-border-control);
+        border-radius: 999px;
+        background: var(--color-surface);
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .switch-thumb {
+        width: var(--switch-thumb);
+        height: var(--switch-thumb);
+        border-radius: 999px;
+        background: var(--color-foreground-muted);
+        transform: scale(0.75);
+        transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1), background-color 0.18s ease;
+    }
+
+    .switch[aria-checked="true"] .switch-track {
+        border-color: var(--color-accent-text);
+        background: var(--color-accent-bg-strong);
+    }
+
+    .switch[aria-checked="true"] .switch-thumb {
+        background: var(--color-accent-text);
+        /* Across the track: its width less the thumb, the 2px padding each side and the 1px border each side. */
+        transform: translateX(calc(var(--switch-w) - var(--switch-thumb) - 6px));
+    }
+
+    .switch:hover:not(:disabled) .switch-track {
+        border-color: var(--color-foreground-muted);
+    }
+
+    .switch[aria-checked="true"]:hover:not(:disabled) .switch-track {
+        border-color: var(--color-accent-text);
+        background: var(--color-accent-bg-strong);
+    }
+
+    /* The ring goes round the track, not the larger hit area. */
+    .switch:focus-visible {
+        outline: none;
+    }
+
+    .switch:focus-visible .switch-track {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 2px;
+    }
+
+    .switch:disabled {
+        opacity: 0.55;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .switch-track,
+        .switch-thumb {
+            transition: none;
+        }
+    }
+
+    @media (forced-colors: active) {
+        .switch-track {
+            border-color: ButtonText;
+        }
+
+        .switch-thumb {
+            background: ButtonText;
+        }
+
+        .switch[aria-checked="true"] .switch-track {
+            border-color: Highlight;
+            background: Highlight;
+        }
+
+        .switch[aria-checked="true"] .switch-thumb {
+            background: HighlightText;
+        }
+    }
+
     /* Hairline card on the theme's surface and elevation tokens. */
     .card {
         border: 1px solid var(--color-border-light);
@@ -678,17 +853,6 @@
         .aurora::before {
             animation: none;
         }
-    }
-
-    /* The one primary action in the masthead: an ink pill, calm but unmistakable. */
-    .btn-ink {
-        border-color: var(--color-ink);
-        background: var(--color-ink);
-        color: var(--color-page);
-    }
-
-    .btn-ink:hover:not(:disabled) {
-        opacity: 0.88;
     }
 
     /* Section label: plain sentence case, quiet, with space doing the separating. */
@@ -755,6 +919,27 @@
     .row-action:focus-visible::after {
         outline: 3px solid var(--color-focus);
         outline-offset: 1px;
+    }
+
+    /*
+     * A small action that sits inside a line of text ("Ask about this", "Sync
+     * now", "Show all 4 notes"). On touch screens it keeps its size, so the
+     * line isn't torn open, and an invisible area around it takes the tap: at
+     * least 44 × 44 px, centred on the action. Exempt from the 44px rule below.
+     */
+    .inline-action {
+        position: relative;
+    }
+
+    @media (any-pointer: coarse) {
+        .inline-action::after {
+            content: "";
+            position: absolute;
+            top: min(0px, calc((100% - 44px) / 2));
+            bottom: min(0px, calc((100% - 44px) / 2));
+            left: min(0px, calc((100% - 44px) / 2));
+            right: min(0px, calc((100% - 44px) / 2));
+        }
     }
 
     /* Frosted panel for the one note that matters most. */
@@ -1033,22 +1218,93 @@
 /*
  * Touch screens: every control is at least 44 × 44 px. Unlayered on purpose, so
  * it beats component and utility sizes (h-8 icon buttons, compact selects).
+ * Links count too when they're buttons, icons or whole rows (.tap-row); an
+ * .inline-action inside a sentence keeps its size and gets an invisible hit
+ * area instead (above).
  */
 @media (any-pointer: coarse) {
-    button,
+    button:not(.inline-action),
     select,
     input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     textarea,
-    [role="button"],
+    [role="button"]:not(.inline-action),
     [role="tab"],
     [role="switch"],
     [role="option"],
-    .segmented-option {
+    .segmented-option,
+    a.btn,
+    a[aria-label]:not(.inline-action),
+    .menu-item,
+    .tap-row {
         min-height: 44px;
     }
 
-    button[aria-label],
-    [role="button"][aria-label] {
+    button[aria-label]:not(.inline-action),
+    [role="button"][aria-label]:not(.inline-action),
+    a[aria-label]:not(.inline-action) {
         min-width: 44px;
+    }
+}
+
+/*
+ * Scrollbars on hover (mouse and trackpad screens). Every inner scroll area
+ * (.scroll-area, the dropdown list, and anything with an overflow-*-auto class:
+ * the transactions table, the budgets list, insights, profile columns, the
+ * chart's table, the line picker) shows a thin, calm thumb while the pointer is
+ * over it, while it's pressed or being dragged, and while it or something in it
+ * has keyboard focus; otherwise the thumb is transparent. Its track keeps the
+ * same width either way, so nothing moves when it appears. Touch screens keep
+ * the browser's own overlay scrollbars. The page scroller on narrow windows is
+ * left alone. Chromium and Safari draw it with ::-webkit-scrollbar, which
+ * Chromium honours only while scrollbar-width and scrollbar-color stay at auto;
+ * Firefox uses those two instead. Unlayered, so it beats .scroll-area's own
+ * thin scrollbar and any [scrollbar-*] utility.
+ */
+@media (hover: hover) and (pointer: fine) {
+    :is(.scroll-area, .select-list, [class*="overflow-y-auto"], [class*="overflow-x-auto"], [class*="overflow-auto"]):not([data-page-scroller]) {
+        --scroll-thumb: transparent;
+
+        &:is(:hover, :active, :focus-visible, :has(:focus-visible)) {
+            --scroll-thumb: color-mix(in oklab, var(--color-foreground-muted) 42%, transparent);
+        }
+
+        @supports selector(::-webkit-scrollbar) {
+            scrollbar-width: auto;
+            scrollbar-color: auto;
+
+            &::-webkit-scrollbar {
+                width: 10px;
+                height: 10px;
+                background: transparent;
+            }
+
+            &::-webkit-scrollbar-track,
+            &::-webkit-scrollbar-corner {
+                background: transparent;
+            }
+
+            &::-webkit-scrollbar-button {
+                display: none;
+            }
+
+            /* A 4px thumb inside the 10px track (6px under the pointer), rounded at the ends. */
+            &::-webkit-scrollbar-thumb {
+                min-height: 32px;
+                border: 3px solid transparent;
+                border-radius: 999px;
+                background: var(--scroll-thumb) padding-box;
+            }
+
+            &::-webkit-scrollbar-thumb:hover,
+            &::-webkit-scrollbar-thumb:active {
+                border-width: 2px;
+                background-color: color-mix(in oklab, var(--color-foreground-muted) 64%, transparent);
+            }
+        }
+
+        @supports not selector(::-webkit-scrollbar) {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scroll-thumb) transparent;
+        }
     }
 }

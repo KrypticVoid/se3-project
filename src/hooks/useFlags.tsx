@@ -1,10 +1,13 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { apiRequest } from '~/lib/api'
 import { DEFAULT_FLAGS, FLAG_KEYS, flagsResponseSchema, type FlagKey, type Flags } from '~/lib/flags'
+import { registerSignOutCleanup } from '~/lib/session-reset'
 import { FlagsContext, FlagsReadyContext } from './flags-context'
 
 /** Asked once per account per page load; the server decides (src/server/flags.server.ts). */
 const answers = new Map<string, Promise<Flags>>()
+// Asked again after signing in again: the answer may have changed meanwhile.
+registerSignOutCleanup(() => answers.clear())
 
 function loadFlags(userId: string): Promise<Flags> {
   let pending = answers.get(userId)

@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
 import { Icon } from '~/components/ui/Icon'
 import Illustration from '~/components/ui/Illustration'
 import { approveConnection, linkAccounts, listInstitutions, startConnection } from '~/lib/banking/client'
-import { CONSENT_DAYS, CONSENT_SCOPES, type Connection, type Institution } from '~/lib/banking/schema'
-import { formatMoneyWhole } from '~/lib/money'
+import { CONSENT_DAYS, CONSENT_SCOPES, ORORA_INSTITUTION, type Connection, type Institution } from '~/lib/banking/schema'
+import { formatMoney } from '~/lib/money'
 import { track } from '~/lib/analytics'
+import type { Account } from '~/lib/spending/schema'
 
 type Step = 'choose' | 'consent' | 'approve' | 'accounts' | 'done'
 const STEPS: { id: Step; label: string }[] = [
@@ -33,6 +34,64 @@ export function BankBadge({ initials, className = 'size-10 text-sm' }: { initial
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong. Please try again.')
 
 /**
+ * A bank's accounts as checkboxes: which ones ORORA syncs. Used when first
+ * connecting a bank, and again later from Accounts to change the choice.
+ */
+export function AccountChoices({
+  accounts,
+  selected,
+  onChange,
+  children,
+  error,
+}: {
+  accounts: Account[]
+  selected: ReadonlySet<string>
+  onChange: (next: Set<string>) => void
+  /** The legend: what the customer is choosing. */
+  children: ReactNode
+  /** What to fix (no account chosen), under the list and read out with it. */
+  error?: string
+}) {
+  const errorId = useId()
+  return (
+    <fieldset aria-describedby={error ? errorId : undefined}>
+      <legend className="text-sm text-foreground-secondary">{children}</legend>
+      <ul className="mt-3 flex flex-col gap-2">
+        {accounts.map((account) => (
+          <li key={account.id}>
+            <label className="flex cursor-pointer items-center gap-3 rounded-control border border-border-light p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-bg">
+              <input
+                type="checkbox"
+                checked={selected.has(account.id)}
+                onChange={(e) => {
+                  const next = new Set(selected)
+                  if (e.target.checked) next.add(account.id)
+                  else next.delete(account.id)
+                  onChange(next)
+                }}
+                className="size-4 accent-[var(--color-accent)]"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-ink">{account.name}</span>
+                <span className="block text-xs text-foreground-muted">
+                  {KIND_LABELS[account.kind]} ·· {account.mask}
+                </span>
+              </span>
+              {account.balance !== null && <span className="num text-sm text-ink">{formatMoney(account.balance)}</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p id={errorId} role="alert" className="mt-2 text-sm font-medium text-danger-text">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
+/**
  * Open-banking style connection, simulated end to end: pick a bank, agree to
  * read-only access, approve it "at the bank" (no password ever entered here),
  * then choose which accounts to bring in.
@@ -54,7 +113,7 @@ export function ConnectBankDialog({
       open={open}
       onClose={onClose}
       title="Connect a bank"
-      description="Bring your other accounts into ORORA with read-only access."
+      description="Bring your accounts into ORORA with read-only access."
       size="wide"
     >
       {open && <ConnectFlow resume={resume} onClose={onClose} onConnected={onConnected} />}
@@ -93,6 +152,10 @@ function ConnectFlow({
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A step's own check: consent not given, or no account chosen. Cleared as soon as it's put right. */
+  const [needs, setNeeds] = useState<'agree' | 'accounts' | null>(null)
+  const agreeId = useId()
+  const agreeBox = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -157,6 +220,10 @@ function ConnectFlow({
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-muted" />
               <input
                 data-autofocus
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                maxLength={60}
                 className="field-input pl-9"
                 placeholder="Find your bank"
                 value={query}
@@ -218,18 +285,32 @@ function ConnectFlow({
               ))}
             </ul>
             <p className="mt-4 rounded-control bg-surface p-3 text-xs text-foreground-secondary">
-              Access lasts {CONSENT_DAYS} days, then we’ll ask you to renew it. You can disconnect at any time from Accounts.
-              Imported transactions are encrypted on this device like the rest of your data.
+              {institution.id === ORORA_INSTITUTION.id
+                ? 'It’s your own bank, so access never needs renewing.'
+                : `Access lasts ${CONSENT_DAYS} days, then we’ll ask you to renew it.`}{' '}
+              You can remove the bank at any time from Accounts. Imported transactions are encrypted on this device like the rest
+              of your data.
             </p>
             <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm text-ink">
               <input
+                ref={agreeBox}
                 type="checkbox"
                 checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
+                onChange={(e) => {
+                  setAgreed(e.target.checked)
+                  if (e.target.checked) setNeeds(null)
+                }}
+                aria-invalid={needs === 'agree' ? true : undefined}
+                aria-describedby={needs === 'agree' ? agreeId : undefined}
                 className="mt-0.5 size-4 accent-[var(--color-accent)]"
               />
               I agree to share this information with ORORA
             </label>
+            {needs === 'agree' && (
+              <p id={agreeId} className="mt-1.5 pl-6.5 text-sm font-medium text-danger-text">
+                Tick the box to agree, so ORORA can ask {institution.name} for access.
+              </p>
+            )}
           </div>
         )}
 
@@ -248,48 +329,25 @@ function ConnectFlow({
                 there, never here: ORORA doesn’t see your banking password.
               </p>
               <p className="mt-3 text-sm text-ink">
-                <span className="font-semibold">ORORA</span> wants read-only access to your accounts for {CONSENT_DAYS} days.
+                <span className="font-semibold">ORORA</span> wants read-only access to your accounts
+                {institution.id === ORORA_INSTITUTION.id ? '.' : ` for ${CONSENT_DAYS} days.`}
               </p>
             </div>
           </div>
         )}
 
         {step === 'accounts' && connection && (
-          <fieldset>
-            <legend className="text-sm text-foreground-secondary">
-              {connection.institutionName} offered these accounts. Choose the ones to bring into ORORA.
-            </legend>
-            <ul className="mt-3 flex flex-col gap-2">
-              {connection.available.map((account) => (
-                <li key={account.id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-control border border-border-light p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-bg">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(account.id)}
-                      onChange={(e) =>
-                        setSelected((prev) => {
-                          const next = new Set(prev)
-                          if (e.target.checked) next.add(account.id)
-                          else next.delete(account.id)
-                          return next
-                        })
-                      }
-                      className="size-4 accent-[var(--color-accent)]"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-ink">{account.name}</span>
-                      <span className="block text-xs text-foreground-muted">
-                        {KIND_LABELS[account.kind]} ·· {account.mask}
-                      </span>
-                    </span>
-                    {account.balance !== null && (
-                      <span className="num text-sm font-semibold text-ink">{formatMoneyWhole(account.balance)}</span>
-                    )}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+          <AccountChoices
+            accounts={connection.available}
+            selected={selected}
+            onChange={(next) => {
+              setSelected(next)
+              if (next.size) setNeeds(null)
+            }}
+            error={needs === 'accounts' ? 'Choose at least one account to bring in.' : undefined}
+          >
+            {connection.institutionName} offered these accounts. Choose the ones to bring into ORORA.
+          </AccountChoices>
         )}
 
         {step === 'done' && connection && (
@@ -312,19 +370,32 @@ function ConnectFlow({
         )}
         {step === 'consent' && (
           <>
-            <button type="button" onClick={() => setStep('choose')} className="btn btn-ghost px-4">
+            <button
+              type="button"
+              onClick={() => {
+                setStep('choose')
+                setNeeds(null)
+              }}
+              className="btn btn-ghost px-4"
+            >
               Back
             </button>
             <button
               type="button"
-              disabled={!agreed || busy}
-              onClick={() =>
+              disabled={busy}
+              onClick={() => {
+                // Said beside the box rather than a button that silently won't press.
+                if (!agreed) {
+                  setNeeds('agree')
+                  agreeBox.current?.focus()
+                  return
+                }
                 void run(async () => {
                   if (!institution) return
                   setConnection(await startConnection(institution.id))
                   setStep('approve')
                 })
-              }
+              }}
               className="btn btn-primary px-5"
             >
               {busy ? 'Contacting bank…' : `Continue to ${institution?.name ?? 'bank'}`}
@@ -357,8 +428,9 @@ function ConnectFlow({
         {step === 'accounts' && (
           <button
             type="button"
-            disabled={busy || selected.size === 0}
-            onClick={() =>
+            disabled={busy}
+            onClick={() => {
+              if (selected.size === 0) return setNeeds('accounts')
               void run(async () => {
                 if (!connection) return
                 const linked = await linkAccounts(connection.id, [...selected])
@@ -367,10 +439,10 @@ function ConnectFlow({
                 track('bank_connection_completed')
                 setStep('done')
               })
-            }
+            }}
             className="btn btn-primary px-5"
           >
-            {busy ? 'Linking…' : `Link ${selected.size} ${selected.size === 1 ? 'account' : 'accounts'}`}
+            {busy ? 'Linking…' : selected.size === 0 ? 'Link accounts' : `Link ${selected.size} ${selected.size === 1 ? 'account' : 'accounts'}`}
           </button>
         )}
         {step === 'done' && (

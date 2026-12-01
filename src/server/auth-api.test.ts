@@ -6,6 +6,8 @@ import { after, describe, it } from 'node:test'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, unwrapKey, wrapKey } from '~/lib/crypto/keys'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
 import { handleAuth, store } from './auth-api.server'
+import { closeAllStreams } from './session-events.server'
+import { readStream } from './session-stream.testing'
 
 // The whole sign-in flow against a throwaway SQLite database, the way a browser
 // drives it: keys derived here, only keys and wrapped keys sent.
@@ -13,6 +15,8 @@ const dir = mkdtempSync(join(tmpdir(), 'orora-auth-'))
 process.env.ORORA_DATA_DIR = dir
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 after(async () => {
+  // Open streams would keep the process (and node --test) running.
+  closeAllStreams()
   await (await store()).close()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -35,6 +39,24 @@ async function call(ip: string, method: string, path: string, body?: unknown, co
   const text = await response.text()
   return { status: response.status, body: text ? JSON.parse(text) : null, cookie: response.headers.get('set-cookie') }
 }
+
+/** The browser's session stream, as /api/auth/events answers it. */
+async function openEvents(ip: string, cookie?: string) {
+  const headers = new Headers({ 'cf-connecting-ip': ip, accept: 'text/event-stream' })
+  if (cookie) headers.set('cookie', cookie.split(';')[0]!)
+  const response = await handleAuth(new Request('http://localhost/api/auth/events', { headers }), 'events')
+  return { response, stream: response.status === 200 ? readStream(response) : null }
+}
+
+/** A stream that must be open: it has said 'ready'. */
+async function listening(ip: string, cookie: string) {
+  const { response, stream } = await openEvents(ip, cookie)
+  assert.equal(response.status, 200)
+  assert.equal((await stream!.next()).event, 'ready')
+  return stream!
+}
+
+const ended = (reason: string) => ({ event: 'ended', data: JSON.stringify({ reason }) })
 
 async function newAccount(ip: string, email: string, password: string) {
   const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
@@ -106,9 +128,18 @@ describe('auth API', () => {
     assert.equal(refused.status, 400)
     assert.ok(refused.body.error.fields.currentPassword)
 
-    const changed = await call(ip, 'POST', 'password', change, login.cookie!)
-    assert.deepEqual(changed.body, { ended: 1 })
-    assert.equal((await call(ip, 'GET', 'me', undefined, first.reply.cookie!)).status, 401, 'the other device is signed out')
+    const other = await listening(ip, first.reply.cookie!)
+    try {
+      const changed = await call(ip, 'POST', 'password', change, login.cookie!)
+      assert.deepEqual(changed.body, { ended: 1 })
+      assert.deepEqual(await other.next(), ended('password_changed'), 'the other device hears it at once')
+      assert.ok(await other.closes())
+    } finally {
+      await other.cancel()
+    }
+    const gone = await call(ip, 'GET', 'me', undefined, first.reply.cookie!)
+    assert.equal(gone.status, 401, 'the other device is signed out')
+    assert.equal(gone.body.error.reason, 'password_changed')
     assert.equal((await call(ip, 'GET', 'me', undefined, login.cookie!)).status, 200, 'this one stays')
     assert.equal((await call(ip, 'POST', 'login', { email: 'pass@example.test', authKey: first.keys.authKey })).status, 401)
     assert.equal((await call(ip, 'POST', 'login', { email: 'pass@example.test', authKey: next.authKey })).status, 200)
@@ -129,6 +160,7 @@ describe('auth API', () => {
     const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
     const keys = await passwordKeys('found password', kdf)
     const nextCode = await recoveryKeys(newRecoveryCode())
+    const old = await listening(ip, reply.cookie!)
     const finish = await call(ip, 'POST', 'recovery/finish', {
       email: 'forgot@example.test',
       recoveryAuthKey: recovery.authKey,
@@ -139,6 +171,17 @@ describe('auth API', () => {
       newRecoveryKey: await wrapKey(unlocked, nextCode.wrapKey, 'recovery'),
     })
     assert.equal(finish.status, 200)
+    try {
+      assert.deepEqual(await old.next(), ended('password_reset'), 'every old session hears it')
+    } finally {
+      await old.cancel()
+    }
+    const fresh = await listening(ip, finish.cookie!)
+    try {
+      assert.ok(await fresh.quiet(100), 'the session the reset started stays')
+    } finally {
+      await fresh.cancel()
+    }
     assert.equal((await call(ip, 'GET', 'me', undefined, reply.cookie!)).status, 401, 'old sessions are gone')
     assert.equal((await call(ip, 'POST', 'recovery/start', { email: 'forgot@example.test', recoveryAuthKey: recovery.authKey })).status, 400)
     const login = await call(ip, 'POST', 'login', { email: 'forgot@example.test', authKey: keys.authKey })
@@ -166,23 +209,112 @@ describe('auth API', () => {
     assert.equal((await call(ip, 'PATCH', 'me', { name: 'Mallory', email: 'm@example.test' }, login.cookie!)).body.error.code, 'demo_locked')
     assert.equal((await call(ip, 'DELETE', 'me', { authKey: keys.authKey }, login.cookie!)).status, 403)
     assert.equal((await call(ip, 'POST', 'sessions/revoke-others', undefined, login.cookie!)).status, 403)
+    // Nothing can sign the demo account out from elsewhere, so it needs no stream.
+    const events = await openEvents(ip, login.cookie!)
+    assert.equal(events.response.status, 204)
+    assert.equal(events.response.body, null)
   })
 
   it('closes an account only with the password, and signs out cleanly', async () => {
     const ip = newAddress()
     const { reply, keys } = await newAccount(ip, 'leaving@example.test', 'goodbye password')
+    const phone = await call(ip, 'POST', 'login', { email: 'leaving@example.test', authKey: keys.authKey })
     const wrong = await call(ip, 'DELETE', 'me', { authKey: Buffer.alloc(32, 2).toString('base64') }, reply.cookie!)
     assert.equal(wrong.status, 400)
     assert.ok(wrong.body.error.fields.password)
-    const closed = await call(ip, 'DELETE', 'me', { authKey: keys.authKey }, reply.cookie!)
-    assert.equal(closed.status, 204)
-    assert.match(closed.cookie!, /Max-Age=0/)
+    const elsewhere = await listening(ip, phone.cookie!)
+    const here = await listening(ip, reply.cookie!)
+    try {
+      const closed = await call(ip, 'DELETE', 'me', { authKey: keys.authKey }, reply.cookie!)
+      assert.equal(closed.status, 204)
+      assert.match(closed.cookie!, /Max-Age=0/)
+      assert.deepEqual(await elsewhere.next(), ended('account_closed'), 'the other device clears itself at once')
+      assert.ok(await here.quiet(100), 'the closing device handles itself, so it isn’t told it was closed elsewhere')
+    } finally {
+      await elsewhere.cancel()
+      await here.cancel()
+    }
+    assert.equal((await call(ip, 'GET', 'me', undefined, phone.cookie!)).body.error.reason, 'account_closed')
     assert.equal((await call(ip, 'POST', 'login', { email: 'leaving@example.test', authKey: keys.authKey })).status, 401)
 
     const again = await newAccount(ip, 'leaving@example.test', 'back again')
-    const out = await call(ip, 'POST', 'logout', undefined, again.reply.cookie!)
-    assert.equal(out.status, 204)
+    const otherTab = await listening(ip, again.reply.cookie!)
+    try {
+      const out = await call(ip, 'POST', 'logout', undefined, again.reply.cookie!)
+      assert.equal(out.status, 204)
+      assert.deepEqual(await otherTab.next(), ended('signed_out'), 'the tab holding the stream follows the sign-out')
+    } finally {
+      await otherTab.cancel()
+    }
     assert.equal((await call(ip, 'GET', 'me', undefined, again.reply.cookie!)).status, 401)
+  })
+
+  it('signs the other devices out at once, and says why on their next request', async () => {
+    const ip = newAddress()
+    const { reply: laptop, keys } = await newAccount(ip, 'two@example.test', 'two devices')
+    const phone = await call(ip, 'POST', 'login', { email: 'two@example.test', authKey: keys.authKey })
+
+    const { response, stream } = await openEvents(ip, phone.cookie!)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8')
+    assert.match(response.headers.get('cache-control')!, /no-store/)
+    assert.match(response.headers.get('cache-control')!, /no-transform/)
+    assert.equal(response.headers.get('x-accel-buffering'), 'no')
+    const mine = await listening(ip, laptop.cookie!)
+    try {
+      assert.deepEqual(await stream!.next(), { event: 'ready', data: '{}' })
+      assert.deepEqual((await call(ip, 'GET', 'session', undefined, phone.cookie!)).body, { ok: true })
+
+      const revoked = await call(ip, 'POST', 'sessions/revoke-others', undefined, laptop.cookie!)
+      assert.deepEqual(revoked.body, { ended: 1 })
+      assert.deepEqual(await stream!.next(), ended('signed_out_elsewhere'))
+      assert.ok(await stream!.closes(), 'then the server closes it')
+      assert.ok(await mine.quiet(200), 'the device that asked stays signed in, and isn’t told anything')
+    } finally {
+      await stream!.cancel()
+      await mine.cancel()
+    }
+
+    for (const path of ['me', 'session', 'events']) {
+      const after = await call(ip, 'GET', path, undefined, phone.cookie!)
+      assert.equal(after.status, 401, path)
+      assert.equal(after.body.error.code, 'unauthorized')
+      assert.equal(after.body.error.reason, 'signed_out_elsewhere', `${path} says why`)
+      assert.match(after.body.error.message, /another device/)
+    }
+    assert.equal((await call(ip, 'GET', 'session', undefined, laptop.cookie!)).status, 200)
+  })
+
+  it('lets go of a dead cookie without ending a session that just started', async () => {
+    const ip = newAddress()
+    const account = await newAccount(ip, 'cookie@example.test', 'a calm cookie')
+    const cookie = account.reply.cookie!.split(';')[0]!
+    const letGo = (c: string) =>
+      handleAuth(
+        new Request('http://localhost/api/auth/logout?ended=1', { method: 'POST', headers: { 'cf-connecting-ip': ip, cookie: c } }),
+        'logout',
+      )
+    // The cookie belongs to a live session (say another tab just signed in): leave it be.
+    const live = await letGo(cookie)
+    assert.equal(live.status, 204)
+    assert.equal(live.headers.get('set-cookie'), null)
+    assert.equal((await call(ip, 'GET', 'me', undefined, cookie)).status, 200)
+    // A cookie whose session is gone is cleared.
+    const dead = await letGo('orora_session=' + 'x'.repeat(43))
+    assert.equal(dead.status, 204)
+    assert.match(dead.headers.get('set-cookie') ?? '', /Max-Age=0|Expires=/i)
+  })
+
+  it('answers the stream and the check with a plain 401 without a session it knows', async () => {
+    const ip = newAddress()
+    for (const cookie of [undefined, `orora_session=${Buffer.alloc(32, 9).toString('base64url')}`]) {
+      for (const path of ['session', 'events']) {
+        const reply = await call(ip, 'GET', path, undefined, cookie)
+        assert.equal(reply.status, 401)
+        assert.equal(reply.body.error.code, 'unauthorized')
+        assert.equal(reply.body.error.reason, undefined, 'no reason for a session this server never ended')
+      }
+    }
   })
 
   it('uses a __Host- Secure cookie over HTTPS', async () => {
@@ -218,5 +350,88 @@ describe('auth API', () => {
       recoveryKey: { iv: 'x', ct: 'y' },
     })
     assert.equal(weak.status, 400)
+  })
+
+  it('keeps a new account’s setup on the server: the recovery code first, then the welcome', async () => {
+    const ip = newAddress()
+    const { reply, code, keys } = await newAccount(ip, 'setup@example.test', 'setting up slowly')
+    assert.deepEqual(reply.body.user.setup, { recoverySaved: false, started: false })
+    assert.deepEqual((await call(ip, 'GET', 'me', undefined, reply.cookie!)).body.user.setup, { recoverySaved: false, started: false })
+
+    const early = await call(ip, 'POST', 'setup', { step: 'started' }, reply.cookie!)
+    assert.equal(early.status, 409)
+    assert.equal(early.body.error.code, 'recovery_unsaved', 'the welcome can’t end before the code is kept')
+
+    // A code that isn't the account's current one (replaced elsewhere) is refused, and isn't counted as a guess.
+    const stale = await recoveryKeys(newRecoveryCode())
+    for (let i = 0; i < 11; i++) {
+      const refused = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: stale.authKey }, reply.cookie!)
+      assert.equal(refused.status, 409)
+      assert.equal(refused.body.error.code, 'recovery_replaced')
+    }
+    assert.equal((await call(ip, 'POST', 'login', { email: 'setup@example.test', authKey: keys.authKey })).status, 200, 'no lockout')
+
+    const saved = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: (await recoveryKeys(code)).authKey }, reply.cookie!)
+    assert.equal(saved.status, 200)
+    assert.deepEqual(saved.body.user.setup, { recoverySaved: true, started: false })
+    const started = await call(ip, 'POST', 'setup', { step: 'started' }, reply.cookie!)
+    assert.deepEqual(started.body.user.setup, { recoverySaved: true, started: true })
+    assert.deepEqual((await call(ip, 'GET', 'me', undefined, reply.cookie!)).body.user.setup, { recoverySaved: true, started: true })
+    assert.equal((await call(ip, 'POST', 'setup', { step: 'started' }, reply.cookie!)).status, 200, 'saying it twice is fine')
+
+    assert.equal((await call(ip, 'POST', 'setup', { step: 'started' })).status, 401, 'needs a session')
+    assert.equal((await call(ip, 'POST', 'setup', { step: 'finished' }, reply.cookie!)).status, 400)
+    assert.equal((await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: 'nope' }, reply.cookie!)).status, 400)
+  })
+
+  it('asks again for a new recovery code, after a rotation or a reset, but never sends anyone back through the welcome', async () => {
+    const ip = newAddress()
+    const { reply, raw, code, keys } = await newAccount(ip, 'renew@example.test', 'renewing codes')
+    await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: (await recoveryKeys(code)).authKey }, reply.cookie!)
+    await call(ip, 'POST', 'setup', { step: 'started' }, reply.cookie!)
+
+    const next = newRecoveryCode()
+    const nextKeys = await recoveryKeys(next)
+    const rotated = await call(
+      ip,
+      'POST',
+      'recovery/rotate',
+      { authKey: keys.authKey, recoveryAuthKey: nextKeys.authKey, recoveryKey: await wrapKey(raw, nextKeys.wrapKey, 'recovery') },
+      reply.cookie!,
+    )
+    assert.equal(rotated.status, 200)
+    assert.deepEqual(rotated.body.user.setup, { recoverySaved: false, started: true })
+    const old = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: (await recoveryKeys(code)).authKey }, reply.cookie!)
+    assert.equal(old.body.error.code, 'recovery_replaced', 'the old code no longer counts')
+    const confirmed = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: nextKeys.authKey }, reply.cookie!)
+    assert.deepEqual(confirmed.body.user.setup, { recoverySaved: true, started: true })
+
+    const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
+    const fresh = await passwordKeys('found it again', kdf)
+    const after = await recoveryKeys(newRecoveryCode())
+    const reset = await call(ip, 'POST', 'recovery/finish', {
+      email: 'renew@example.test',
+      recoveryAuthKey: nextKeys.authKey,
+      kdf,
+      authKey: fresh.authKey,
+      passwordKey: await wrapKey(raw, fresh.wrapKey, 'password'),
+      newRecoveryAuthKey: after.authKey,
+      newRecoveryKey: await wrapKey(raw, after.wrapKey, 'recovery'),
+    })
+    assert.equal(reset.status, 200)
+    assert.deepEqual(reset.body.user.setup, { recoverySaved: false, started: true })
+    const login = await call(ip, 'POST', 'login', { email: 'renew@example.test', authKey: fresh.authKey })
+    assert.deepEqual(login.body.user.setup, { recoverySaved: false, started: true }, 'sign-in tells the device, so it can renew the code')
+  })
+
+  it('treats the demo account as set up, whatever it’s asked', async () => {
+    const ip = newAddress()
+    const { kdf } = (await call(ip, 'POST', 'prelogin', { email: DEMO_CREDENTIALS.email })).body
+    const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
+    const login = await call(ip, 'POST', 'login', { email: DEMO_CREDENTIALS.email, authKey: keys.authKey })
+    assert.deepEqual(login.body.user.setup, { recoverySaved: true, started: true })
+    const asked = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: (await recoveryKeys(newRecoveryCode())).authKey }, login.cookie!)
+    assert.equal(asked.status, 200)
+    assert.deepEqual(asked.body.user.setup, { recoverySaved: true, started: true })
   })
 })

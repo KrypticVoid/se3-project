@@ -6,6 +6,7 @@ import { createContext } from 'react'
 import type { User } from '~/lib/auth'
 import type { SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
+import type { RemovedOwn, RemovedStatement } from '~/lib/spending/removal'
 import type { Budget, Goal, Period, Statement, Transaction } from '~/lib/spending/schema'
 import type { VaultMeta } from '~/lib/vault-db'
 
@@ -27,6 +28,12 @@ export type SpendingState = {
   /** Saved settings that couldn't be opened this time (left out rather than failing the whole dashboard). */
   lost: string[]
   backup: BackupStatus
+  /**
+   * The bank couldn't be reached on the last load. The dashboard still shows,
+   * from the device's older copy or without bank data, so what the customer
+   * added or imported is never held up by it.
+   */
+  syncError: string | null
 }
 
 type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
@@ -43,9 +50,26 @@ export type SpendingContextValue = SpendingState & {
   recategorize: (transactionId: string, category: SpendingCategory | null) => Promise<void>
   /** Add a hand-entered transaction; budgets and goals update when the dashboard reloads. */
   addTransaction: (transaction: Transaction) => Promise<void>
+  /** The undo for adding one. To remove from the list, use removeOwnTransactions (it keeps statements counted). */
   removeTransaction: (transactionId: string) => Promise<void>
   importStatement: (statement: Statement, transactions: Transaction[]) => Promise<void>
-  removeStatement: (statementId: string) => Promise<void>
+  /** Resolves with what was removed (for Undo through importStatement), or null if it was already gone. */
+  removeStatement: (statementId: string) => Promise<RemovedStatement | null>
+  /** Remove transactions the customer added or imported; resolves with what Undo needs. */
+  removeOwnTransactions: (ids: string[]) => Promise<RemovedOwn>
+  restoreOwnTransactions: (removed: RemovedOwn) => Promise<void>
+  /** Remove bank transactions from ORORA (the bank keeps them, so they're kept out by id). */
+  hideTransactions: (rows: Pick<Transaction, 'id' | 'accountId' | 'date'>[]) => Promise<void>
+  unhideTransactions: (ids: string[]) => Promise<void>
+  /** Forget removals on accounts that stopped syncing, so reconnecting brings everything back. */
+  forgetHiddenAccounts: (accountIds: string[]) => Promise<void>
+  /**
+   * Count a transaction that's already here towards a goal, instead of adding the money again.
+   * Rejects with GoalLinkError when it already counts towards another goal.
+   */
+  linkToGoal: (transactionId: string, goalId: string) => Promise<void>
+  /** Stop counting a transaction towards its goal (the undo for linkToGoal). */
+  unlinkFromGoal: (transactionId: string) => Promise<void>
 }
 
 export const SpendingContext = createContext<SpendingContextValue | null>(null)

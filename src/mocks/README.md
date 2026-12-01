@@ -1,15 +1,19 @@
 Mock **bank** API powered by [MSW](https://mswjs.io). `src/client.tsx` starts the service worker
 (`public/mockServiceWorker.js`) before hydration, so every browser `fetch` to a mocked
 route is answered here instead of the network. Sign-in is real: `/api/auth/*` has no handler
-here and goes through to the server (`src/server`), and so do the account backup (`/api/backup`), feature flags (`/api/flags`), analytics settings (`/api/analytics`) and Ask ORORA (`/api/chat`). The mock bank serves whoever is signed in
+here and goes through to the server (`src/server`), and so do the account backup (`/api/backup`), feature flags (`/api/flags`), analytics settings (`/api/analytics`), Ask ORORA (`/api/chat`), and ORORA's read and statement sorting (`/api/ai/*`). The mock bank serves whoever is signed in
 on the page.
 
 - **When it runs:** in `pnpm dev` and in production builds, because the backend is mocked. Build with
   `VITE_ENABLE_MSW=false` once a real API exists and none of this code ships.
 - **Demo account:** `demo@orora.test` / `orora-demo-1` (see `src/lib/demo.ts`), created by the
   server. The sign-in form has a "Use demo account" shortcut while mocks are on.
-- **Data:** bank connections persist in `localStorage` under `orora.mock.bank`. To start
-  fresh, clear site data or call `resetMockDb()` from `db.ts`.
+- **Data:** bank connections, and which ORORA Bank accounts are linked, persist in `localStorage`
+  under `orora.mock.bank` (per device). To start fresh, clear site data or call `resetMockDb()` from `db.ts`.
+- **ORORA Bank** (`orora.ts`) is a connection like any other (`con_orora`): its accounts can be
+  chosen, and it can be removed and connected again. The demo account and accounts created before
+  2 Dec 2026 (just after the release that made it removable) start with it linked to every ORORA
+  account; newer accounts start with no bank at all.
 - **Transactions** (`bank.ts`) are generated, not stored: a seeded generator produces the
   same history for the same user and day, with South African merchants, debit orders,
   payday on the 25th, and a few planted stories for the insights (a Netflix price rise,
@@ -21,13 +25,13 @@ Mocked endpoints (≈150 ms simulated latency; 300 ms for transactions):
 
 | Method | Path                 | Success            | Errors                                  |
 | ------ | -------------------- | ------------------ | --------------------------------------- |
-| GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future; includes linked accounts at other banks) | 400 `validation_error`, 401 `unauthorized` |
-| GET    | `/api/institutions`  | 200 `{institutions}` | 401                                    |
-| GET/POST | `/api/connections` | 200 `{connections}` / 201 `{connection}` (pending consent) | 400, 401 |
+| GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future; only linked accounts, ORORA Bank's included; empty with no bank) | 400 `validation_error`, 401 `unauthorized` |
+| GET    | `/api/institutions`  | 200 `{institutions}` (ORORA Bank first while it isn't linked) | 401          |
+| GET/POST | `/api/connections` | 200 `{connections}` (ORORA Bank first while linked) / 201 `{connection}` (pending consent) | 400, 401 |
 | POST   | `/api/connections/:id/approve` | 200 `{connection}` (simulated approval at the bank; offers accounts) | 404 |
-| PATCH  | `/api/connections/:id` | 200 `{connection}` (body `{linkedAccountIds}`) | 400, 404              |
-| POST   | `/api/connections/:id/renew` | 200 `{connection}` (another 90 days) | 404                 |
-| DELETE | `/api/connections/:id` | 204 (revoke)     | —                                        |
+| PATCH  | `/api/connections/:id` | 200 `{connection}` (body `{linkedAccountIds}`, at least one; works for `con_orora`) | 400, 404 |
+| POST   | `/api/connections/:id/renew` | 200 `{connection}` (another 90 days; `con_orora` never expires) | 404  |
+| DELETE | `/api/connections/:id` | 204 (revoke; `con_orora` unlinks ORORA Bank) | —                            |
 | POST   | `/api/statements`    | 200 `{statement}` (multipart `file`; CSV and OFX parsed for real, PDF simulated) | 400, 413, 415, 422 |
 
 Connecting a bank never asks for banking credentials: approval is simulated as the bank-side step of an

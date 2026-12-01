@@ -21,10 +21,15 @@ export class VaultLockedError extends Error {
 }
 
 export async function unlock(userId: string, raw: Uint8Array<ArrayBuffer>) {
-  unlocked = { userId, raw, key: await importDataKey(raw) }
+  // Keep a private copy: lock() zeroes what it holds, and the caller may still be
+  // using the bytes it passed in (for example, saving the device copy).
+  const own = raw.slice()
+  unlocked = { userId, raw: own, key: await importDataKey(own) }
 }
 
+/** Forget the data key. Its bytes are zeroed too (WebCrypto copied them when the key was made). */
 export function lock() {
+  unlocked?.raw.fill(0)
   unlocked = null
 }
 
@@ -66,7 +71,9 @@ export async function unlockFromDevice(userId: string, deviceKey: string): Promi
     return false
   }
   try {
-    await unlock(userId, await unwrapKey(wrapped, await importDeviceKey(deviceKey), 'device'))
+    const raw = await unwrapKey(wrapped, await importDeviceKey(deviceKey), 'device')
+    await unlock(userId, raw)
+    raw.fill(0) // unlock kept its own copy
     return true
   } catch {
     forgetOnDevice(userId)
@@ -80,4 +87,24 @@ export function forgetOnDevice(userId: string) {
   } catch {
     // Nothing stored.
   }
+}
+
+/**
+ * Remove every account's device copy. For a session found to have ended when
+ * the page opens, before it knows whose it was. Returns those accounts' ids.
+ */
+export function forgetAllOnDevice(): string[] {
+  const prefix = slot('')
+  const ids: string[] = []
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith(prefix)) continue
+      ids.push(key.slice(prefix.length))
+      localStorage.removeItem(key)
+    }
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  return ids
 }

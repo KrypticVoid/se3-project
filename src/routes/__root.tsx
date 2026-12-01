@@ -21,7 +21,10 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      // resizes-content: Android Chrome shrinks the page for the on-screen keyboard, so sheets keep their footer in view.
+      // viewport-fit=cover: the frame reaches under the notch and the home indicator, and pads itself clear of them
+      // with env(safe-area-inset-*) (the masthead, the bottom bar, sheets, toasts).
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
       { name: 'color-scheme', content: 'light dark' },
       { title: 'ORORA Bank — Spending insights' },
       {
@@ -73,8 +76,9 @@ function RootLayout() {
   // The signed-in app brings its own shell (masthead and, on phones, a bottom bar).
   if (pathname.startsWith('/dashboard')) return <Outlet />
   return (
-    // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll.
-    <div className="aurora grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden">
+    // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll. The aurora
+    // reaches under the notch and the home indicator (viewport-fit=cover); the content stays clear of them.
+    <div className="aurora safe-x grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>

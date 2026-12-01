@@ -1,13 +1,18 @@
 import type { z } from 'zod'
+import { AI_DEFAULTS } from '~/lib/ai/mode'
 import { ApiError, apiRequest } from '~/lib/api'
+import { registerSignOutCleanup } from '~/lib/session-reset'
 import { vaultDb, type StoredSetting } from '~/lib/vault-db'
 import { mergeSetting, type SettingValues } from './merge'
 import {
+  accountPreferencesSchema,
   BACKED_UP_SETTINGS,
   backupConflictSchema,
   backupPullSchema,
   backupSavedSchema,
+  goalLinksSchema,
   goalsSchema,
+  hiddenTransactionsSchema,
   manualTransactionsSchema,
   overridesSchema,
   statementsSchema,
@@ -21,7 +26,9 @@ import { openSetting, requestPersistence, sealSetting } from './sealed'
 
 /*
  * The account's backup of the customer's own settings: budgets, goals,
- * category changes, transactions they added or imported, and statements.
+ * category changes, transactions they added or imported, statements, bank
+ * transactions they removed from ORORA, transactions they count towards a goal,
+ * and the choices that follow them (AI mode).
  * It's what makes them follow the customer to another device, or come back
  * after this browser's storage is cleared.
  *
@@ -43,10 +50,26 @@ const SHAPES: { [N in BackedUpSetting]: { schema: z.ZodType<SettingValues[N]>; e
   overrides: { schema: overridesSchema, empty: () => ({}) },
   manual: { schema: manualTransactionsSchema, empty: () => [] },
   statements: { schema: statementsSchema, empty: () => [] },
+  preferences: { schema: accountPreferencesSchema, empty: () => ({ ai: AI_DEFAULTS }) },
+  hidden: { schema: hiddenTransactionsSchema, empty: () => [] },
+  goalLinks: { schema: goalLinksSchema, empty: () => ({}) },
 }
 
-/** Writes to a setting take turns on its lock, across tabs. An import writes transactions and statements together. */
-const LOCKS: Record<BackedUpSetting, string> = { budgets: 'budgets', goals: 'goals', overrides: 'overrides', manual: 'own', statements: 'own' }
+/**
+ * Writes to a setting take turns on its lock, across tabs. An import writes
+ * transactions and statements together; removed bank rows share their lock.
+ * Goal links share the goals' lock, as removing a goal drops its links too.
+ */
+const LOCKS: Record<BackedUpSetting, string> = {
+  budgets: 'budgets',
+  goals: 'goals',
+  overrides: 'overrides',
+  manual: 'own',
+  statements: 'own',
+  preferences: 'preferences',
+  hidden: 'own',
+  goalLinks: 'goals',
+}
 
 /** Accounts the server keeps no backup for (the demo account): their changes are saved on this device only. */
 const deviceOnly = new Set<string>()
@@ -60,6 +83,11 @@ export class BackupConflictError extends Error {
 }
 
 const queues = new Map<string, Promise<unknown>>()
+// Nothing queued for an ended session waits ahead of the next one.
+registerSignOutCleanup(() => {
+  deviceOnly.clear()
+  queues.clear()
+})
 function queued<T>(key: string, task: () => Promise<T>): Promise<T> {
   const locked = () =>
     typeof navigator !== 'undefined' && navigator.locks

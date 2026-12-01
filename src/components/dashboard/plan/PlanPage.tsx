@@ -192,9 +192,9 @@ export function PlanPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-7 lg:grid lg:max-h-[calc(48rem+1.5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-10 lg:overflow-hidden lg:px-10 lg:pb-6 lg:short:pb-4 xl:gap-x-14">
+      <div className="flex min-h-0 flex-1 flex-col px-5 sm:px-7 lg:grid lg:max-h-[calc(48rem+1.5rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-10 lg:overflow-hidden lg:px-10 lg:pb-6 lg:short:pb-4 xl:gap-x-14">
         {phoneDetail ? (
-          <section aria-labelledby="plan-detail-title" className="flex flex-col">
+          <section aria-labelledby="plan-detail-title" className="flex min-h-0 flex-1 flex-col">
             <Link
               to="/dashboard/budgets"
               search={(prev) => ({ ...prev, view, id: undefined })}
@@ -206,15 +206,16 @@ export function PlanPage() {
                   router.history.back()
                 }
               }}
-              className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-1 self-start rounded-control px-2 text-sm text-foreground-secondary hover:text-ink"
+              className="-ml-2 mb-3 inline-flex min-h-11 shrink-0 items-center gap-1 self-start rounded-control px-2 text-sm text-foreground-secondary hover:text-ink"
             >
               <Icon name="chevron-left" className="size-4" />
               {view === 'budgets' ? 'All budgets' : 'All goals'}
             </Link>
-            {detail(true)}
+            {/* The way back stays put; the budget or goal scrolls under it. */}
+            <div className="scroll-area min-h-0 flex-1 pb-6">{detail(true)}</div>
           </section>
         ) : (
-          <div className="flex min-w-0 flex-col lg:min-h-0">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex min-h-9 shrink-0 items-center justify-between gap-3">
               <TabList
                 idPrefix="plan"
@@ -238,7 +239,13 @@ export function PlanPage() {
               )}
             </div>
 
-            <div id="plan-panel" role="tabpanel" aria-labelledby={`plan-tab-${view}`} className="flex min-h-0 flex-1 flex-col">
+            {/* Phones: the tabs stay put and the panel scrolls; wider screens scroll the list inside it. */}
+            <div
+              id="plan-panel"
+              role="tabpanel"
+              aria-labelledby={`plan-tab-${view}`}
+              className={`flex min-h-0 flex-1 flex-col ${wide ? '' : 'scroll-area pb-6'}`}
+            >
               <Verdict sentence={view === 'budgets' ? planSentence(d) : goalSentence(d.goals, d.asOf)} />
 
               {empty ? (

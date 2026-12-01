@@ -92,4 +92,28 @@ test.describe('on a phone', () => {
     const next = await sheet.getByRole('button', { name: 'Next' }).boundingBox()
     expect((next?.y ?? screen) + (next?.height ?? 0), 'Next sits above the keyboard').toBeLessThanOrEqual(screen - KEYBOARD)
   })
+
+  test('pages with tabs keep their title and tabs in place while the content scrolls', async ({ page }) => {
+    // A small phone, so the overview's summary is taller than the room under its tabs.
+    await page.setViewportSize({ width: 375, height: 600 })
+    await signInAsDemo(page)
+    const title = page.getByRole('heading', { level: 1 })
+    const tabs = page.getByRole('tablist', { name: 'Overview' })
+    const before = [(await title.boundingBox())?.y, (await tabs.boundingBox())?.y]
+
+    await page.getByRole('tabpanel', { name: 'Summary' }).hover()
+    await page.mouse.wheel(0, 600)
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('[role="tabpanel"]:not([hidden])')?.parentElement?.scrollTop ?? 0))
+      .toBeGreaterThan(0)
+    expect([(await title.boundingBox())?.y, (await tabs.boundingBox())?.y]).toEqual(before)
+  })
+
+  test('held sideways, a page with tabs scrolls as one column, so its content has room', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await signInAsDemo(page)
+    const panel = page.getByRole('tabpanel', { name: 'Summary' })
+    const area = await panel.evaluate((el) => el.parentElement?.clientHeight ?? 0)
+    expect(area, 'the content area is as tall as its content, not squeezed under the title').toBeGreaterThan(200)
+  })
 })

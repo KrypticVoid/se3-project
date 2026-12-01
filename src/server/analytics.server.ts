@@ -19,9 +19,9 @@ export function analyticsSetup(env: Record<string, string | undefined> = process
 }
 
 /** GET /api/analytics: { analytics: { token, host } } or { analytics: null }. */
-export function handleAnalytics(request: Request): Response {
+export async function handleAnalytics(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' })
-  const wait = limiter.take(`analytics|${clientIp(request)}`, RULES.addressRequests)
+  const wait = await limiter.take(`analytics|${clientIp(request)}`, RULES.addressRequests)
   if (wait) {
     headers.set('Retry-After', String(wait))
     return Response.json({ error: { code: 'rate_limited', message: 'Too many requests. Please try again shortly.' } }, { status: 429, headers })

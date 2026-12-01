@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { createHash } from 'node:crypto'
 import { currentSession, hashKey, verifyKey } from './auth.server'
-import { createLimiter } from './rate-limit.server'
+import { memoryLimiter } from './rate-limit.server'
+import { limiterContract } from './rate-limit.testing'
 import { resetSecretsForTests } from './secret.server'
 import { sqliteStore, type UserRecord } from './store.server'
 
@@ -50,26 +51,8 @@ describe('key hashes', () => {
   })
 })
 
-describe('rate limiter', () => {
-  it('blocks after the limit until the window passes', () => {
-    const limiter = createLimiter()
-    const rule = { limit: 2, windowMs: 1_000 }
-    assert.equal(limiter.take('k', rule, 0), null)
-    assert.equal(limiter.take('k', rule, 10), null)
-    assert.equal(limiter.take('k', rule, 20), 1)
-    assert.equal(limiter.take('k', rule, 1_000), null, 'a new window')
-  })
-
-  it('counts only failures where asked, and forgets them on success', () => {
-    const limiter = createLimiter()
-    const rule = { limit: 2, windowMs: 60_000 }
-    limiter.fail('a', rule, 0)
-    assert.equal(limiter.blocked('a', rule, 1), null)
-    limiter.fail('a', rule, 2)
-    assert.equal(limiter.blocked('a', rule, 3), 60)
-    limiter.clear('a')
-    assert.equal(limiter.blocked('a', rule, 4), null)
-  })
+describe('rate limiter (memory)', () => {
+  limiterContract(async () => memoryLimiter())
 })
 
 describe('accounts database (SQLite)', () => {

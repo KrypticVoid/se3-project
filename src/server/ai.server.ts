@@ -89,11 +89,12 @@ export async function admit(
 export const isRefusal = (result: unknown): result is Refusal => typeof result === 'object' && result !== null && 'status' in result && 'code' in result
 
 /** Count one request to the model against the daily limits; a refusal when one is used up. */
-export function charge(request: Request, user: User): Refusal | null {
+export async function charge(request: Request, user: User): Promise<Refusal | null> {
+  // In turn, so a request one limit refuses isn't counted against the next.
   const wait =
-    limiter.take(`chat|address|${clientIp(request)}`, RULES.chatAddress) ??
-    (user.demo ? null : limiter.take(`chat|account|${user.id}`, RULES.chatAccount)) ??
-    limiter.take('chat|server', serverRule())
+    (await limiter.take(`chat|address|${clientIp(request)}`, RULES.chatAddress)) ??
+    (user.demo ? null : await limiter.take(`chat|account|${user.id}`, RULES.chatAccount)) ??
+    (await limiter.take('chat|server', serverRule()))
   return wait === null ? null : { status: 429, code: 'rate_limited', message: 'ORORA’s AI has answered a lot today. Try again later.', retryAfter: wait }
 }
 

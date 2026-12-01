@@ -1,7 +1,10 @@
 import '@tanstack/react-start/server-only'
+import { accountStore } from './store.server'
 
-// In memory, which suits one server (the free plan runs one); several would need a shared store.
-// Per account-and-address limits stop guessing without letting one address lock someone out.
+// Fixed windows per key. With Postgres, every instance counts in one table (rate-limit.postgres.server.ts),
+// so several servers share one limit and a restart or deploy forgets nothing. With SQLite (one server,
+// one disk) they're kept in memory. Per account-and-address limits stop guessing without letting one
+// address lock someone out. See docs/adr/0002-shared-rate-limits.md.
 
 export type Rule = { limit: number; windowMs: number }
 
@@ -31,9 +34,24 @@ export const RULES = {
   backupAddressBytes: { limit: 64 * 1024 * 1024, windowMs: 24 * 60 * MINUTE },
 } satisfies Record<string, Rule>
 
+/** The same four operations whether the counts live in memory or in Postgres. */
+export interface Limiter {
+  /** Counts `cost` against the limit, or returns the seconds to wait when it doesn't fit (counting nothing). */
+  take(key: string, rule: Rule, now?: number, cost?: number): Promise<number | null>
+  /** Seconds to wait if the limit is used up, without counting anything. */
+  blocked(key: string, rule: Rule, now?: number): Promise<number | null>
+  /** Counts one failure (for limits that only count failures). */
+  fail(key: string, rule: Rule, now?: number): Promise<void>
+  clear(key: string): Promise<void>
+}
+
+/** Seconds until a window that ends at `resetAt` is over. */
+export const secondsUntil = (resetAt: number, now: number) => Math.ceil((resetAt - now) / 1000)
+
 type Window = { count: number; resetAt: number }
 
-export function createLimiter() {
+/** One process's counts. Right for one server; each of several would count on its own. */
+export function memoryLimiter(): Limiter {
   const windows = new Map<string, Window>()
 
   function current(key: string, rule: Rule, now: number): Window {
@@ -51,29 +69,61 @@ export function createLimiter() {
   }
 
   return {
-    /** Counts `cost` against the limit, or returns the seconds to wait when it doesn't fit. */
-    take(key: string, rule: Rule, now = Date.now(), cost = 1): number | null {
+    async take(key, rule, now = Date.now(), cost = 1) {
       const w = current(key, rule, now)
-      if (w.count + cost > rule.limit) return Math.ceil((w.resetAt - now) / 1000)
+      if (w.count + cost > rule.limit) return secondsUntil(w.resetAt, now)
       w.count += cost
       return null
     },
-    /** Seconds to wait if the limit is used up, without counting anything. */
-    blocked(key: string, rule: Rule, now = Date.now()): number | null {
+    async blocked(key, rule, now = Date.now()) {
       const w = windows.get(key)
-      return w && w.resetAt > now && w.count >= rule.limit ? Math.ceil((w.resetAt - now) / 1000) : null
+      return w && w.resetAt > now && w.count >= rule.limit ? secondsUntil(w.resetAt, now) : null
     },
-    /** Counts one failure (for limits that only count failures). */
-    fail(key: string, rule: Rule, now = Date.now()) {
+    async fail(key, rule, now = Date.now()) {
       current(key, rule, now).count += 1
     },
-    clear(key: string) {
+    async clear(key) {
       windows.delete(key)
     },
   }
 }
 
-export const limiter = createLimiter()
+// While the shared store can't be reached, this process counts on its own rather than refusing
+// every request (or letting every request through).
+const local = memoryLimiter()
+let warned = false
+
+async function backing(): Promise<Limiter> {
+  if (!process.env.DATABASE_URL) return local
+  try {
+    return (await accountStore()).sharedLimiter ?? local
+  } catch {
+    return local
+  }
+}
+
+/** Runs `count` on the shared limiter, or on this process's own if the shared one fails. */
+async function withLimiter<T>(count: (limiter: Limiter) => Promise<T>): Promise<T> {
+  const limiter = await backing()
+  if (limiter === local) return count(local)
+  try {
+    return await count(limiter)
+  } catch (error) {
+    if (!warned) {
+      warned = true
+      console.error('[limits] the shared rate limits are unreachable; counting in this process until they answer', error)
+    }
+    return count(local)
+  }
+}
+
+/** The limiter every handler uses: shared through Postgres when the accounts are there, else in memory. */
+export const limiter: Limiter = {
+  take: (key, rule, now, cost) => withLimiter((l) => l.take(key, rule, now, cost)),
+  blocked: (key, rule, now) => withLimiter((l) => l.blocked(key, rule, now)),
+  fail: (key, rule, now) => withLimiter((l) => l.fail(key, rule, now)),
+  clear: (key) => withLimiter((l) => l.clear(key)),
+}
 
 // Proxy headers are trusted only behind a proxy that sets them (Render); elsewhere they're forgeable.
 const trustsProxy = () => (process.env.ORORA_TRUST_PROXY ? process.env.ORORA_TRUST_PROXY === 'true' : Boolean(process.env.RENDER))

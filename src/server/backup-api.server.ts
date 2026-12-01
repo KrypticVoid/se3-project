@@ -67,7 +67,7 @@ function versionsHeld(have: string | null): Partial<Record<BackedUpSetting, numb
 const nothing = (name: BackedUpSetting): BackupItem => ({ name, version: 0, envelope: null })
 
 export async function handleBackup(request: Request): Promise<Response> {
-  const wait = limiter.take(`backup|address|${clientIp(request)}`, RULES.backupAddress)
+  const wait = await limiter.take(`backup|address|${clientIp(request)}`, RULES.backupAddress)
   if (wait) return tooMany(wait)
   try {
     const s = await store()
@@ -78,7 +78,7 @@ export async function handleBackup(request: Request): Promise<Response> {
       return json({ error: { code: 'unauthorized', message: endedMessage(reason), ...(reason && { reason }) } }, 401)
     }
     const { user } = active
-    const accountWait = limiter.take(`backup|account|${user.id}`, RULES.backupAccount)
+    const accountWait = await limiter.take(`backup|account|${user.id}`, RULES.backupAccount)
     if (accountWait) return tooMany(accountWait)
 
     if (request.method === 'GET') {
@@ -114,7 +114,7 @@ export async function handleBackup(request: Request): Promise<Response> {
       if (kept.reduce((total, r) => total + r.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
         return fail(413, 'backup_full', 'Your backup is full. Remove some statements or transactions you added and try again.')
       }
-      const byteWait = limiter.take(`backup|bytes|${clientIp(request)}`, RULES.backupAddressBytes, Date.now(), incoming)
+      const byteWait = await limiter.take(`backup|bytes|${clientIp(request)}`, RULES.backupAddressBytes, Date.now(), incoming)
       if (byteWait) return tooMany(byteWait)
       const versions = await s.saveBackups(
         user.id,

@@ -107,7 +107,7 @@ export function flagStatus(): { source: 'posthog'; ready: boolean } | { source: 
 /** GET /api/flags: this account's answers (signed out: the defaults). */
 export async function handleFlags(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' })
-  const wait = limiter.take(`flags|${clientIp(request)}`, RULES.addressRequests)
+  const wait = await limiter.take(`flags|${clientIp(request)}`, RULES.addressRequests)
   if (wait) {
     headers.set('Retry-After', String(wait))
     return Response.json({ error: { code: 'rate_limited', message: 'Too many requests. Please try again shortly.' } }, { status: 429, headers })

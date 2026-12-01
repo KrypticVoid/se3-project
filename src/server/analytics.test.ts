@@ -20,11 +20,11 @@ describe('analytics', () => {
     try {
       process.env.POSTHOG_KEY = 'phc_test'
       delete process.env.POSTHOG_HOST
-      const on = handleAnalytics(new Request('http://localhost/api/analytics', { headers: { 'cf-connecting-ip': '192.0.2.40' } }))
+      const on = await handleAnalytics(new Request('http://localhost/api/analytics', { headers: { 'cf-connecting-ip': '192.0.2.40' } }))
       assert.equal(on.headers.get('cache-control'), 'no-store')
       assert.deepEqual(await on.json(), { analytics: { token: 'phc_test', host: 'https://us.i.posthog.com' } })
       delete process.env.POSTHOG_KEY
-      const off = handleAnalytics(new Request('http://localhost/api/analytics', { headers: { 'cf-connecting-ip': '192.0.2.41' } }))
+      const off = await handleAnalytics(new Request('http://localhost/api/analytics', { headers: { 'cf-connecting-ip': '192.0.2.41' } }))
       assert.deepEqual(await off.json(), { analytics: null })
     } finally {
       if (before.key === undefined) delete process.env.POSTHOG_KEY

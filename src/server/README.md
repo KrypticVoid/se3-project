@@ -56,7 +56,7 @@ menu), which turns all of them off at once:
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. Columns added since the first release (`recovery_saved_at`, `started_at`) are added on start, once, with existing rows backfilled. The SQLite half is tested in `auth.test.ts`; the Postgres half in `store.postgres.test.ts`, which runs only with `ORORA_TEST_DATABASE_URL` set. |
-| `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account and address per 15 minutes (so one address can't lock anyone out elsewhere), 100 per account an hour from all addresses together, 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. An email without an account gets the same answers and limits; the shared demo account, whose password is public, is never locked. |
+| `rate-limit.server.ts`, `rate-limit.postgres.server.ts` | Fixed-window limits, **shared by every instance through Postgres** when `DATABASE_URL` is set (one atomic upsert per check on an `UNLOGGED` table, so a deploy or restart forgets nothing) and kept in memory with SQLite (one server). If Postgres can't be reached, each instance counts on its own until it answers. 10 wrong passwords or recovery codes per account and address per 15 minutes (so one address can't lock anyone out elsewhere), 100 per account an hour from all addresses together, 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. An email without an account gets the same answers and limits; the shared demo account, whose password is public, is never locked. |
 | `body.server.ts` | Reads request bodies up to a byte limit, counting while reading, so a body sent without a length can't make the server hold more; API writes must say `application/json`. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
 | `ai.server.ts` | What every AI request shares, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter: a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY` (503 without); the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, Anthropic's refusal fallbacks on). Limits a day, counted per request to the model across all three features: 80 per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. |
@@ -222,8 +222,9 @@ buffers the stream, the page checks once a minute instead, and on every return t
 - Code running inside the page (a cross-site scripting bug, or a malicious browser extension) can read whatever is
   decrypted while it's open. The CSP and React's escaping make injection hard; nothing can make it harmless.
 - Someone with this device's files **and** a session that hasn't ended can unlock it, like any signed-in web app.
-- Rate limits live in this process's memory: right for one server (the free plan), but several servers would
-  need shared limits (Redis, or the proxy). Per-address limits read the proxy's `CF-Connecting-IP` /
+- With Postgres, rate limits are shared by every instance and survive restarts (`docs/adr/0002-shared-rate-limits.md`).
+  With SQLite they live in this process's memory, which is right for its one server. Per-address limits read the
+  proxy's `CF-Connecting-IP` /
   `X-Forwarded-For` only on Render or with `ORORA_TRUST_PROXY=true`; elsewhere they use the connection's address.
   Each account's backup is capped at 8 MB, and each address may save 64 MB of backups a day.
 - The session hub is in this process's memory too. With several servers, a device connected to another one would
@@ -235,6 +236,6 @@ buffers the stream, the page checks once a minute instead, and on every return t
   than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees
   when each setting changes and roughly how big it is: records are compressed, then padded to one of a few
   sizes before they're sealed, so the exact size doesn't show (`docs/adr/0001-pad-sealed-records.md`).
-- Ask ORORA spends money on the operator's Anthropic key. The limits above bound it, but they reset when the
-  server restarts; set a monthly spend limit in the Anthropic Console as the real ceiling. Anyone with an
+- Ask ORORA spends money on the operator's Anthropic key. The limits above bound it (with SQLite they reset when
+  the server restarts); set a monthly spend limit in the Anthropic Console as the real ceiling. Anyone with an
   account (or the shared demo account) can use it, so a determined visitor can use up the day's allowance.

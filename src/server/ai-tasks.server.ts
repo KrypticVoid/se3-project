@@ -78,7 +78,7 @@ async function answer<I, O>(
   const parsed = task.input.safeParse(body)
   if (!parsed.success) return invalid()
 
-  const limited = charge(request, admitted.user)
+  const limited = await charge(request, admitted.user)
   if (limited) return refuse(limited)
 
   const adapter = await (deps.adapter ?? claudeAdapter)()

@@ -27,6 +27,7 @@ import { Route as DashboardWelcomeRouteImport } from './routes/dashboard/welcome
 import { Route as ApiAiClassifyRouteImport } from './routes/api/ai/classify'
 import { Route as ApiAiReadRouteImport } from './routes/api/ai/read'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiBankSplatRouteImport } from './routes/api/bank/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +119,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBankSplatRoute = ApiBankSplatRouteImport.update({
+  id: '/api/bank/$',
+  path: '/api/bank/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/api/ai/classify'
     | '/api/ai/read'
     | '/api/auth/$'
+    | '/api/bank/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/api/ai/classify'
     | '/api/ai/read'
     | '/api/auth/$'
+    | '/api/bank/$'
   id:
     | '__root__'
     | '/'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/api/ai/classify'
     | '/api/ai/read'
     | '/api/auth/$'
+    | '/api/bank/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   ApiAiClassifyRoute: typeof ApiAiClassifyRoute
   ApiAiReadRoute: typeof ApiAiReadRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBankSplatRoute: typeof ApiBankSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/bank/$': {
+      id: '/api/bank/$'
+      path: '/api/bank/$'
+      fullPath: '/api/bank/$'
+      preLoaderRoute: typeof ApiBankSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -422,6 +442,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiClassifyRoute: ApiAiClassifyRoute,
   ApiAiReadRoute: ApiAiReadRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBankSplatRoute: ApiBankSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

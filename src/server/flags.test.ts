@@ -65,20 +65,20 @@ describe('feature flags without PostHog (ORORA_FLAGS)', () => {
     assert.deepEqual(parseFlagRules(''), {})
   })
 
-  it('keeps each flag at its default when nothing is set (ask-orora: off)', async () => {
+  it('keeps each flag at its default when nothing is set (all off)', async () => {
     await configureFlags({})
     assert.deepEqual(await evaluateFlags(person(1)), DEFAULT_FLAGS)
-    assert.equal(DEFAULT_FLAGS['ask-orora'], false)
-    assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'default (off)' } })
+    assert.deepEqual(DEFAULT_FLAGS, { 'ask-orora': false, 'live-bank': false })
+    assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'default (off)', 'live-bank': 'default (off)' } })
   })
 
   it('switches a flag on or off for every account', async () => {
     await configureFlags({ ORORA_FLAGS: 'ask-orora=on' })
-    assert.equal((await evaluateFlags(person(1)))['ask-orora'], true)
-    assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'on' } })
+    assert.deepEqual(await evaluateFlags(person(1)), { 'ask-orora': true, 'live-bank': false })
+    assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'on', 'live-bank': 'default (off)' } })
     assert.deepEqual(await evaluateFlags(null), DEFAULT_FLAGS, 'signed out: defaults')
-    await configureFlags({ ORORA_FLAGS: 'ask-orora=off' })
-    assert.equal((await evaluateFlags(person(1)))['ask-orora'], false)
+    await configureFlags({ ORORA_FLAGS: 'ask-orora=off,live-bank=on' })
+    assert.deepEqual(await evaluateFlags(person(1)), { 'ask-orora': false, 'live-bank': true })
   })
 
   it('needs both PostHog keys before it uses PostHog', async () => {
@@ -174,7 +174,7 @@ describe('feature flags from PostHog', () => {
       handleFlags(new Request('http://localhost/api/flags', { headers: withCookie ? { cookie, 'cf-connecting-ip': '192.0.2.11' } : { 'cf-connecting-ip': '192.0.2.12' } }))
     const signedIn = await ask(true)
     assert.equal(signedIn.headers.get('cache-control'), 'no-store')
-    assert.deepEqual(await signedIn.json(), { flags: { 'ask-orora': true } })
-    assert.deepEqual(await (await ask(false)).json(), { flags: { 'ask-orora': false } })
+    assert.deepEqual(await signedIn.json(), { flags: { 'ask-orora': true, 'live-bank': false } })
+    assert.deepEqual(await (await ask(false)).json(), { flags: { 'ask-orora': false, 'live-bank': false } })
   })
 })

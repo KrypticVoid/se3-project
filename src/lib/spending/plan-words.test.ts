@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { formatMoneyWhole as money } from '~/lib/money'
 import type { BudgetRow, Dashboard, GoalRow } from './insights'
 import {
   budgetGroups,
@@ -14,6 +13,13 @@ import {
   type Words,
 } from './plan-words'
 import type { Budget, Goal } from './schema'
+
+/** Money is written with non-breaking spaces; the expected strings use plain ones. */
+function plain(text: string): string
+function plain(text: string | null): string | null
+function plain(text: string | null) {
+  return text === null ? null : text.replace(/[\u00a0\u202f]/g, ' ')
+}
 
 const monthly = (category: Budget['category'], limit: number, name = ''): Budget => ({ id: `b_${category ?? name}`, name, category, limit, period: { kind: 'monthly' } })
 
@@ -52,10 +58,10 @@ const allText = (w: Words) => `${w.word} ${w.hero} ${w.line}`
 describe('budget words', () => {
   it('says what is left and spreads it over the days to go', () => {
     const w = budgetWords(row())
-    assert.equal(w.word, `${money(200_000)} left`)
+    assert.equal(plain(w.word), 'R 2 000 left')
     assert.equal(w.tone, 'quiet')
     // R 2 000 over 11 days is R 181,82: rounded down to R 181, so following it never goes over.
-    assert.equal(w.line, `About ${money(18_100)} a day for 11 days.`)
+    assert.equal(plain(w.line), 'About R 181 a day for 11 days.')
   })
 
   it('says "for today" on the last day, never "for 0 days"', () => {
@@ -74,7 +80,7 @@ describe('budget words', () => {
 
   it('colours over and says when it starts afresh', () => {
     const w = budgetWords(row({ spent: 484_900, remaining: -84_900, status: 'over', perDay: null }))
-    assert.equal(w.word, `${money(84_900)} over`)
+    assert.equal(plain(w.word), 'R 849 over')
     assert.equal(w.hero, w.word)
     assert.equal(w.tone, 'over')
     assert.match(w.line, /starts afresh on 1 Dec/)
@@ -89,13 +95,13 @@ describe('budget words', () => {
     const w = budgetWords(row({ spent: 300_000, projected: 540_000, status: 'near' }))
     assert.equal(w.word, 'Heading over')
     assert.equal(w.tone, 'warn')
-    assert.equal(w.line, `At this pace, about ${money(540_000)} by 30 Nov.`)
+    assert.equal(plain(w.line), 'At this pace, about R 5 400 by 30 Nov.')
   })
 
   it('calls a nearly used budget tight', () => {
     const w = budgetWords(row({ spent: 386_400, status: 'near', perDay: 1_236 }))
     assert.equal(w.word, 'Tight')
-    assert.equal(w.hero, `${money(13_600)} left`)
+    assert.equal(plain(w.hero), 'R 136 left')
   })
 
   it('treats regular payments only as paid for the month', () => {
@@ -117,14 +123,14 @@ describe('budget words', () => {
     const trip: Budget = { id: 'b_trip', name: 'Trip', category: 'travel', limit: 900_000, period: { kind: 'dates', from: '2026-12-01', to: '2026-12-10' } }
     const upcoming = budgetWords(row({ budget: trip, phase: 'upcoming', spent: 0, window: { from: '2026-12-01', to: '2026-12-10' }, windowDays: 10, days: [] }))
     assert.equal(upcoming.word, 'Starts 1 Dec')
-    assert.equal(upcoming.hero, `${money(900_000)} to spend`)
-    assert.equal(upcoming.line, `10 days from 1 Dec, about ${money(90_000)} a day.`)
+    assert.equal(plain(upcoming.hero), 'R 9 000 to spend')
+    assert.equal(plain(upcoming.line), '10 days from 1 Dec, about R 900 a day.')
 
     const under = budgetWords(row({ budget: trip, phase: 'ended', spent: 870_000, remaining: 30_000 }))
-    assert.equal(under.word, `${money(30_000)} under`)
+    assert.equal(plain(under.word), 'R 300 under')
     assert.equal(under.tone, 'quiet')
     const over = budgetWords(row({ budget: trip, phase: 'ended', spent: 1_020_000, remaining: -120_000, status: 'over' }))
-    assert.equal(over.word, `${money(120_000)} over`)
+    assert.equal(plain(over.word), 'R 1 200 over')
     assert.equal(over.tone, 'quiet')
   })
 })
@@ -145,37 +151,37 @@ describe('plan sentence', () => {
 
   it('says how much of the month has no budget yet', () => {
     const s = planSentence(plan([], { monthSpent: { ...plan([]).budgets.monthSpent, shopping: 5_384_900 } }))
-    assert.equal(s.text, `None of November’s ${money(5_384_900)} has a budget yet.`)
+    assert.equal(plain(s.text), 'None of November’s R 53 849 has a budget yet.')
   })
 
   it('adds up what is left and spreads it over the days to go', () => {
     const s = planSentence(plan([row(), row({ budget: monthly('dining', 100_000), spent: 20_000, remaining: 80_000 })]))
     // R 2 800 over 11 days is R 254,55: rounded down to R 254, never up.
-    assert.equal(s.text, `${money(280_000)} left across your budgets, about ${money(25_400)} a day for 11 days.`)
+    assert.equal(plain(s.text), 'R 2 800 left across your budgets, about R 254 a day for 11 days.')
     assert.equal(s.note, null)
   })
 
   it('says "for today" on the last day', () => {
     const s = planSentence(plan([row({ daysLeft: 0 })], { day: 30 }))
-    assert.equal(s.text, `${money(200_000)} left across your budgets for today, the last day of November.`)
+    assert.equal(plain(s.text), 'R 2 000 left across your budgets for today, the last day of November.')
   })
 
   it('leaves budgets without a category out of the totals, so nothing counts twice', () => {
     const dates = row({ budget: monthly(null, 150_000, 'Date nights'), name: 'Date nights', spent: 50_000, remaining: 100_000 })
     const s = planSentence(plan([row(), dates]))
-    assert.match(s.text, new RegExp(`^${money(200_000)} left`))
+    assert.match(plain(s.text), /^R 2 000 left/)
   })
 
   it('names the budgets that went over the most', () => {
     const over = (category: Budget['category'], name: string, spent: number) =>
       row({ budget: monthly(category, 100_000), name, spent, remaining: 100_000 - spent, status: 'over' })
     const s = planSentence(plan([over('shopping', 'Shopping', 1_100_000), over('transport', 'Transport', 400_000), over('other', 'Other', 110_000)]))
-    assert.equal(s.text, `${money(1_310_000)} over across your budgets. Shopping and Transport went over the most.`)
+    assert.equal(plain(s.text), 'R 13 100 over across your budgets. Shopping and Transport went over the most.')
   })
 
   it('mentions a budget that is over when the total is still fine', () => {
     const s = planSentence(plan([row(), row({ budget: monthly('dining', 10_000), name: 'Eating out', spent: 12_000, remaining: -2_000, status: 'over' })]))
-    assert.equal(s.note, `Eating out is ${money(2_000)} over.`)
+    assert.equal(plain(s.note), 'Eating out is R 20 over.')
   })
 
   it('never shows a percentage', () => {
@@ -215,15 +221,15 @@ describe('goal words', () => {
   it('is early when the pace beats the due date, and says by how much', () => {
     const w = goalWords(goal({ goal: { dueDate: '2027-10-31' } }), asOf)
     assert.equal(w.word, 'Early')
-    assert.equal(w.hero, `${money(2_200_000)} to go`)
-    assert.equal(w.line, `About ${money(250_000)} a month lately, ready around Aug 2027, 2 months before Oct.`)
+    assert.equal(plain(w.hero), 'R 22 000 to go')
+    assert.equal(plain(w.line), 'About R 2 500 a month lately, ready around Aug 2027, 2 months before Oct.')
   })
 
   it('is late at this pace, and says what making the date takes', () => {
     const w = goalWords(goal({ goal: { dueDate: '2027-02-28' }, monthlyNeeded: 770_000 }), asOf)
     assert.equal(w.word, 'Late at this pace')
     assert.equal(w.tone, 'warn')
-    assert.match(w.line, new RegExp(`Making Feb 2027 takes about ${money(770_000)} a month\\.$`))
+    assert.match(plain(w.line), /Making Feb 2027 takes about R 7 700 a month\.$/)
   })
 
   it('gives a month to expect when there is no due date', () => {
@@ -252,7 +258,7 @@ describe('goal words', () => {
 
   it('talks about debt as owed and paid off', () => {
     const w = goalWords(goal({ goal: { kind: 'debt', target: 1_800_000, startAmount: 0 }, current: 1_400_000, remaining: 1_400_000 }), asOf)
-    assert.equal(w.hero, `${money(1_400_000)} still owed`)
+    assert.equal(plain(w.hero), 'R 14 000 still owed')
     assert.match(w.line, /paid off around Aug 2027/)
   })
 
@@ -271,7 +277,7 @@ describe('goal words', () => {
       ],
       asOf,
     )
-    assert.equal(s.text, `${money(4_500_000)} still to save across 2 goals, and ${money(1_400_000)} still owed on Card.`)
+    assert.equal(plain(s.text), 'R 45 000 still to save across 2 goals, and R 14 000 still owed on Card.')
     assert.equal(s.note, 'New laptop is running late at this pace.')
     assert.equal(goalSentence([], asOf).text, 'Save up for something, or track a debt as you pay it off.')
   })

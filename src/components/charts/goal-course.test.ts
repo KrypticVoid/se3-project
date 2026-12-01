@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { formatDayYear } from '~/lib/dates'
-import { formatMoneyWhole } from '~/lib/money'
 import type { GoalRow } from '~/lib/spending/insights'
 import type { Goal } from '~/lib/spending/schema'
 import { anchorOf, finishLabel, goalCourse, lateBy, pickSpot, POINT_REACH, type Spot } from './goal-course'
 
 const asOf = '2026-11-30'
+/** Money is written with non-breaking spaces; the expected strings use plain ones. */
+const plain = (text: string | undefined) => text?.replace(/[\u00a0\u202f]/g, ' ')
 
 function goal(overrides: Omit<Partial<GoalRow>, 'goal'> & { goal?: Partial<Goal> } = {}): GoalRow {
   const g: Goal = { id: 'g1', name: 'New laptop', kind: 'save', target: 3_000_000, startAmount: 0, createdAt: '2026-08-01', ...overrides.goal }
@@ -35,11 +35,11 @@ describe('goal course marks', () => {
   it('names every stretch and point of a late goal, in the order the eye meets them', () => {
     const row = goal({ goal: { dueDate: '2027-03-31' } })
     assert.deepEqual(ids(row), ['since', 'today', 'pace', 'due', 'late', 'finish'])
-    assert.deepEqual(mark(row, 'since'), { id: 'since', shape: 'stretch', from: '2026-08-01', to: asOf, title: 'Since you started', detail: formatDayYear('2026-08-01') })
-    assert.equal(mark(row, 'today')?.detail, formatDayYear(asOf))
+    assert.deepEqual(mark(row, 'since'), { id: 'since', shape: 'stretch', from: '2026-08-01', to: asOf, title: 'Since you started', detail: '1 Aug 2026' })
+    assert.equal(mark(row, 'today')?.detail, '30 Nov 2026')
     // The pace runs to the due date; the warning takes it from there to the finish.
     assert.deepEqual([mark(row, 'pace')?.from, mark(row, 'pace')?.to], [asOf, '2027-03-31'])
-    assert.equal(mark(row, 'pace')?.detail, `About ${formatMoneyWhole(99_300)} a month`)
+    assert.equal(plain(mark(row, 'pace')?.detail), 'About R 993 a month')
     assert.deepEqual([mark(row, 'late')?.from, mark(row, 'late')?.to], ['2027-03-31', '2029-03-01'])
     assert.equal(mark(row, 'late')?.title, 'Past the due date')
     assert.equal(mark(row, 'late')?.detail, '23 months late at this pace')

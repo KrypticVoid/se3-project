@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { formatPercent } from '~/lib/money'
 import { foldParts } from './fold-parts'
 
 describe('foldParts', () => {
@@ -16,9 +15,9 @@ describe('foldParts', () => {
     assert.deepEqual(
       folded.map((p) => [p.key, p.name, p.amount, p.detail, p.rest ?? false]),
       [
-        ['groceries', 'Groceries', 5_000, formatPercent(0.5), false],
-        ['dining', 'Eating out', 3_000, formatPercent(0.3), false],
-        ['rest', '2 more', 2_000, formatPercent(0.2), true],
+        ['groceries', 'Groceries', 5_000, '50%', false],
+        ['dining', 'Eating out', 3_000, '30%', false],
+        ['rest', '2 more', 2_000, '20%', true],
       ],
     )
   })
@@ -33,7 +32,7 @@ describe('foldParts', () => {
   it('describes named parts its own way when asked, and the rest by its share', () => {
     const folded = foldParts(parts, 10_000, 1, (p) => `about ${p.name}`)
     assert.equal(folded[0]!.detail, 'about Groceries')
-    assert.equal(folded[1]!.detail, formatPercent(0.5))
+    assert.equal(folded[1]!.detail, '50%')
   })
 
   it('gives no share of nothing', () => {

@@ -4,6 +4,7 @@
 #   docker compose up --build                      (reads ORORA_VAULT_SECRET from .env)
 #   docker build -t orora . && docker run --rm -p 3000:3000 -e ORORA_VAULT_SECRET=... orora
 
+# The same major as .nvmrc and package.json "engines" (CI checks they agree).
 ARG NODE_VERSION=26
 
 # Build on Debian (glibc), where every native build tool has a prebuilt binary.
@@ -11,7 +12,8 @@ FROM node:${NODE_VERSION}-slim AS build
 WORKDIR /app
 # Node 25+ no longer ships corepack, so install the pinned pnpm directly.
 RUN npm install --global pnpm@10.33.2
-COPY package.json pnpm-lock.yaml ./
+# .npmrc makes the install refuse a Node version outside package.json "engines".
+COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 # The in-browser mock bank is baked in at build time (see .env.example).

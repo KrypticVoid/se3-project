@@ -43,14 +43,13 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   return (
     <QuickAddContext.Provider value={value}>
       {children}
-      {/* Phones: the sheet fits the four kinds, then goes full height so the footer stays put. */}
+      {/* Phones: a sheet as tall as the question, its buttons resting on the keyboard. */}
       <Dialog
         open={preset !== null && ready}
         onClose={close}
         dirty={dirty}
         title="Add a transaction"
         size="md"
-        sheet={context ? 'full' : 'fit'}
         quiet
         context={context || undefined}
       >

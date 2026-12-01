@@ -1,5 +1,32 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { signInAsDemo } from './support'
+
+/**
+ * A stand-in for an iPhone's keyboard: iOS lays the keyboard over the page, shrinking only the visual
+ * viewport. `window.__keyboard(px)` opens it to that height (0 closes it).
+ */
+async function fakeKeyboard(page: Page) {
+  await page.addInitScript(() => {
+    const viewport = new EventTarget()
+    let covered = 0
+    Object.defineProperties(viewport, {
+      height: { get: () => window.innerHeight - covered },
+      width: { get: () => window.innerWidth },
+      offsetTop: { get: () => 0 },
+      offsetLeft: { get: () => 0 },
+      scale: { get: () => 1 },
+    })
+    Object.defineProperty(window, 'visualViewport', { get: () => viewport, configurable: true })
+    Object.assign(window, {
+      __keyboard: (px: number) => {
+        covered = px
+        viewport.dispatchEvent(new Event('resize'))
+      },
+    })
+  })
+}
+
+const KEYBOARD = 336
 
 test.describe('on a phone', () => {
   test('the main navigation sits at the bottom with Add in the middle', async ({ page }) => {
@@ -32,5 +59,37 @@ test.describe('on a phone', () => {
         expect(overflow).toBeLessThanOrEqual(0)
       })
     }
+  })
+
+  test('the add sheet is as tall as its question, and its buttons stay on top of the keyboard', async ({ page }) => {
+    await fakeKeyboard(page)
+    await signInAsDemo(page)
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add a transaction' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Add a transaction' })
+    await sheet.getByRole('button', { name: /^Spent/ }).click()
+    await expect(sheet.getByRole('textbox', { name: 'How much did you spend?' })).toBeFocused()
+
+    const screen = page.viewportSize()?.height ?? 0
+    const closed = await sheet.boundingBox()
+    expect(closed?.height ?? screen, 'a short question gets a short sheet').toBeLessThan(screen * 0.6)
+
+    // Opening in steps, as a real keyboard reports it: the sheet rides up with it, never past the top.
+    const tops = await page.evaluate(async (full) => {
+      const dialog = document.querySelector('dialog[open]')
+      const seen: number[] = []
+      for (const px of [full / 4, full / 2, (3 * full) / 4, full]) {
+        ;(window as unknown as { __keyboard(px: number): void }).__keyboard(px)
+        for (let i = 0; i < 4; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 30))
+          seen.push(Math.round(dialog?.getBoundingClientRect().top ?? -1))
+        }
+      }
+      return seen
+    }, KEYBOARD)
+    expect(Math.min(...tops), 'the sheet never leaves the screen').toBeGreaterThanOrEqual(0)
+    expect(tops, 'it only ever moves up as the keyboard rises').toEqual([...tops].sort((a, b) => b - a))
+
+    const next = await sheet.getByRole('button', { name: 'Next' }).boundingBox()
+    expect((next?.y ?? screen) + (next?.height ?? 0), 'Next sits above the keyboard').toBeLessThanOrEqual(screen - KEYBOARD)
   })
 })

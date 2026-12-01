@@ -51,5 +51,5 @@ tested, so a bug in that function can't make the test agree with it.
 
 ## AI-assisted changes
 
-AI tools are welcome. Commits they helped write carry a `Co-Authored-By` trailer. The person who opens the
-PR owns it: they must be able to explain every line and why it's there, and the PR description is theirs.
+AI tools are welcome. The person who opens the PR owns it: they must be able to explain every line and why
+it's there, and the PR description is theirs.

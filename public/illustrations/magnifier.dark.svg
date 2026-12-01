@@ -1,37 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
   <!-- GENERATED from magnifier.svg by scripts/build-dark-illustrations.mjs. Do not edit. -->
-  <!-- ORORA spot illustration: a magnifier over the street grid, for searching branches. -->
+  <!-- ORORA spot illustration: a magnifier over the street grid, for searching. Flat pastel fills sit inside the ink lines. -->
   <defs>
-    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
-    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
-      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
-      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
-      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
-      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
-      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
-      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
     <!-- ink: a gentle hand wobble on the linework -->
     <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
       <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
       <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
     </filter>
   </defs>
-  <g filter="url(#grain)">
-    <path fill="#c5dc5c" d="M28 28 C44 25 56 28 58 42 C60 54 50 58 36 57 C26 56 24 40 28 28 Z"/>
-    <path fill="#34418a" d="M24 168 L58 166 L60 206 L26 208 Z"/>
-  </g>
+  <!-- a park and a pond on the map, flat colour with no outline -->
+  <path fill="#b6c77e" d="M28 28 C44 25 56 28 58 42 C60 54 50 58 36 57 C26 56 24 40 28 28 Z"/>
+  <path fill="#4f5f9c" d="M24 168 L58 166 L60 206 L26 208 Z"/>
   <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
     <path stroke-width="2.6" stroke-opacity=".55" d="M24 66 C70 62 150 70 214 64 M20 152 C70 156 140 148 200 154 M66 22 C62 90 70 160 65 216 M166 24 C170 80 162 150 168 186 M182 30 C176 60 196 96 214 118"/>
     <path stroke-width="2.6" stroke-opacity=".55" stroke-dasharray="3.9 7.8" d="M214 64 L230 63 M200 154 L224 155 M65 216 L64 230 M20 152 L8 151 M24 66 L10 67"/>
   </g>
-  <circle cx="108" cy="108" r="44" fill="#2a3570" fill-opacity=".7" filter="url(#grain)"/>
-  <path fill="#6a6af4" fill-rule="evenodd" filter="url(#grain)" d="M59 111 a52 52 0 1 0 104 0 a52 52 0 1 0 -104 0 Z M67 111 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0 Z"/>
-  <path fill="#1a2140" d="M138.6 151.4 L151.4 138.6 L204.4 191.6 C208 195.2 195.2 208 191.6 204.4 Z"/>
-  <path fill="#de9475" filter="url(#grain)" d="M141.6 154.4 L154.4 141.6 L207.4 194.6 C211 198.2 198.2 211 194.6 207.4 Z"/>
-  <path fill="#de9475" filter="url(#grain)" d="M112 120 C108 112 100 105 100 96 C100 89 105 84 112 84 C119 84 124 89 124 96 C124 105 116 112 112 120 Z"/>
+  <!-- the lens lets the streets show through faintly, like glass -->
+  <circle cx="108" cy="108" r="44" fill="#2a3570" fill-opacity=".8"/>
+  <path fill="#8a8ed8" fill-rule="evenodd" d="M56 108 a52 52 0 1 0 104 0 a52 52 0 1 0 -104 0 Z M64 108 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0 Z"/>
+  <path fill="#c99a87" d="M138.6 151.4 L151.4 138.6 L204.4 191.6 C208 195.2 195.2 208 191.6 204.4 Z"/>
+  <path fill="#c99a87" d="M110 118 C106 110 98 103 98 94 C98 87 103 82 110 82 C117 82 122 87 122 94 C122 103 114 110 110 118 Z"/>
   <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
     <path stroke-width="5.9" stroke="#ffffff" d="M78 98 C80 86 90 76 102 74"/>
     <path stroke-width="4.7" d="M108 56 C137 56 160 79 160 108 C160 137 137 160 108 160 C79 160 56 137 56 108 C56 80 78 57 104 56"/>

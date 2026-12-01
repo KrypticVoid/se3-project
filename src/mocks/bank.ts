@@ -17,6 +17,7 @@ import type { Category } from '~/lib/spending/categories'
 import { HISTORY_MONTHS } from '~/lib/spending/periods'
 import type { Account, Transaction } from '~/lib/spending/schema'
 import { mockDb } from './db'
+import { currentOroraLink, linkedOroraIds } from './orora'
 import { apiError, LATENCY_MS, requestUser } from './utils'
 
 // Mock core-banking API: a deterministic, realistic transaction history per
@@ -342,10 +343,14 @@ export const bankHandlers = [
     const from = parsed.data.from < earliest ? earliest : parsed.data.from
     const to = parsed.data.to > today ? today : parsed.data.to
 
+    // ORORA Bank only for the accounts the customer brought in (none once they removed it). The
+    // whole history is generated and then filtered, so every transaction keeps the same id.
+    const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
+    const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((t) => ororaIds.has(t.accountId)) : []
     const connected = connectedTransactions(user.id, from, to)
     return HttpResponse.json({
-      transactions: [...generateTransactions(user.id, from, to), ...connected.transactions],
-      accounts: [...accountsFor(user.id), ...connected.accounts],
+      transactions: [...orora, ...connected.transactions],
+      accounts: [...accountsFor(user.id).filter((a) => ororaIds.has(a.id)), ...connected.accounts],
     })
   }),
 ]

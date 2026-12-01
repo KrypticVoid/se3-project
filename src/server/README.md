@@ -8,14 +8,18 @@ form it can read: everything is encrypted in the browser with a data key the ser
 (`src/lib/crypto`, `src/lib/spending/client.ts`).
 
 - **Bank transactions** stay on each device. The bank is their source, so every device fetches them again.
-- **The customer's own settings** (budgets, goals, category changes, transactions added by hand or imported,
-  statements) are also kept in the account's **backup** (`backup-api.server.ts`), so they follow the customer to
-  any device and survive a cleared browser. The backup holds the same AES-256-GCM envelopes the device does,
-  each bound to its account and setting.
+- **The customer's own settings** are also kept in the account's **backup** (`backup-api.server.ts`), so they
+  follow the customer to any device and survive a cleared browser: budgets, goals, category changes,
+  transactions added by hand or imported, statements, `hidden` (the bank transactions they removed from ORORA,
+  which every sync would otherwise bring back), `goalLinks` (transactions already in the list that they counted
+  towards a goal, so nothing is counted twice) and `preferences` (their AI mode and its choices,
+  `src/lib/ai/mode.ts`). The backup holds the same AES-256-GCM envelopes the device does, each bound to its
+  account and setting, so the server can't tell what's in any of them, preferences included.
 
 | The server stores | It never sees |
 | --- | --- |
 | Name, email, when the account was made | The password or the recovery code |
+| Setup: when the recovery code was confirmed as kept, when the welcome was finished | Which way the person chose to start (a bank, a statement, nothing) |
 | A peppered scrypt hash of the **auth key** (derived from the password in the browser) | The **wrap key** (the other half of that derivation) |
 | The data key **wrapped by the password**, and **wrapped by the recovery code** | The data key itself |
 | Sessions: SHA-256 of the cookie token, and a per-session **device key** | |
@@ -25,7 +29,9 @@ A copy of the database therefore can't sign anyone in (hashes, peppered with a s
 can't read anyone's data (the backup is ciphertext, and the wrapped keys need the password or recovery code).
 
 **ORORA's AI is the one exception, and only when the customer uses it.** Three features send summaries
-through this server to Anthropic's Claude; none of them stores anything here or logs content:
+through this server to Anthropic's Claude; none of them stores anything here or logs content. All three need the
+`ask-orora` flag for the account and the customer's own AI mode switch on (Profile, the Ask page or the account
+menu), which turns all of them off at once:
 
 - **Ask ORORA** (`chat.server.ts`), the Ask page. The model gets tool definitions only
   (`src/lib/ai/tools.ts`); when it calls one, the browser answers from the data it has decrypted
@@ -33,7 +39,7 @@ through this server to Anthropic's Claude; none of them stores anything here or 
   transactions) goes to Anthropic. The conversation lives in the page's memory and ends on reload. The page
   says so under the composer.
 - **ORORA's read** (`ai-tasks.server.ts`, `/api/ai/read`), on the overview, only after the customer says yes
-  to it (saved on the device, `src/lib/preferences.ts`): the period's summary (totals, categories, top
+  to it (kept with their AI mode, sealed in the backup): the period's summary (totals, categories, top
   merchants, budgets, goals, recurring payments) for a written headline and notes. The browser keeps each
   read in memory, so the same data isn't read twice in a visit.
 - **Sorting statements** (`ai-tasks.server.ts`, `/api/ai/classify`), when the customer presses "Sort with
@@ -45,10 +51,11 @@ through this server to Anthropic's Claude; none of them stores anything here or 
 
 | File | Role |
 | --- | --- |
-| `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate. Creates the demo account on first use. |
+| `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), session, events, password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate, setup. Creates the demo account on first use. |
+| `session-events.server.ts` | Telling a device at once that its session ended (see "Signing out other devices" below): the in-process hub the handlers announce ended sessions to, the reasons remembered for a day, and the `GET /api/auth/events` stream. |
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
-| `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. |
+| `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. Columns added since the first release (`recovery_saved_at`, `started_at`) are added on start, once, with existing rows backfilled. The SQLite half is tested in `auth.test.ts`; the Postgres half in `store.postgres.test.ts`, which runs only with `ORORA_TEST_DATABASE_URL` set. |
 | `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
 | `ai.server.ts` | What every AI request shares, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter: a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY` (503 without); the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, Anthropic's refusal fallbacks on). Limits a day, counted per request to the model across all three features: 80 per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. |
@@ -83,7 +90,7 @@ Without both PostHog keys (local development, tests), `ORORA_FLAGS` switches fla
 
 | Flag | Default | Gates |
 | --- | --- | --- |
-| `ask-orora` | off | ORORA's AI: the Ask page and "Ask" in the navigation, "Ask about this" on the overview's notes, ORORA's read, and sorting statements with AI (`/api/chat` and `/api/ai/*` refuse with 403) |
+| `ask-orora` | off | ORORA's AI: the Ask page and "Ask" in the navigation, "Ask about this" on the overview's notes, ORORA's read, and sorting statements with AI (`/api/chat` and `/api/ai/*` refuse with 403). The customer's own AI mode switch sits on top: the flag says whether an account may have it, the switch whether they want it. |
 
 To add a flag, add it to `src/lib/flags.ts` and create a flag with the same key in PostHog. Code asks OpenFeature,
 not PostHog, so another OpenFeature provider can replace PostHog's in `configureFlags` without other changes.
@@ -97,9 +104,10 @@ visitor says yes, PostHog isn't downloaded, nothing is stored for it and nothing
 With a yes (`src/lib/analytics.ts`), the browser sends:
 
 - the named events in `src/lib/analytics-privacy.ts` and the few properties each may carry: sign-up, sign-in,
-  bank linked, statement imported, transaction added, recategorised or deleted, budget or goal saved, data
-  exported, Ask ORORA opened and asked. Never amounts, balances, merchants, categories, counts, names, emails or
-  anything typed;
+  the welcome's recovery code kept and how the person chose to start (a bank, a statement or nothing yet), bank
+  linked, statement imported, transaction added, recategorised or deleted, budget or goal saved, chart lines
+  changed, data exported, Ask ORORA opened and asked, a statement sorted with AI, and the AI switches turned on
+  or off. Never amounts, balances, merchants, categories, counts, names, emails or anything typed;
 - page views when the path changes, with every address cut at the path (the transaction search is in `?q=`);
 - the account id once someone signs in (never their name or email). The shared demo account stays anonymous,
   tagged `demo`.
@@ -135,6 +143,64 @@ The demo account (`demo@orora.test` / `orora-demo-1`, unless `ORORA_DEMO_ACCOUNT
 key is too: it has no backup, so each device's demo data stays on that device (otherwise every visitor would see,
 and could change, every other visitor's budgets). It can't be renamed, re-passworded or closed.
 
+## Setting up a new account
+
+A new account goes through a short welcome once (`src/routes/dashboard/welcome.tsx`, steps chosen by
+`src/lib/onboarding.ts`). Its progress is account metadata on the `users` row, never anything about money, and
+`publicUser` reports it as `user.setup = { recoverySaved, started }` (both always true for the demo account):
+
+| Column | Set | Cleared |
+| --- | --- | --- |
+| `recovery_saved_at` | `POST setup { step: 'recovery-saved', recoveryAuthKey }`: the key stretched from the code on screen must match the account's current recovery hash. A mismatch (a code replaced since, on another device) is `409 recovery_replaced`, and isn't counted as a failed guess. | `recovery/rotate` and `recovery/finish`: a new code has to be confirmed again. `rotate` answers `{ user }`. |
+| `started_at` | `POST setup { step: 'started' }`, refused with `409 recovery_unsaved` until the code is confirmed. Kept once set. | Never. |
+
+- **Existing accounts** got both columns set to `created_at` when the columns were added (both stores, one
+  transaction; Postgres holds a table lock so two instances can't both backfill), so nobody who signed up
+  earlier is sent through the welcome. `store.postgres.test.ts` checks this against a real Postgres when
+  `ORORA_TEST_DATABASE_URL` is set (it works in throwaway schemas of its own); `npm test` skips it otherwise.
+- **Which way the person started** (a bank, a statement or nothing yet) never reaches this server. With analytics
+  consent, PostHog hears that choice and nothing more (`onboarding_started`), and that the code was kept
+  (`onboarding_recovery_saved`).
+- **The dashboard guard** (`src/routes/dashboard.tsx`) sends an account that hasn't started to
+  `/dashboard/welcome?next=…`, and anyone who has started away from it.
+- **The code is shown from memory only.** A refresh, a closed tab, another device or signing in again has no code
+  to show, so the welcome first asks for the code they kept (checked with `setup` → `recovery-saved`), and only
+  if they don't have it asks for the password and makes a fresh one (`recovery/rotate`). Nothing replaces a code
+  by itself, so someone who wrote it down but never got the confirm through keeps the code they have.
+
+## Signing out other devices
+
+"Sign out others", a password change, a reset with the recovery code and closing the account end other devices'
+sessions **at once**, not at their next reload. Every guarded request already re-checks the database, so an ended
+session can't do anything new; what this adds is that an open device lets go of what it already has (the unlocked
+key and the decrypted dashboard) within about a second.
+
+- Each signed-in browser holds one `GET /api/auth/events` stream (server-sent events). One tab per browser holds
+  it (Web Locks; tabs share the cookie), so local HTTP/1.1 dev never runs out of connections. The wire format:
+  `event: ready` at once, a `: ping` comment every 25 s (Cloudflare drops idle connections at about 100 s), then
+  `event: ended` with `{"reason": …}` and the server closes it. It also closes without a reason after 30 minutes,
+  on shutdown, or when the browser goes away; the browser reconnects with growing, jittered waits.
+- The handlers that delete sessions announce exactly the token hashes they deleted (`deleteSessions` and
+  `deleteUser` return them, `RETURNING` in both databases), with a reason: `signed_out_elsewhere` (revoke-others),
+  `password_changed`, `password_reset` (recovery/finish, before the new session starts), `account_closed` (every
+  session but the closing one's) and `signed_out` (logout, so the tab holding the stream follows). Tabs in the
+  browser that asked share its session, so they stay signed in.
+- The reason is remembered in memory for a day, so a device that was asleep, offline or closed gets it on its next
+  request: every 401 from `/api/auth/*`, `/api/backup` and `/api/ai/*` carries `error.reason` (`admit` in
+  `ai.server.ts` looks it up for the AI routes). When the server doesn't know why (the session expired, or ended
+  before a restart), the 401 has no reason, and the browser asks `/api/auth/session` once before signing out. The
+  chat answers in its own shape and says in the conversation that the session has ended.
+- A stream re-checks its row every 2 minutes too, so an ending nobody announced (expiry) still reaches it.
+- The demo account can never be signed out from elsewhere, so `GET /api/auth/events` answers it 204 (no stream).
+  `GET /api/auth/session` is a cheap "still signed in?" for a page coming back into view.
+
+In the browser (`src/lib/session-watch.ts`, `src/lib/auth-client.ts`), one `endSession(reason)` stops every request
+in flight, zero-fills and drops the data key, removes the device copy, clears each module's caches
+(`src/lib/session-reset.ts`), clears the device's synced records (all of them when the account was closed), tells
+the other tabs, and leaves for the sign-in page, which says why in one calm line. Any 401 `unauthorized` while
+signed in takes the same path, so a stream that doesn't get through can't leave a device working; if a proxy
+buffers the stream, the page checks once a minute instead, and on every return to the page.
+
 ## Secrets and rotation
 
 - `ORORA_VAULT_SECRET` is required in production: at least 32 characters, not the `.env.example` placeholder.
@@ -151,6 +217,10 @@ and could change, every other visitor's budgets). It can't be renamed, re-passwo
 - Rate limits live in this process's memory: right for one server (the free plan), but several servers would
   need shared limits (Redis, or the proxy). Per-address limits trust the proxy's `CF-Connecting-IP` /
   `X-Forwarded-For`.
+- The session hub is in this process's memory too. With several servers, a device connected to another one would
+  only hear that its session ended at its stream's next database check (within 2 minutes) or its next request;
+  Postgres `LISTEN/NOTIFY` would make it instant. A restart forgets the reasons, so a device that was away then
+  hears only that its session ended.
 - Emails aren't verified (nothing is ever sent), and registering an email that's taken says so.
 - The backup can't be read or altered unnoticed, but the server could hand a device an older copy of a setting
   than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees how

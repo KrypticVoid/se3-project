@@ -9,7 +9,7 @@ import { lastRead } from '~/lib/ai/client'
 import type { AiRead } from '~/lib/ai/read'
 import { track } from '~/lib/analytics'
 import { formatDay, formatDayYear, startOfMonth } from '~/lib/dates'
-import { formatMoneyWhole, formatSignedMoney } from '~/lib/money'
+import { formatCount, formatMoneyWhole, formatSignedMoney, roundCents } from '~/lib/money'
 import { CATEGORY_LABELS, type Category } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
@@ -30,6 +30,10 @@ function useAskChat(threadId: string) {
 }
 
 type Chat = ReturnType<typeof useAskChat>
+
+/** The longest question the composer takes; the count shows for the last QUESTION_NOTE_AT characters. */
+const QUESTION_MAX = 1000
+const QUESTION_NOTE_AT = 100
 
 /**
  * Ask ORORA's conversation. It stays mounted from the first question until
@@ -90,11 +94,6 @@ export default function Conversation({ slot, question, onQuestionTaken }: Props)
 
 /* -------------------------------------------------------------- the page */
 
-/** The element that scrolls the conversation: its own list on large screens, the whole page on phones. */
-function scrollerOf(list: HTMLElement): HTMLElement {
-  return getComputedStyle(list).overflowY === 'visible' ? (list.closest<HTMLElement>('[data-page-scroller]') ?? list) : list
-}
-
 function ConversationView({
   chat,
   busy,
@@ -116,23 +115,22 @@ function ConversationView({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const inputId = useId()
 
-  // Keep track of whether the reader is at the end, on whichever element scrolls.
+  // Keep track of whether the reader is at the end. The list scrolls itself at every size (on phones
+  // the page keeps the screen, with the composer at its foot).
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list) return
-    const scroller = scrollerOf(list)
     const onScroll = () => {
-      stickToEnd.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64
+      stickToEnd.current = list.scrollHeight - list.scrollTop - list.clientHeight < 64
     }
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => scroller.removeEventListener('scroll', onScroll)
+    list.addEventListener('scroll', onScroll, { passive: true })
+    return () => list.removeEventListener('scroll', onScroll)
   }, [stickToEnd])
 
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list || !stickToEnd.current) return
-    const scroller = scrollerOf(list)
-    scroller.scrollTop = scroller.scrollHeight
+    list.scrollTop = list.scrollHeight
   }, [chat.messages, chat.interrupts, busy, stickToEnd])
 
   // Ready to type on arrival, where there's a keyboard (on phones it would throw the keyboard up).
@@ -156,12 +154,16 @@ function ConversationView({
   const last = chat.messages.at(-1)
   const waiting = busy && (last?.role !== 'assistant' || !last.parts.some((p) => p.type === 'text' && p.content.trim()))
   const column = 'mx-auto w-full max-w-[44rem]'
+  // Near the limit, a quiet count takes the disclaimer's place (same line, nothing moves) and is read with the field.
+  const charactersLeft = QUESTION_MAX - draft.length
+  const nearLimit = charactersLeft <= QUESTION_NOTE_AT
+  const lengthId = `${inputId}-length`
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col max-lg:min-h-[calc(100dvh-12.5rem-env(safe-area-inset-bottom))]">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
         ref={listRef}
-        className="scroll-area flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-7 lg:px-10 max-lg:overflow-visible"
+        className="scroll-area flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-7 lg:px-10"
         aria-live="polite"
         aria-busy={busy}
       >
@@ -222,11 +224,8 @@ function ConversationView({
         </div>
       </div>
 
-      {/* On phones the whole page scrolls, so the composer holds to the bottom of the screen. */}
-      <form
-        onSubmit={onSubmit}
-        className="shrink-0 px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7 lg:px-10 lg:pb-5 max-lg:sticky max-lg:bottom-0 max-lg:bg-gradient-to-t max-lg:from-page max-lg:from-70% max-lg:to-transparent"
-      >
+      {/* At the foot of the column, under the list. Phones' bottom bar below it owns the home indicator's inset. */}
+      <form onSubmit={onSubmit} className="shrink-0 px-5 pt-2 pb-4 sm:px-7 lg:px-10 lg:pb-5">
         <div className={column}>
           <label htmlFor={inputId} className="sr-only">
             Your question
@@ -237,7 +236,8 @@ function ConversationView({
               id={inputId}
               rows={1}
               value={draft}
-              maxLength={1000}
+              maxLength={QUESTION_MAX}
+              aria-describedby={nearLimit ? lengthId : undefined}
               disabled={available === false}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={onKeyDown}
@@ -259,10 +259,17 @@ function ConversationView({
               </button>
             )}
           </div>
-          <div className="mt-2 flex items-start gap-3 px-1">
-            <p className="mr-auto text-xs leading-snug text-foreground-muted">
-              Answered by Claude, from Anthropic. The figures it looks up leave this device to answer you; ORORA keeps no copy.
-            </p>
+          {/* Phones: the disclaimer stays one unbroken line; "New chat" moves under it when they can't share a row. */}
+          <div className="mt-2 flex items-start gap-x-3 gap-y-1 px-1 max-lg:flex-wrap">
+            {nearLimit ? (
+              <p id={lengthId} className="mr-auto min-w-0 text-xs leading-snug text-foreground-secondary">
+                {charactersLeft > 0
+                  ? `${formatCount(charactersLeft)} ${charactersLeft === 1 ? 'character' : 'characters'} left in this question.`
+                  : `That’s the most one question can hold (${formatCount(QUESTION_MAX)} characters).`}
+              </p>
+            ) : (
+              <Disclaimer />
+            )}
             {!empty && (
               <button
                 type="button"
@@ -271,7 +278,7 @@ function ConversationView({
                   chat.clear()
                   inputRef.current?.focus()
                 }}
-                className="shrink-0 text-xs font-semibold text-accent-text hover:underline"
+                className="inline-action ml-auto shrink-0 text-xs font-medium text-accent-text hover:underline"
               >
                 New chat
               </button>
@@ -279,6 +286,36 @@ function ConversationView({
           </div>
         </div>
       </form>
+    </div>
+  )
+}
+
+/**
+ * Who answers and what leaves the device. Large screens say it all in one
+ * line; phones keep it to who answers, with the rest behind "What's shared".
+ */
+function Disclaimer() {
+  const [open, setOpen] = useState(false)
+  const moreId = useId()
+  const shared = 'The figures it looks up leave this device to answer you; ORORA keeps no copy.'
+  return (
+    <div className="mr-auto min-w-0 text-xs leading-snug text-foreground-muted">
+      <p className="hidden lg:block">Answered by Claude, from Anthropic. {shared}</p>
+      <p className="lg:hidden">
+        Answered by Claude, from Anthropic.{' '}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={moreId}
+          onClick={() => setOpen((v) => !v)}
+          className="inline-action font-medium text-accent-text hover:underline"
+        >
+          What’s shared
+        </button>
+      </p>
+      <p id={moreId} hidden={!open} className="mt-1 lg:hidden">
+        {shared}
+      </p>
     </div>
   )
 }
@@ -304,30 +341,43 @@ function suggestionsFor(d: Dashboard, read: AiRead | null): string[] {
   return out
 }
 
+/** With nothing in yet, the one question worth asking doesn't need any data. */
+const EMPTY_SUGGESTIONS = ['How should I set up a budget?']
+
 function Welcome({ available, onPick }: { available: boolean | null; onPick: (question: string) => void }) {
   const { dashboard, user, period } = useSpending()
-  const suggestions = dashboard ? suggestionsFor(dashboard, lastRead(user.id, period)) : []
+  const empty = dashboard?.empty === true
+  const suggestions = !dashboard ? [] : empty ? EMPTY_SUGGESTIONS : suggestionsFor(dashboard, lastRead(user.id, period))
   return (
-    <div className="my-auto flex flex-col py-6 animate-settle lg:py-2">
-      <span className="flex size-11 items-center justify-center rounded-full bg-accent-bg text-accent-text">
+    // Phones keep the first view to the question, one line and three suggestions, so it fits above the composer.
+    <div className="my-auto flex flex-col py-6 animate-settle max-lg:py-4 lg:py-2">
+      <span className="flex size-11 items-center justify-center rounded-full bg-accent-bg text-accent-text max-lg:hidden">
         <Icon name="sparkle" className="size-5" />
       </span>
-      <h2 className="mt-4 font-display text-[1.625rem] leading-tight font-normal text-ink">What would you like to know?</h2>
+      <h2 className="mt-4 font-display text-[1.625rem] leading-tight font-normal text-ink max-lg:mt-0 max-lg:text-[1.5rem]">
+        What would you like to know?
+      </h2>
       {available === false ? (
         <p className="mt-2 max-w-md text-[0.9375rem] text-foreground-secondary">
           Ask ORORA isn’t switched on for this server yet. It needs an Anthropic API key on the server.
         </p>
       ) : (
         <>
-          <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-foreground-secondary">
-            Ask about your spending, budgets and goals in your own words. Answers come from your own transactions, opened on this device.
+          <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-foreground-secondary max-lg:hidden">
+            {empty
+              ? 'Once a few transactions are in, ask me anything about them.'
+              : 'Ask about your spending, budgets and goals in your own words. Answers come from your own transactions, opened on this device.'}
+          </p>
+          <p className="mt-1.5 text-[0.9375rem] text-foreground-secondary lg:hidden">
+            {empty ? 'Add a few transactions, then ask me anything.' : 'Ask about your money in your own words.'}
           </p>
           {suggestions.length > 0 && (
             <>
-              <h3 className="pane-title mt-7">Suggested for you</h3>
+              <h3 className="pane-title mt-7 max-lg:mt-5">Suggested for you</h3>
               <ul className="mt-1.5 flex flex-col">
-                {suggestions.map((s) => (
-                  <li key={s}>
+                {suggestions.map((s, i) => (
+                  // Phones offer three.
+                  <li key={s} className={i >= 3 ? 'max-lg:hidden' : undefined}>
                     <button
                       type="button"
                       onClick={() => onPick(s)}
@@ -341,9 +391,11 @@ function Welcome({ available, onPick }: { available: boolean | null; onPick: (qu
               </ul>
             </>
           )}
-          <p className="mt-6 max-w-lg text-sm text-foreground-muted">
-            It can also find purchases, check your subscriptions, and set a budget or a savings goal once you approve it.
-          </p>
+          {!empty && (
+            <p className="mt-6 max-w-lg text-sm text-foreground-muted max-lg:hidden">
+              It can also find purchases, check your subscriptions, and set a budget or a savings goal once you approve it.
+            </p>
+          )}
         </>
       )}
     </div>
@@ -435,7 +487,7 @@ function FoundTransactions({ input, output }: { input: unknown; output: unknown 
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-foreground-muted">
         <span>
           <span className="num">{found.count}</span> {found.count === 1 ? 'match' : 'matches'} ·{' '}
-          <span className="num">{formatMoneyWhole(Math.abs(Math.round(found.total * 100)))}</span>
+          <span className="num">{formatMoneyWhole(Math.abs(roundCents(found.total * 100)))}</span>
         </span>
         {canOpen && (
           <Link
@@ -452,7 +504,7 @@ function FoundTransactions({ input, output }: { input: unknown; output: unknown 
           <li key={`${t.date}-${t.merchant}-${i}`} className="flex items-center gap-3 py-1.5 text-sm">
             <span className="num w-14 shrink-0 text-xs text-foreground-muted">{formatDay(t.date)}</span>
             <span className="min-w-0 flex-1 truncate text-foreground">{t.merchant}</span>
-            <span className={`num shrink-0 ${t.amount > 0 ? 'text-success-text' : 'text-ink'}`}>{formatSignedMoney(Math.round(t.amount * 100))}</span>
+            <span className={`num shrink-0 ${t.amount > 0 ? 'text-success-text' : 'text-ink'}`}>{formatSignedMoney(roundCents(t.amount * 100))}</span>
           </li>
         ))}
       </ul>
@@ -486,14 +538,14 @@ function Approval({
     const { category, monthlyLimit } = args as { category: keyof typeof CATEGORY_LABELS; monthlyLimit: number }
     const existing = dashboard?.budgets.rows.find((r) => r.category === category && r.budget.period.kind === 'monthly')
     title = existing ? 'Change this budget?' : 'Set this budget?'
-    detail = `${CATEGORY_LABELS[category]} · ${formatMoneyWhole(Math.round(monthlyLimit * 100))} a month`
+    detail = `${CATEGORY_LABELS[category]} · ${formatMoneyWhole(roundCents(monthlyLimit * 100))} a month`
     if (existing) note = `Now ${formatMoneyWhole(existing.limit)} a month.`
     confirm = existing ? 'Change budget' : 'Set budget'
   } else {
     const { name, target, alreadySaved, dueDate } = args as { name: string; target: number; alreadySaved?: number; dueDate?: string }
     title = 'Start this savings goal?'
-    detail = `${name} · ${formatMoneyWhole(Math.round(target * 100))}${dueDate ? ` by ${formatDayYear(dueDate)}` : ''}`
-    if (alreadySaved) note = `${formatMoneyWhole(Math.round(alreadySaved * 100))} already saved.`
+    detail = `${name} · ${formatMoneyWhole(roundCents(target * 100))}${dueDate ? ` by ${formatDayYear(dueDate)}` : ''}`
+    if (alreadySaved) note = `${formatMoneyWhole(roundCents(alreadySaved * 100))} already saved.`
     confirm = 'Start goal'
   }
   return (

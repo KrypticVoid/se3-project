@@ -6,8 +6,10 @@ import { createContext } from 'react'
 export type AskSource = 'nav' | 'insight' | 'read'
 
 export type AskOroraContextValue = {
-  /** The ask-orora feature flag: when it's off, nothing offers the chat. */
+  /** AI is in use: the ask-orora flag is on and so is the customer's AI mode. When it's off, nothing offers the chat. */
   enabled: boolean
+  /** The account may have ORORA's AI (the flag), even if the customer has turned it off. */
+  available: boolean
   /** Go to the Ask page; with a question, ask it straight away. */
   ask: (question?: string, from?: AskSource) => void
   /** Start downloading the chat before it's opened (on hover or focus of a way in). */

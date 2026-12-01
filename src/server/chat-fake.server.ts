@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { AnyTextAdapter, ModelMessage, TextOptions } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { suggestCategories } from '~/lib/spending/classify'
+import { formatMoneyWhole } from '~/lib/money'
 
 /*
  * A stand-in for Claude in development (ORORA_AI_FAKE=true, never in a
@@ -17,7 +18,7 @@ type Message = ModelMessage & { toolCalls?: Array<{ function: { name: string } }
 const textOf = (m: Message | undefined) =>
   typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => ('content' in p ? String(p.content) : '')).join('') : ''
 
-const money = (rand: number) => `R ${Math.round(rand).toLocaleString('en-ZA').replace(/,/g, ' ')}`
+const money = (rand: number) => formatMoneyWhole(rand * 100)
 
 function answer(messages: Message[]) {
   const lastUser = messages.map((m) => m.role).lastIndexOf('user')

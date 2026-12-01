@@ -58,6 +58,32 @@ export const CATEGORY_SHORT_LABELS: Record<Category, string> = {
   entertainment: 'Going out',
 }
 
+/** The soft pastel families behind category chips (tokens in app.css); neutral is the plain surface. */
+export type CategoryTint = 'peach' | 'powder' | 'cream' | 'mint' | 'periwinkle' | 'pistachio' | 'neutral'
+
+/**
+ * Each category's chip tint. Related categories share a family, so a list
+ * groups at a glance (food warm, getting around cool, the house sandy) without
+ * fourteen competing colours. The label always sits beside the chip, so the
+ * tint is never the only way to tell categories apart.
+ */
+export const CATEGORY_TINT: Record<Category, CategoryTint> = {
+  groceries: 'peach',
+  dining: 'peach',
+  transport: 'powder',
+  travel: 'powder',
+  home: 'cream',
+  bills: 'cream',
+  subscriptions: 'cream',
+  health: 'mint',
+  shopping: 'periwinkle',
+  entertainment: 'periwinkle',
+  income: 'pistachio',
+  savings: 'pistachio',
+  debt: 'peach',
+  other: 'neutral',
+}
+
 /** Categories people choose how much to spend on; fixed costs like rent rarely move. */
 export const DISCRETIONARY: ReadonlySet<SpendingCategory> = new Set([
   'dining',
@@ -65,6 +91,9 @@ export const DISCRETIONARY: ReadonlySet<SpendingCategory> = new Set([
   'entertainment',
   'travel',
 ])
+
+/** The chart's one built-in group: what goes on food, at home or out. */
+export const FOOD_CATEGORIES: readonly SpendingCategory[] = ['groceries', 'dining']
 
 export const isSpendingCategory = (value: string): value is SpendingCategory =>
   (SPENDING_CATEGORIES as readonly string[]).includes(value)

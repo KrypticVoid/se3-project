@@ -33,6 +33,13 @@ export type UserRecord = {
   /** The data key, wrapped by the recovery code's wrap key. */
   recoveryKey: WrappedKey
   demo: boolean
+  /**
+   * When the person confirmed they kept the current recovery code; null until
+   * they do, and again whenever a new code replaces it. Setup metadata only.
+   */
+  recoverySavedAt: number | null
+  /** When they finished the welcome (src/routes/dashboard/welcome.tsx); null until then. */
+  startedAt: number | null
 }
 
 export type SessionRecord = {
@@ -67,14 +74,17 @@ export interface AccountStore {
   insertUser(user: UserRecord): Promise<boolean>
   /** False when a new email is already taken. */
   updateUser(id: string, changes: UserChanges): Promise<boolean>
-  /** Removes the account and every session it has. */
-  deleteUser(id: string): Promise<void>
+  /** Removes the account and every session it has. Returns the ended sessions' token hashes. */
+  deleteUser(id: string): Promise<string[]>
   insertSession(session: SessionRecord): Promise<void>
   session(tokenHash: string): Promise<SessionRecord | null>
   extendSession(tokenHash: string, expiresAt: number): Promise<void>
   deleteSession(tokenHash: string): Promise<void>
-  /** Ends every session the user has, except `keep`. Returns how many ended. */
-  deleteSessions(userId: string, keep?: string): Promise<number>
+  /**
+   * Ends every session the user has, except `keep`. Returns the token hashes
+   * that ended, so exactly those devices can be told (src/server/session-events.server.ts).
+   */
+  deleteSessions(userId: string, keep?: string): Promise<string[]>
   countSessions(userId: string, now: number): Promise<number>
   deleteExpiredSessions(now: number): Promise<void>
   backups(userId: string): Promise<BackupRecord[]>
@@ -99,7 +109,9 @@ const SCHEMA = `
     password_key TEXT NOT NULL,
     recovery_hash TEXT NOT NULL,
     recovery_key TEXT NOT NULL,
-    demo SMALLINT NOT NULL DEFAULT 0
+    demo SMALLINT NOT NULL DEFAULT 0,
+    recovery_saved_at BIGINT,
+    started_at BIGINT
   );
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -120,6 +132,18 @@ const SCHEMA = `
 `
 
 type Row = Record<string, unknown>
+type Value = string | number | null
+
+/**
+ * Columns added after the first release, with the value existing rows get the
+ * moment the column arrives. People who signed up before onboarding existed
+ * already set up their way, so they count as having saved their code and
+ * started: nobody is sent through the welcome twice.
+ */
+const ADDED_USER_COLUMNS = [
+  { name: 'recovery_saved_at', type: 'BIGINT', backfill: 'created_at' },
+  { name: 'started_at', type: 'BIGINT', backfill: 'created_at' },
+] as const
 
 const COLUMNS: Record<keyof UserChanges, string> = {
   email: 'email',
@@ -130,20 +154,25 @@ const COLUMNS: Record<keyof UserChanges, string> = {
   passwordKey: 'password_key',
   recoveryHash: 'recovery_hash',
   recoveryKey: 'recovery_key',
+  recoverySavedAt: 'recovery_saved_at',
+  startedAt: 'started_at',
 }
 
-/** Column values for a change: wrapped keys are stored as JSON text. */
-function columnsFor(changes: UserChanges): Record<string, string | number> {
-  const out: Record<string, string | number> = {}
+/** Column values for a change: wrapped keys are stored as JSON text, and null stays SQL NULL (not the text "null"). */
+function columnsFor(changes: UserChanges): Record<string, Value> {
+  const out: Record<string, Value> = {}
   for (const [key, value] of Object.entries(changes) as [keyof UserChanges, unknown][]) {
     const column = COLUMNS[key]
     if (!column || value === undefined) continue
-    out[column] = typeof value === 'object' ? JSON.stringify(value) : (value as string | number)
+    out[column] = value === null ? null : typeof value === 'object' ? JSON.stringify(value) : (value as string | number)
   }
   return out
 }
 
-function userRow(user: UserRecord): Record<string, string | number> {
+/** A nullable BIGINT: Postgres returns a string, SQLite a number, and both NULL as null. */
+const timeOrNull = (value: unknown) => (value === null || value === undefined ? null : Number(value))
+
+function userRow(user: UserRecord): Record<string, Value> {
   return { id: user.id, created_at: user.createdAt, demo: user.demo ? 1 : 0, ...columnsFor(user) }
 }
 
@@ -160,6 +189,8 @@ const toUser = (row: Row): UserRecord => ({
   recoveryHash: String(row.recovery_hash),
   recoveryKey: JSON.parse(String(row.recovery_key)) as WrappedKey,
   demo: Number(row.demo) === 1,
+  recoverySavedAt: timeOrNull(row.recovery_saved_at),
+  startedAt: timeOrNull(row.started_at),
 })
 
 const toBackup = (row: Row): BackupRecord => ({
@@ -187,9 +218,12 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
   const db = new DatabaseSync(file)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   db.exec(SCHEMA)
+  migrateSqlite(db)
 
-  const one = (sql: string, ...params: (string | number)[]) => (db.prepare(sql).get(...params) as Row | undefined) ?? null
-  const run = (sql: string, ...params: (string | number)[]) => Number(db.prepare(sql).run(...params).changes)
+  const one = (sql: string, ...params: Value[]) => (db.prepare(sql).get(...params) as Row | undefined) ?? null
+  const run = (sql: string, ...params: Value[]) => Number(db.prepare(sql).run(...params).changes)
+  const hashes = (sql: string, ...params: Value[]) =>
+    (db.prepare(sql).all(...params) as Row[]).map((row) => String(row.token_hash))
   const unique = (error: unknown) => error instanceof Error && /UNIQUE constraint failed/i.test(error.message)
 
   return {
@@ -227,8 +261,9 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
     },
     async deleteUser(id) {
       run('DELETE FROM backups WHERE user_id = ?', id)
-      run('DELETE FROM sessions WHERE user_id = ?', id)
+      const ended = hashes('DELETE FROM sessions WHERE user_id = ? RETURNING token_hash', id)
       run('DELETE FROM users WHERE id = ?', id)
+      return ended
     },
     async insertSession(s) {
       run(
@@ -252,8 +287,8 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
     },
     async deleteSessions(userId, keep) {
       return keep
-        ? run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', userId, keep)
-        : run('DELETE FROM sessions WHERE user_id = ?', userId)
+        ? hashes('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ? RETURNING token_hash', userId, keep)
+        : hashes('DELETE FROM sessions WHERE user_id = ? RETURNING token_hash', userId)
     },
     async countSessions(userId, now) {
       return Number(one('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?', userId, now)?.n ?? 0)
@@ -301,6 +336,28 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
   }
 }
 
+/**
+ * Adds the columns a database made by an older release lacks, and gives the
+ * rows already there their starting values, in one transaction. Runs on every
+ * start, but only does anything the first time.
+ */
+function migrateSqlite(db: import('node:sqlite').DatabaseSync) {
+  const have = new Set((db.prepare('PRAGMA table_info(users)').all() as Row[]).map((row) => String(row.name)))
+  const missing = ADDED_USER_COLUMNS.filter((c) => !have.has(c.name))
+  if (!missing.length) return
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    for (const c of missing) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${c.name} ${c.type}`)
+      db.exec(`UPDATE users SET ${c.name} = ${c.backfill}`)
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
 /* ----------------------------------------------------------------- Postgres */
 
 export async function postgresStore(url: string): Promise<AccountStore> {
@@ -308,6 +365,18 @@ export async function postgresStore(url: string): Promise<AccountStore> {
   // A small pool: one free instance, a handful of requests at a time.
   const sql = postgres(url, { max: 5, idle_timeout: 30, connect_timeout: 15, onnotice: () => {} })
   await sql.unsafe(SCHEMA)
+  // The same one-time migration as SQLite's (migrateSqlite). The column check and the
+  // change share a transaction, so two instances starting at once can't both backfill.
+  await sql.begin(async (tx) => {
+    await tx`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
+    const rows = await tx`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'`
+    const have = new Set(rows.map((row) => String(row.column_name)))
+    for (const c of ADDED_USER_COLUMNS) {
+      if (have.has(c.name)) continue
+      await tx.unsafe(`ALTER TABLE users ADD COLUMN ${c.name} ${c.type}`)
+      await tx.unsafe(`UPDATE users SET ${c.name} = ${c.backfill}`)
+    }
+  })
   const unique = (error: unknown) => (error as { code?: string } | null)?.code === '23505'
 
   return {
@@ -341,10 +410,11 @@ export async function postgresStore(url: string): Promise<AccountStore> {
       }
     },
     async deleteUser(id) {
-      await sql.begin(async (tx) => {
+      return sql.begin(async (tx) => {
         await tx`DELETE FROM backups WHERE user_id = ${id}`
-        await tx`DELETE FROM sessions WHERE user_id = ${id}`
+        const ended = await tx`DELETE FROM sessions WHERE user_id = ${id} RETURNING token_hash`
         await tx`DELETE FROM users WHERE id = ${id}`
+        return ended.map((row) => String(row.token_hash))
       })
     },
     async insertSession(s) {
@@ -362,10 +432,10 @@ export async function postgresStore(url: string): Promise<AccountStore> {
       await sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`
     },
     async deleteSessions(userId, keep) {
-      const result = keep
-        ? await sql`DELETE FROM sessions WHERE user_id = ${userId} AND token_hash <> ${keep}`
-        : await sql`DELETE FROM sessions WHERE user_id = ${userId}`
-      return result.count
+      const rows = keep
+        ? await sql`DELETE FROM sessions WHERE user_id = ${userId} AND token_hash <> ${keep} RETURNING token_hash`
+        : await sql`DELETE FROM sessions WHERE user_id = ${userId} RETURNING token_hash`
+      return rows.map((row) => String(row.token_hash))
     },
     async countSessions(userId, now) {
       const [row] = await sql`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ${userId} AND expires_at > ${now}`

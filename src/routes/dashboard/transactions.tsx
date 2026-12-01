@@ -1,14 +1,27 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Dialog, { DialogBody, DialogFooter } from "~/components/ui/Dialog";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { z } from "zod";
+import { StatementDialog } from "~/components/banking/StatementDialog";
+import { CategoryPicker } from "~/components/dashboard/CategoryPicker";
 import { EmptyState } from "~/components/dashboard/parts";
+import { useQuickAdd } from "~/components/dashboard/QuickAdd";
+import {
+  showDescription,
+  TransactionSheet,
+} from "~/components/dashboard/TransactionSheet";
+import Dialog, { DialogBody, DialogFooter } from "~/components/ui/Dialog";
 import { CategoryIcon, Icon } from "~/components/ui/Icon";
 import { Select } from "~/components/ui/Select";
-import { useSafeAction, useToast } from "~/components/ui/Toast";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useCompact } from "~/hooks/useMediaQuery";
 import { useDashboard, useSpending } from "~/hooks/useSpending";
-import { track } from "~/lib/analytics";
 import { formatDay, formatWeekday } from "~/lib/dates";
 import { formatCount, formatMoneyWhole, formatSignedMoney } from "~/lib/money";
 import {
@@ -18,15 +31,18 @@ import {
   type RowsPerPage,
 } from "~/lib/preferences";
 import {
+  accountLabel,
+  MANUAL_ACCOUNT_ID,
+  MANUAL_ACCOUNT_LABEL,
+} from "~/lib/spending/accounts";
+import {
   CATEGORIES,
   CATEGORY_LABELS,
   categorySchema,
   isSpendingCategory,
-  SPENDING_CATEGORIES,
-  type SpendingCategory,
 } from "~/lib/spending/categories";
 import type { DashboardTransaction } from "~/lib/spending/insights";
-import type { Transaction } from "~/lib/spending/schema";
+import { pageForFirstRow, pageWindow, rowsThatFit } from "~/lib/row-fit";
 
 const sorts = ["date", "amount", "merchant"] as const;
 type SortKey = (typeof sorts)[number];
@@ -39,7 +55,7 @@ export const Route = createFileRoute("/dashboard/transactions")({
     category: categorySchema.optional().catch(undefined),
     flow: z.enum(["out", "in", "moves"]).optional().catch(undefined),
     account: z.string().max(64).optional().catch(undefined),
-    source: z.enum(["bank", "manual"]).optional().catch(undefined),
+    source: z.enum(["bank", "manual", "statement"]).optional().catch(undefined),
     sort: z.enum(sorts).optional().catch(undefined),
     dir: z.enum(["asc", "desc"]).optional().catch(undefined),
     page: z.number().int().min(1).optional().catch(undefined),
@@ -47,21 +63,43 @@ export const Route = createFileRoute("/dashboard/transactions")({
   component: TransactionsPage,
 });
 
-/** Older entries stored "Added by you" as their note; the badge already says that. */
-const showDescription = (t: DashboardTransaction) =>
-  Boolean(t.description) &&
-  !(t.source === "manual" && /^added by you$/i.test(t.description ?? ""));
-
 const FLOW_LABELS = {
   out: "Money out",
   in: "Money in",
   moves: "Savings & debt",
 } as const;
 
+const SOURCE_LABELS = {
+  bank: "From the bank",
+  manual: "Added by me",
+  statement: "From statements",
+} as const;
+type Source = keyof typeof SOURCE_LABELS;
+const sourceOf = (t: DashboardTransaction): Source => t.source ?? "bank";
+
+/** The quiet word after a row's date for anything that didn't come from a bank. */
+const MARKERS: Partial<Record<Source, string>> = {
+  manual: "added by you",
+  statement: "imported",
+};
+
+/**
+ * What someone typed as (the start of) an amount, as "1234.56": spaces, the R
+ * and a thousands separator go, and the last comma or point is the decimal, so
+ * "1 234,56", "1,234.56" and "1.234,56" all find R 1 234,56.
+ */
+function typedAmountOf(needle: string): string {
+  const bare = needle.replace(/[\s\u00a0\u202fr]/g, "");
+  const last = Math.max(bare.lastIndexOf(","), bare.lastIndexOf("."));
+  if (last === -1) return bare;
+  const whole = bare.slice(0, last).replace(/[.,]/g, "");
+  return `${whole}.${bare.slice(last + 1)}`;
+}
+
 function matches(t: DashboardTransaction, needle: string) {
   if (!needle) return true;
   const amount = (Math.abs(t.amount) / 100).toFixed(2);
-  const typedAmount = needle.replace(/\s|r/g, "").replace(",", ".");
+  const typedAmount = typedAmountOf(needle);
   return (
     t.merchant.toLowerCase().includes(needle) ||
     t.description.toLowerCase().includes(needle) ||
@@ -70,11 +108,45 @@ function matches(t: DashboardTransaction, needle: string) {
   );
 }
 
+/** A phone row: h-16 (4rem), with a 1px hairline between rows. */
+const ROW_REM = 4;
+const ROW_DIVIDER = 1;
+/** However short the screen, a page shows at least this many rows (they scroll if they must). */
+const MIN_ROWS = 3;
+
+/**
+ * How many phone rows fit the list's room, kept live: it changes with the
+ * window, a turn of the phone, the filter bar wrapping or a banner above it.
+ * Measured before paint, so a page never shows the wrong number of rows.
+ */
+function useRowsThatFit(enabled: boolean) {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  const [room, setRoom] = useState({ height: 0, row: ROW_REM * 16 });
+  useLayoutEffect(() => {
+    if (!node || !enabled) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const next = { height: Math.floor(node.getBoundingClientRect().height), row: ROW_REM * rem };
+      setRoom((prev) => (prev.height === next.height && prev.row === next.row ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node, enabled]);
+  const fit = rowsThatFit(room.height, room.row, MIN_ROWS, ROW_DIVIDER);
+  return [setNode, fit] as const;
+}
+
 function TransactionsPage() {
   const d = useDashboard();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const wide = useMediaQuery("(min-width: 768px)");
+  // Large screens: the table, a chosen number of rows per page, scrolling inside itself when
+  // longer than the room. Phones and small tablets: one-tap rows, as many to a page as fit the
+  // screen, so neither the page nor the list ever scrolls (the pager turns pages instead).
+  const compact = useCompact();
+  const wide = !compact;
   const { rowsPerPage } = usePreferences();
   const {
     q = "",
@@ -87,6 +159,11 @@ function TransactionsPage() {
     page = 1,
   } = search;
   const [query, setQuery] = useState(q);
+  /** The transaction whose details are open; looked up fresh, so a change made in the sheet shows at once. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = openId
+    ? (d.transactions.find((t) => t.id === openId) ?? null)
+    : null;
 
   // Same page, new filters or page number: the page handles its own scrolling (see below),
   // so the router neither jumps to the top nor puts back an old scroll position.
@@ -118,7 +195,7 @@ function TransactionsPage() {
               ? t.amount > 0 && t.category === "income"
               : t.amount < 0 && isSpendingCategory(t.category))) &&
         (!account || t.accountId === account) &&
-        (!source || (t.source ?? "bank") === source) &&
+        (!source || sourceOf(t) === source) &&
         matches(t, needle),
     );
     const factor = dir === "asc" ? 1 : -1;
@@ -134,14 +211,52 @@ function TransactionsPage() {
   }, [d.transactions, query, category, flow, account, source, sort, dir]);
 
   const sectionRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [measureList, fit] = useRowsThatFit(compact);
+  const setListNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      listRef.current = node;
+      measureList(node);
+    },
+    [measureList],
+  );
 
-  // A short page by default (the customer can choose a longer one), so the list ends well before the bottom of a tall screen.
-  const pageSize = rowsPerPage;
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const current = Math.min(page, pages);
-  const first = (current - 1) * pageSize;
+  // Large screens: a short page by default (the customer can choose a longer one), so the list ends
+  // well before the bottom of a tall screen. Phones: what fits.
+  const pageSize = compact ? fit : rowsPerPage;
+  const { pages, current, first } = pageWindow(filtered.length, pageSize, page);
   const visible = filtered.slice(first, first + pageSize);
+
+  // Phones: when the fit changes (a turn of the phone, the filter bar wrapping, the sync line
+  // showing for a moment), stay with the row the reader had on top: open the page that holds it
+  // rather than the same page number. That row is kept across re-fits, so a fit that shrinks and
+  // grows back returns to the same page. Paging, a filter or a new period puts a new row on top.
+  // Runs after every render, so it sees each change.
+  const top = useRef<{ size: number; anchor: number; from: number | null } | null>(null);
+  useLayoutEffect(() => {
+    const t = top.current;
+    if (!t) {
+      top.current = { size: pageSize, anchor: first, from: null };
+      return;
+    }
+    // A re-fit's page is on its way to the address: wait for it.
+    if (t.from !== null) {
+      if (page === t.from) return;
+      t.from = null;
+    }
+    if (compact && t.size !== pageSize) {
+      const target = pageForFirstRow(t.anchor, pageSize);
+      t.size = pageSize;
+      // Against the address, not just the page on show, so it never keeps a page past the end.
+      if (target !== page) {
+        t.from = page;
+        update({ page: target > 1 ? target : undefined });
+      }
+      return;
+    }
+    t.size = pageSize;
+    if (pageForFirstRow(t.anchor, pageSize) !== current) t.anchor = first;
+  });
 
   // A new page starts at its first row, once it has rendered: the list scrolls inside itself on
   // large screens, and on phones the whole page scrolls, so bring the search bar back to the top.
@@ -179,6 +294,21 @@ function TransactionsPage() {
           },
     );
 
+  // Filters only where they'd offer a choice: one account or one source has nothing to narrow
+  // (an active one stays, so it can be cleared).
+  const accountOptions = [
+    ...d.accounts.map((a) => ({
+      value: a.id,
+      label: `${a.name} ·· ${a.mask}`,
+    })),
+    ...(d.transactions.some((t) => t.accountId === MANUAL_ACCOUNT_ID)
+      ? [{ value: MANUAL_ACCOUNT_ID, label: MANUAL_ACCOUNT_LABEL }]
+      : []),
+  ];
+  const sources = (Object.keys(SOURCE_LABELS) as Source[]).filter((s) =>
+    d.transactions.some((t) => sourceOf(t) === s),
+  );
+
   const clearAll = () => {
     setQuery("");
     update({
@@ -190,12 +320,16 @@ function TransactionsPage() {
     });
   };
 
+  // Nothing at all yet (a new account, or every bank removed): one calm way in, no filters or totals.
+  if (d.empty) return <NoTransactionsYet />;
+
   return (
-    // As tall as its rows, not the screen; a page that's longer than the space scrolls inside, under a header that stays put.
+    // Large screens: as tall as its rows, not the screen; a page that's longer than the space scrolls
+    // inside, under a header that stays put. Phones: the rest of the screen, with the pager at its foot.
     <section
       ref={sectionRef}
       aria-labelledby="transactions-title"
-      className="flex min-h-0 flex-col border-t border-border-light"
+      className="flex min-h-0 flex-col border-t border-border-light max-lg:flex-1"
     >
       <h2 id="transactions-title" className="sr-only">
         Transactions, {d.window.label}
@@ -238,73 +372,85 @@ function TransactionsPage() {
                 })),
               ]}
             />
-            <FilterSelect
-              label="Account"
-              width="lg:w-44 xl:w-52"
-              value={account ?? ""}
-              onChange={(v) => update({ account: v || undefined })}
-              options={[
-                { value: "", label: "All accounts" },
-                ...d.accounts.map((a) => ({
-                  value: a.id,
-                  label: `${a.name} ·· ${a.mask}`,
-                })),
-              ]}
-            />
-            <FilterSelect
-              label="Source"
-              width="lg:w-40"
-              value={source ?? ""}
-              onChange={(v) =>
-                update({ source: (v || undefined) as typeof source })
-              }
-              options={[
-                { value: "", label: "Bank & mine" },
-                { value: "bank", label: "From the bank" },
-                { value: "manual", label: "Added by me" },
-              ]}
-            />
+            {(accountOptions.length > 1 || account) && (
+              <FilterSelect
+                label="Account"
+                width="lg:w-44 xl:w-52"
+                value={account ?? ""}
+                onChange={(v) => update({ account: v || undefined })}
+                options={[
+                  { value: "", label: "All accounts" },
+                  ...accountOptions,
+                ]}
+              />
+            )}
+            {(sources.length > 1 || source) && (
+              <FilterSelect
+                label="Source"
+                width="lg:w-40"
+                value={source ?? ""}
+                onChange={(v) =>
+                  update({ source: (v || undefined) as typeof source })
+                }
+                options={[
+                  { value: "", label: "All sources" },
+                  ...(Object.keys(SOURCE_LABELS) as Source[]).map((s) => ({
+                    value: s,
+                    label: SOURCE_LABELS[s],
+                  })),
+                ]}
+              />
+            )}
           </>
         }
       />
 
+      {/* Phones: the room between the filters and the pager, measured for the rows that fit. Rows fill
+          it exactly, so it never scrolls; only a screen too short for the minimum ever would. */}
       <div
-        ref={listRef}
+        ref={setListNode}
         tabIndex={-1}
-        className="scroll-area min-h-0 focus-visible:outline-offset-[-3px]"
+        className={`min-h-0 focus-visible:outline-offset-[-3px] ${
+          compact ? "flex-1 overflow-y-auto overscroll-contain" : "scroll-area"
+        }`}
         aria-label="Transactions list"
       >
         {visible.length === 0 ? (
-          <EmptyState
-            illustration="magnifier"
-            title="No transactions match"
-            action={
-              activeFilters > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAll}
-                  className="btn btn-secondary px-4 text-sm"
-                >
-                  Clear filters
-                </button>
-              )
-            }
-          >
-            Try another search, filter or period.
-          </EmptyState>
+          d.transactions.length === 0 ? (
+            <QuietPeriod />
+          ) : (
+            <EmptyState
+              illustration="magnifier"
+              title="No transactions match"
+              action={
+                activeFilters > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    className="btn btn-secondary px-4 text-sm"
+                  >
+                    Clear filters
+                  </button>
+                )
+              }
+            >
+              Try another search, filter or period.
+            </EmptyState>
+          )
         ) : wide ? (
           <TransactionTable
             rows={visible}
             sort={sort}
             dir={dir}
             onSort={toggleSort}
+            onOpen={setOpenId}
           />
         ) : (
-          <TransactionList rows={visible} />
+          <TransactionList rows={visible} onOpen={setOpenId} />
         )}
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-light px-4 py-3 sm:px-6 lg:px-9">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-light px-5 py-3 sm:px-7 lg:px-9">
         <ResultCount count={filtered.length} />
         <p className="text-xs text-foreground-secondary sm:text-sm">
           <span className="font-semibold text-ink">
@@ -315,16 +461,17 @@ function TransactionsPage() {
             {moneyOut > 0 && <> · {formatMoneyWhole(moneyOut)} out</>}
             {moneyIn > 0 && <> · {formatMoneyWhole(moneyIn)} in</>}
           </span>
-          {filtered.length > 0 && (
+          {/* Phones: the pager says where you are, and the screen decides the page length. */}
+          {filtered.length > 0 && !compact && (
             <span className="text-foreground-muted">
               {" "}
               · showing {first + 1}–{first + visible.length}
             </span>
           )}
         </p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {/* Phones keep the default page length: the choice would take a line of its own. */}
-          <div className="hidden sm:block">
+        {/* Phones keep the pager's height even with one page, so the rows' room (and the fit) holds still. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 max-lg:min-h-11">
+          {!compact && (
             <RowsPerPageSelect
               value={rowsPerPage}
               onChange={(next) => {
@@ -332,7 +479,7 @@ function TransactionsPage() {
                 update({});
               }}
             />
-          </div>
+          )}
           {pages > 1 && (
             <Pager
               current={current}
@@ -342,7 +489,104 @@ function TransactionsPage() {
           )}
         </div>
       </footer>
+
+      <TransactionSheet
+        transaction={opened}
+        onClose={() => setOpenId(null)}
+        // The row is gone: park focus on the list, so keyboard users aren't dropped to the top.
+        onRemoved={() => listRef.current?.focus()}
+      />
     </section>
+  );
+}
+
+/** No transactions at all: add one, bring in a statement, or connect a bank. ORORA works with any of them. */
+function NoTransactionsYet() {
+  const d = useDashboard();
+  const { openQuickAdd } = useQuickAdd();
+  const [uploading, setUploading] = useState(false);
+  return (
+    <section
+      aria-labelledby="transactions-title"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center border-t border-border-light py-8"
+    >
+      <h2 id="transactions-title" className="sr-only">
+        Transactions
+      </h2>
+      <EmptyState
+        illustration="receipt"
+        title="No transactions yet"
+        action={
+          <div className="flex flex-col items-center gap-4">
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => openQuickAdd()}
+                className="btn btn-primary px-4 text-sm"
+              >
+                Add a transaction
+              </button>
+              <button
+                type="button"
+                onClick={() => setUploading(true)}
+                className="btn btn-secondary px-4 text-sm"
+              >
+                Upload a statement
+              </button>
+            </div>
+            <Link
+              to="/dashboard/accounts"
+              search={{ connect: 1 }}
+              className="text-sm text-accent-text underline-offset-2 hover:underline"
+            >
+              Connect a bank
+            </Link>
+          </div>
+        }
+      >
+        Add what you spend yourself, or bring in a statement or a bank.
+      </EmptyState>
+      <StatementDialog
+        open={uploading}
+        dashboard={d}
+        onClose={() => setUploading(false)}
+      />
+    </section>
+  );
+}
+
+/** Transactions exist, just none in the period on screen. */
+function QuietPeriod() {
+  const d = useDashboard();
+  const { period } = useSpending();
+  const { defaultPeriod } = usePreferences();
+  const navigate = useNavigate();
+  return (
+    <EmptyState
+      illustration="magnifier"
+      title={`Nothing in ${d.window.label}`}
+      action={
+        period !== "12m" && (
+          <button
+            type="button"
+            onClick={() =>
+              void navigate({
+                to: ".",
+                search: (prev: Record<string, unknown>) => ({
+                  ...prev,
+                  period: defaultPeriod === "12m" ? undefined : ("12m" as const),
+                  page: undefined,
+                }),
+                replace: true,
+              })
+            }
+            className="btn btn-secondary px-4 text-sm"
+          >
+            Show the last 12 months
+          </button>
+        )
+      }
+    />
   );
 }
 
@@ -361,8 +605,8 @@ function Filters({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    // On phones the page scrolls as a whole, so search and filters stay pinned at the top of it.
-    <div className="relative shrink-0 border-b border-border-light px-4 py-3 sm:px-6 lg:px-9 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-page/90 max-lg:backdrop-blur-md">
+    // Phones: the page keeps the screen, so the bar simply sits above the rows.
+    <div className="relative shrink-0 border-b border-border-light px-5 py-3 sm:px-7 lg:px-9">
       <div className="flex flex-wrap items-center gap-2">
         {/* A set width (not "whatever's left"), so nothing after it moves when filters change. */}
         <label className="relative min-w-48 flex-1 lg:w-48 lg:flex-none xl:w-72">
@@ -377,6 +621,8 @@ function Filters({
             placeholder="Search"
             aria-description="Matches the merchant, category, note or amount"
             title="Search by merchant, category, note or amount"
+            // The address keeps 80 characters of it (validateSearch); a longer search would be dropped.
+            maxLength={80}
             value={query}
             onChange={(e) => onQuery(e.target.value)}
           />
@@ -611,11 +857,13 @@ function TransactionTable({
   sort,
   dir,
   onSort,
+  onOpen,
 }: {
   rows: DashboardTransaction[];
   sort: SortKey;
   dir: "asc" | "desc";
   onSort: (key: SortKey) => void;
+  onOpen: (id: string) => void;
 }) {
   const { accounts } = useDashboard();
   return (
@@ -656,14 +904,17 @@ function TransactionTable({
             className="w-36"
           />
           <th scope="col" className="w-14 px-2 lg:w-20">
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">Details</span>
           </th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border-light">
         {rows.map((t) => {
-          const acc = accounts.find((a) => a.id === t.accountId);
+          const marker = MARKERS[sourceOf(t)];
+          const details = `Details for ${t.merchant} on ${formatDay(t.date)}`;
           return (
+            // Not one big click target: the category stays a control of its own. The merchant and
+            // the quiet chevron both open the details.
             <tr key={t.id} className="h-13.5 hover:bg-surface/60">
               <td className="num truncate px-3 whitespace-nowrap text-foreground-secondary">
                 {formatWeekday(t.date)}
@@ -672,17 +923,22 @@ function TransactionTable({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <CategoryIcon category={t.category} className="size-8" />
                   <p className="min-w-0 truncate">
-                    <span className="font-semibold text-ink">{t.merchant}</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(t.id)}
+                      aria-label={details}
+                      className="rounded-sm font-medium text-ink underline-offset-2 hover:underline"
+                    >
+                      {t.merchant}
+                    </button>
                     {showDescription(t) && (
                       <span className="text-foreground-muted">
                         {" "}
                         · {t.description}
                       </span>
                     )}
-                    {t.source === "manual" && (
-                      <span className="ml-1.5 text-xs font-semibold text-accent-text">
-                        added by you
-                      </span>
+                    {marker && (
+                      <span className="text-foreground-muted"> · {marker}</span>
                     )}
                   </p>
                 </div>
@@ -691,13 +947,23 @@ function TransactionTable({
                 <CategoryPicker transaction={t} />
               </td>
               <td className="hidden truncate px-3 text-foreground-secondary xl:table-cell">
-                {acc ? `${acc.name} ·· ${acc.mask}` : "—"}
+                {accountLabel(t.accountId, accounts)}
               </td>
               <td className="w-36 px-3 text-right">
                 <Amount cents={t.amount} />
               </td>
               <td className="w-12 px-2 text-right">
-                {t.source === "manual" && <DeleteButton transaction={t} />}
+                {/* The merchant button is the keyboard way in; this is the same thing for the pointer. */}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={() => onOpen(t.id)}
+                  className="btn btn-ghost size-8 min-h-8 p-0 text-foreground-muted"
+                  title="Details"
+                >
+                  <Icon name="chevron-right" className="size-4" />
+                </button>
               </td>
             </tr>
           );
@@ -707,154 +973,41 @@ function TransactionTable({
   );
 }
 
-function TransactionList({ rows }: { rows: DashboardTransaction[] }) {
+/** Phones: each row is one tap target that opens the details, where the category is changed too. */
+function TransactionList({
+  rows,
+  onOpen,
+}: {
+  rows: DashboardTransaction[];
+  onOpen: (id: string) => void;
+}) {
   return (
     <ul className="divide-y divide-border-light">
-      {rows.map((t) => (
-        <li key={t.id} className="flex h-18 items-center gap-3 px-5 sm:px-7">
-          <CategoryIcon category={t.category} className="size-9" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="truncate font-semibold text-ink">{t.merchant}</p>
-              <Amount cents={t.amount} />
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-xs text-foreground-muted">
-                {formatDay(t.date)}
-                {t.source === "manual" && (
-                  <span className="text-accent-text"> · added by you</span>
-                )}
-              </p>
-              <span className="-mr-2 flex shrink-0 items-center">
-                <CategoryPicker transaction={t} compact />
-                {t.source === "manual" && <DeleteButton transaction={t} />}
+      {rows.map((t) => {
+        const marker = MARKERS[sourceOf(t)];
+        return (
+          <li key={t.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(t.id)}
+              className="flex h-16 w-full items-center gap-3 px-5 text-left transition-colors hover:bg-surface/60 focus-visible:outline-offset-[-3px] sm:px-7"
+            >
+              <CategoryIcon category={t.category} className="size-9" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-ink">{t.merchant}</span>
+                  <Amount cents={t.amount} />
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-foreground-muted">
+                  {formatDay(t.date)} · {CATEGORY_LABELS[t.category]}
+                  {marker && <> · {marker}</>}
+                </span>
               </span>
-            </div>
-          </div>
-        </li>
-      ))}
+            </button>
+          </li>
+        );
+      })}
     </ul>
-  );
-}
-
-/** Every spending category, in picker order, for the inline category control. */
-const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({
-  value: c,
-  label: CATEGORY_LABELS[c],
-}));
-
-/**
- * Lets the customer move a purchase to the category they think it belongs in.
- * The choice shows at once and is saved straight away (moving through the
- * open list changes nothing until one is picked); it's rolled back with a
- * message if saving fails. The control never disables, so focus stays put.
- */
-function CategoryPicker({
-  transaction: t,
-  compact = false,
-}: {
-  transaction: DashboardTransaction;
-  compact?: boolean;
-}) {
-  const { recategorize } = useSpending();
-  const { notify } = useToast();
-  const [value, setValue] = useState(t.category);
-
-  useEffect(() => setValue(t.category), [t.category]);
-
-  if (t.amount > 0 || !isSpendingCategory(t.category)) {
-    return (
-      <span
-        className={`text-foreground-secondary ${compact ? "px-2 text-xs" : "text-sm"}`}
-      >
-        {CATEGORY_LABELS[t.category]}
-      </span>
-    );
-  }
-
-  function commit(next: SpendingCategory) {
-    if (next === t.category) return;
-    recategorize(t.id, next === t.bankCategory ? null : next)
-      .then(() => track("transaction_recategorized"))
-      .catch(() => {
-        setValue(t.category);
-        notify({
-          tone: "error",
-          message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.`,
-        });
-      });
-  }
-
-  return (
-    <span className="inline-flex max-w-full items-center gap-0.5">
-      <Select
-        variant="quiet"
-        size={compact ? "sm" : "md"}
-        aria-label={`Category for ${t.merchant} on ${formatDay(t.date)}`}
-        label="Categories"
-        value={value}
-        onChange={(next) => {
-          setValue(next);
-          commit(next as SpendingCategory);
-        }}
-        options={CATEGORY_OPTIONS}
-      />
-      {t.recategorized && (
-        <span
-          className="shrink-0 text-accent-text"
-          title={`Changed by you (bank said ${CATEGORY_LABELS[t.bankCategory]})`}
-        >
-          <Icon name="pencil" className="size-3" />
-          <span className="sr-only">Changed by you</span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** Delete a transaction the customer added, with a moment to undo it (also ⌘Z / Ctrl+Z). */
-function DeleteButton({
-  transaction: t,
-}: {
-  transaction: DashboardTransaction;
-}) {
-  const { removeTransaction, addTransaction } = useSpending();
-  const { notify } = useToast();
-  const safely = useSafeAction();
-  const ref = useRef<HTMLButtonElement>(null);
-
-  async function remove() {
-    const { bankCategory: _bank, recategorized: _edited, ...stored } = t;
-    // The row is about to disappear: park focus on the list so keyboard users aren't dropped to the top.
-    ref.current
-      ?.closest<HTMLElement>('[aria-label="Transactions list"]')
-      ?.focus();
-    const ok = await safely(
-      () => removeTransaction(t.id),
-      `Couldn’t delete ${t.merchant}. Please try again.`,
-    );
-    if (!ok) return;
-    track("transaction_deleted");
-    notify({
-      message: `Deleted ${t.merchant} (${formatSignedMoney(t.amount)})`,
-      action: {
-        label: "Undo",
-        onClick: () => void safely(() => addTransaction(stored as Transaction)),
-      },
-    });
-  }
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={() => void remove()}
-      className="btn btn-ghost size-8 min-h-8 p-0 text-foreground-muted hover:text-danger-text"
-      aria-label={`Delete ${t.merchant} on ${formatDay(t.date)}`}
-      title="Delete (you can undo)"
-    >
-      <Icon name="trash" className="size-4" />
-    </button>
   );
 }
 
@@ -876,7 +1029,7 @@ function ResultCount({ count }: { count: number }) {
 function Amount({ cents }: { cents: number }) {
   return (
     <span
-      className={`num font-semibold whitespace-nowrap ${cents > 0 ? "text-success-text" : "text-ink"}`}
+      className={`num font-medium whitespace-nowrap ${cents > 0 ? "text-success-text" : "text-ink"}`}
     >
       {formatSignedMoney(cents)}
     </span>

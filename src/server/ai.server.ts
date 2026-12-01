@@ -1,9 +1,11 @@
 import '@tanstack/react-start/server-only'
 import type { AnyTextAdapter } from '@tanstack/ai'
+import type { SignOutReason } from '~/lib/auth'
 import { store } from './auth-api.server'
-import { currentSession } from './auth.server'
+import { currentSession, tokenHashOf } from './auth.server'
 import { flagOn } from './flags.server'
 import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
+import { endedReason } from './session-events.server'
 
 /*
  * What every AI request shares: Ask ORORA's chat (./chat.server.ts), ORORA's
@@ -60,7 +62,14 @@ function serverRule(): Rule {
   return { limit: Number.isInteger(limit) && limit > 0 ? limit : 600, windowMs: 24 * 60 * 60_000 }
 }
 
-export type Refusal = { status: number; code: string; message: string; retryAfter?: number }
+export type Refusal = {
+  status: number
+  code: string
+  message: string
+  retryAfter?: number
+  /** On a 401: why the session ended, when this server knows (src/server/session-events.server.ts). */
+  reason?: SignOutReason
+}
 
 const OFF: Refusal = { status: 503, code: 'ai_unavailable', message: 'ORORA’s AI isn’t switched on for this server.' }
 
@@ -75,7 +84,10 @@ export async function admit(
 ): Promise<{ user: User; text: string } | Refusal> {
   if (!hasAdapter && !apiKey() && !scripted()) return OFF
   const active = await currentSession(await store(), request)
-  if (!active) return { status: 401, code: 'unauthorized', message: 'Sign in to use ORORA’s AI.' }
+  if (!active) {
+    const reason = endedReason(tokenHashOf(request))
+    return { status: 401, code: 'unauthorized', message: 'Sign in to use ORORA’s AI.', ...(reason && { reason }) }
+  }
   if (!(await flagOn('ask-orora', active.user))) {
     return { status: 403, code: 'feature_off', message: 'ORORA’s AI isn’t switched on for this account.' }
   }

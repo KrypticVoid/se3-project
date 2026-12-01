@@ -7,8 +7,9 @@ import {
   type BackupItem,
 } from '~/lib/spending/schema'
 import { store } from './auth-api.server'
-import { currentSession } from './auth.server'
+import { currentSession, tokenHashOf } from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
+import { endedMessage, endedReason } from './session-events.server'
 import type { AccountStore, BackupRecord } from './store.server'
 
 /*
@@ -85,7 +86,11 @@ export async function handleBackup(request: Request): Promise<Response> {
   try {
     const s = await store()
     const active = await currentSession(s, request)
-    if (!active) return fail(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    if (!active) {
+      // Say why when the session ended recently, so the device can tell the person.
+      const reason = endedReason(tokenHashOf(request))
+      return json({ error: { code: 'unauthorized', message: endedMessage(reason), ...(reason && { reason }) } }, 401)
+    }
     const { user } = active
     const accountWait = limiter.take(`backup|account|${user.id}`, RULES.backupAccount)
     if (accountWait) return tooMany(accountWait)

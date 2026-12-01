@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { adoptAiChoices } from '~/lib/ai/mode-sync'
 import type { User } from '~/lib/auth'
 import { syncBackup } from '~/lib/spending/backup'
 import {
@@ -6,12 +7,19 @@ import {
   changeBudgetList,
   changeGoalList,
   ensureVault,
+  forgetHiddenAccounts,
+  hideTransactions,
   importStatement as importStatementTransactions,
+  linkToGoal,
   loadDashboard,
   recategorize as recategorizeTransaction,
+  removeOwnTransactions,
   removeStatement as removeStatementTransactions,
   removeTransaction as removeManualTransaction,
+  restoreOwnTransactions,
   syncVault,
+  unhideTransactions,
+  unlinkFromGoal,
   VaultUnreadableError,
   type LoadedDashboard,
 } from '~/lib/spending/client'
@@ -28,6 +36,9 @@ const BACKUP_CHECK_MS = 60_000
 const messageFor = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'
 
+/** Shown beside the dashboard when the bank couldn't be reached; everything else still works. */
+const SYNC_FAILED = 'Couldn’t reach your bank just now. Showing what’s on this device.'
+
 /**
  * Owns the decrypted dashboard for the signed-in customer. It lives in memory
  * only and is dropped when the dashboard unmounts (e.g. on sign-out).
@@ -41,6 +52,7 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
     error: null,
     lost: [],
     backup: null,
+    syncError: null,
   })
   const [nonce, setNonce] = useState(0)
   const forceSync = useRef(false)
@@ -53,6 +65,8 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
     const changed = syncBackup(user.id).then(
       (result) => {
         show(result.enabled ? 'on' : 'off')
+        // AI mode follows the account too: take a newer choice from another device (never rejects).
+        void adoptAiChoices(user.id)
         return result.changed
       },
       (error: unknown) => {
@@ -78,7 +92,9 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       // otherwise wait for a catch-up already under way, so the dashboard is built after it.
       const due = force || backupDue() || !(await vaultDb.getMeta(user.id))
       const caughtUp = due ? checkBackup() : backupCheck.current?.changed
-      let meta = await ensureVault(user.id, force)
+      const vault = await ensureVault(user.id, force)
+      let meta = vault.meta
+      let syncError = vault.syncError ? SYNC_FAILED : null
       await caughtUp
       if (cancelled) return
       setState((s) => ({ ...s, meta, activity: 'building' }))
@@ -90,9 +106,12 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
         // The bank data was sealed under a key the server no longer has: fetch it again.
         if (!cancelled) setState((s) => ({ ...s, activity: 'syncing' }))
         meta = await syncVault(user.id)
+        syncError = null
         loaded = await loadDashboard(user.id, period, meta)
       }
-      if (!cancelled) setState((s) => ({ ...s, dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null }))
+      if (!cancelled) {
+        setState((s) => ({ ...s, dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null, syncError }))
+      }
     }
 
     run().catch((error: unknown) => {
@@ -122,12 +141,13 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
     reload()
   }, [reload])
 
-  /** Every mutation: write, then rebuild the dashboard from what's now stored. */
+  /** Every mutation: write, then rebuild the dashboard from what's now stored. Whatever the write returns is passed on (for Undo). */
   const thenReload = useCallback(
-    <A extends unknown[]>(write: (userId: string, ...args: A) => Promise<void>) =>
-      async (...args: A) => {
-        await write(user.id, ...args)
+    <A extends unknown[], R>(write: (userId: string, ...args: A) => Promise<R>) =>
+      async (...args: A): Promise<R> => {
+        const out = await write(user.id, ...args)
         reload()
+        return out
       },
     [user.id, reload],
   )
@@ -143,6 +163,13 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       removeTransaction: thenReload(removeManualTransaction),
       importStatement: thenReload(importStatementTransactions),
       removeStatement: thenReload(removeStatementTransactions),
+      removeOwnTransactions: thenReload(removeOwnTransactions),
+      restoreOwnTransactions: thenReload(restoreOwnTransactions),
+      hideTransactions: thenReload(hideTransactions),
+      unhideTransactions: thenReload(unhideTransactions),
+      forgetHiddenAccounts: thenReload(forgetHiddenAccounts),
+      linkToGoal: thenReload(linkToGoal),
+      unlinkFromGoal: thenReload(unlinkFromGoal),
     }),
     [sync, reload, thenReload],
   )

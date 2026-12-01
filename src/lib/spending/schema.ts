@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { aiChoicesSchema } from '~/lib/ai/mode'
 import { isoDateSchema, monthKeySchema } from '~/lib/dates'
 import { categorySchema, SPENDING_CATEGORIES, spendingCategorySchema } from './categories'
 
@@ -129,9 +130,40 @@ export const statementSchema = z.object({
 export type Statement = z.infer<typeof statementSchema>
 export const statementsSchema = z.array(statementSchema).max(500)
 
+/**
+ * A bank transaction the customer removed from ORORA. Their bank still has it,
+ * and every sync brings the bank's whole history back, so this list is what
+ * keeps it out of every view. Dropped when the customer stops syncing its
+ * account or removes the bank, so connecting again starts fresh. Sealed and
+ * backed up like every other setting: the server never opens it.
+ */
+export const hiddenTransactionSchema = z.object({
+  id: shortId,
+  accountId: z.string().min(1).max(64),
+  date: isoDateSchema,
+  hiddenAt: z.string().max(40),
+})
+export type HiddenTransaction = z.infer<typeof hiddenTransactionSchema>
+export const hiddenTransactionsSchema = z.array(hiddenTransactionSchema).max(5000)
+
 /** Transaction id -> category the customer chose instead of the bank's. */
 export const overridesSchema = z.record(z.string().max(64), spendingCategorySchema)
 export type Overrides = z.infer<typeof overridesSchema>
+
+/** The most transactions that can be counted towards goals this way. */
+export const MAX_GOAL_LINKS = 5000
+
+/**
+ * Transaction id -> the goal it counts towards. For money that's already in
+ * ORORA (a bank transfer, a statement row, something added earlier), so it's
+ * counted once instead of being added again by hand. A transaction points at
+ * one goal at most; see src/lib/spending/goal-links.ts for what a link counts.
+ * Sealed and backed up like every other setting.
+ */
+export const goalLinksSchema = z
+  .record(z.string().min(1).max(64), shortId)
+  .refine((links) => Object.keys(links).length <= MAX_GOAL_LINKS, `At most ${MAX_GOAL_LINKS} transactions can count towards goals`)
+export type GoalLinks = z.infer<typeof goalLinksSchema>
 
 export const periodSchema = z.enum(['this-month', 'last-month', '3m', '6m', '12m'])
 export type Period = z.infer<typeof periodSchema>
@@ -163,15 +195,32 @@ export const sealedMonthSchema = z.object({
 })
 export type SealedMonth = z.infer<typeof sealedMonthSchema>
 
-export const SETTING_NAMES = ['budgets', 'overrides', 'accounts', 'goals', 'manual', 'statements'] as const
+export const SETTING_NAMES = ['budgets', 'overrides', 'accounts', 'goals', 'manual', 'statements', 'preferences', 'hidden', 'goalLinks'] as const
 export type SettingName = (typeof SETTING_NAMES)[number]
+
+/**
+ * Choices that follow the customer from device to device: for now, AI mode
+ * (src/lib/ai/mode.ts). Sealed like every other setting, so the server never
+ * learns even whether AI is on.
+ */
+export const accountPreferencesSchema = z.object({ ai: aiChoicesSchema })
+export type AccountPreferences = z.infer<typeof accountPreferencesSchema>
 
 /**
  * The customer's own settings, which their account keeps a sealed copy of so
  * they follow them to every device (/api/backup). Bank data and the account
  * list aren't kept: the bank is their source, and each device fetches them.
  */
-export const BACKED_UP_SETTINGS = ['budgets', 'goals', 'overrides', 'manual', 'statements'] as const satisfies readonly SettingName[]
+export const BACKED_UP_SETTINGS = [
+  'budgets',
+  'goals',
+  'overrides',
+  'manual',
+  'statements',
+  'preferences',
+  'hidden',
+  'goalLinks',
+] as const satisfies readonly SettingName[]
 export type BackedUpSetting = (typeof BACKED_UP_SETTINGS)[number]
 export const backedUpSettingSchema = z.enum(BACKED_UP_SETTINGS)
 
@@ -183,12 +232,25 @@ export const backupItemSchema = z.object({
 })
 export type BackupItem = z.infer<typeof backupItemSchema>
 
+/**
+ * Items from a server that may know settings this copy of the app doesn't yet:
+ * the ones it knows are kept, the rest are left alone, so adding a setting never
+ * breaks a tab still running the previous release.
+ */
+const knownItems = z.array(z.unknown()).transform((list) =>
+  list.flatMap((raw) => {
+    const item = backupItemSchema.safeParse(raw)
+    return item.success ? [item.data] : []
+  }),
+)
+
 /** GET /api/backup: every setting's version, and the copies that differ from the ones this device has. */
 export const backupPullSchema = z.object({
   /** False for the shared demo account, whose changes stay on each device. */
   enabled: z.boolean(),
-  versions: z.record(backedUpSettingSchema, z.number().int().min(0)),
-  items: z.array(backupItemSchema),
+  /** Keyed by setting name; open-ended on purpose (see knownItems). */
+  versions: z.record(z.string(), z.number().int().min(0)),
+  items: knownItems,
 })
 
 /** PUT /api/backup: saved together or not at all, each from the version it was made from (0 for a first save). */

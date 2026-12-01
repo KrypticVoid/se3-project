@@ -14,7 +14,7 @@ import { z } from 'zod'
 export const FLAGS = {
   'ask-orora': {
     description:
-      'ORORA’s AI: the Ask page (a chat about your spending), ORORA’s read on the overview, and sorting new statement purchases with AI.',
+      'ORORA’s AI: the Ask page (a chat about your spending), ORORA’s read on the overview, and sorting new statement purchases with AI. The flag says whether an account may have it; the customer’s own AI mode switch (src/lib/ai/mode.ts: Profile, the Ask page, the account menu) sits on top and says whether they want it.',
     /** Off unless switched on: every answer costs money on the operator's Anthropic key. */
     default: false,
   },

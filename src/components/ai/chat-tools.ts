@@ -9,14 +9,14 @@ import {
   recurringTool,
   spendingSummaryTool,
 } from '~/lib/ai/tools'
-import { formatMoneyWhole } from '~/lib/money'
+import { formatMoneyWhole, roundCents } from '~/lib/money'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
 import { loadDashboard } from '~/lib/spending/client'
 import type { Dashboard } from '~/lib/spending/insights'
 import { budgetSchema, goalSchema, type Period } from '~/lib/spending/schema'
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
-const cents = (rand: number) => Math.round(rand * 100)
+const cents = (rand: number) => roundCents(rand * 100)
 
 /**
  * Ask ORORA's tools, run in this browser on the data it has decrypted (the

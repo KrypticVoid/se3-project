@@ -22,8 +22,8 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-let cookie = ''
-before(async () => {
+/** A new account, signed in: its session cookie. */
+async function register(email: string, ip: string) {
   const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
   const keys = await passwordKeys('ai test password', kdf)
   const recovery = await recoveryKeys(newRecoveryCode())
@@ -31,10 +31,10 @@ before(async () => {
   const response = await handleAuth(
     new Request('http://localhost/api/auth/register', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.2' },
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
       body: JSON.stringify({
         name: 'Thabo Test',
-        email: 'thabo@example.test',
+        email,
         kdf,
         authKey: keys.authKey,
         passwordKey: await wrapKey(raw, keys.wrapKey, 'password'),
@@ -45,13 +45,18 @@ before(async () => {
     'register',
   )
   assert.equal(response.status, 201)
-  cookie = response.headers.get('set-cookie')!.split(';')[0]!
+  return response.headers.get('set-cookie')!.split(';')[0]!
+}
+
+let cookie = ''
+before(async () => {
+  cookie = await register('thabo@example.test', '198.51.100.2')
 })
 
 let address = 10
-function post(path: string, body: unknown, { signedIn = true } = {}) {
+function post(path: string, body: unknown, { signedIn = true, as = cookie } = {}) {
   const headers = new Headers({ 'content-type': 'application/json', 'cf-connecting-ip': `203.0.113.${++address}` })
-  if (signedIn) headers.set('cookie', cookie)
+  if (signedIn) headers.set('cookie', as)
   return new Request(`http://localhost${path}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) })
 }
 
@@ -87,6 +92,31 @@ describe('ORORA’s read endpoint', () => {
     } finally {
       await configureFlags({ ORORA_FLAGS: 'ask-orora=on' })
     }
+    assert.equal(fake.state.callCount, 0)
+  })
+
+  it('says why on a 401 when the session was ended, so the browser needn’t ask', async () => {
+    const ended = await register('lerato@example.test', '198.51.100.3')
+    const logout = await handleAuth(
+      new Request('http://localhost/api/auth/logout', { method: 'POST', headers: { cookie: ended, 'cf-connecting-ip': '198.51.100.3' } }),
+      'logout',
+    )
+    assert.equal(logout.status, 204)
+    const { fake } = answering({})
+    for (const response of [
+      await handleRead(post('/api/ai/read', readInput, { as: ended }), { adapter: () => fake }),
+      await handleClassify(post('/api/ai/classify', { items: [], examples: [] }, { as: ended }), { adapter: () => fake }),
+    ]) {
+      assert.equal(response.status, 401)
+      assert.deepEqual(((await response.json()) as { error: { code: string; reason?: string } }).error, {
+        code: 'unauthorized',
+        message: 'Sign in to use ORORA’s AI.',
+        reason: 'signed_out',
+      })
+    }
+    // No session at all: nothing to explain.
+    const anonymous = await handleRead(post('/api/ai/read', readInput, { signedIn: false }), { adapter: () => fake })
+    assert.equal(((await anonymous.json()) as { error: { reason?: string } }).error.reason, undefined)
     assert.equal(fake.state.callCount, 0)
   })
 

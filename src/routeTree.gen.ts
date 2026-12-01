@@ -23,6 +23,7 @@ import { Route as DashboardAskRouteImport } from './routes/dashboard/ask'
 import { Route as DashboardBudgetsRouteImport } from './routes/dashboard/budgets'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardTransactionsRouteImport } from './routes/dashboard/transactions'
+import { Route as DashboardWelcomeRouteImport } from './routes/dashboard/welcome'
 import { Route as ApiAiClassifyRouteImport } from './routes/api/ai/classify'
 import { Route as ApiAiReadRouteImport } from './routes/api/ai/read'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -97,6 +98,11 @@ const DashboardTransactionsRoute = DashboardTransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardWelcomeRoute = DashboardWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const ApiAiClassifyRoute = ApiAiClassifyRouteImport.update({
   id: '/api/ai/classify',
   path: '/api/ai/classify',
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard': typeof DashboardIndexRoute
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/ai/classify': typeof ApiAiClassifyRoute
   '/api/ai/read': typeof ApiAiReadRoute
@@ -186,6 +195,7 @@ export interface FileRouteTypes {
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard/'
     | '/api/ai/classify'
     | '/api/ai/read'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard'
     | '/api/ai/classify'
     | '/api/ai/read'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard/'
     | '/api/ai/classify'
     | '/api/ai/read'
@@ -343,6 +355,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTransactionsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/welcome': {
+      id: '/dashboard/welcome'
+      path: '/welcome'
+      fullPath: '/dashboard/welcome'
+      preLoaderRoute: typeof DashboardWelcomeRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/api/ai/classify': {
       id: '/api/ai/classify'
       path: '/api/ai/classify'
@@ -373,6 +392,7 @@ interface DashboardRouteChildren {
   DashboardBudgetsRoute: typeof DashboardBudgetsRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardTransactionsRoute: typeof DashboardTransactionsRoute
+  DashboardWelcomeRoute: typeof DashboardWelcomeRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
@@ -382,6 +402,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardBudgetsRoute: DashboardBudgetsRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardTransactionsRoute: DashboardTransactionsRoute,
+  DashboardWelcomeRoute: DashboardWelcomeRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

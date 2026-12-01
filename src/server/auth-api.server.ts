@@ -11,14 +11,28 @@ import {
   recoveryRotateSchema,
   recoveryStartSchema,
   registerRequestSchema,
+  setupRequestSchema,
   type FieldErrors,
+  type SignOutReason,
   type User,
 } from '~/lib/auth'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
-import { burn, clearedCookie, currentSession, hashKey, knowsSecretOf, sessionCookie, startSession, verifyKey, type ActiveSession } from './auth.server'
+import {
+  burn,
+  clearedCookie,
+  currentSession,
+  hashKey,
+  knowsSecretOf,
+  sessionCookie,
+  startSession,
+  tokenHashOf,
+  verifyKey,
+  type ActiveSession,
+} from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 import { keyedHash } from './secret.server'
+import { announceEnded, endedMessage, endedReason, openSessionStream } from './session-events.server'
 import { accountStore, type AccountStore, type UserRecord } from './store.server'
 
 /*
@@ -47,7 +61,9 @@ function empty(cookie?: string) {
 const fail = (status: number, code: string, message: string, fields?: FieldErrors) =>
   json({ error: { code, message, ...(fields && { fields }) } }, status)
 
-const unauthorized = () => fail(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+/** No session. When it ended recently, the reason says why, so the device can tell the person. */
+const unauthorized = (reason: SignOutReason | null = null) =>
+  json({ error: { code: 'unauthorized', message: endedMessage(reason), ...(reason && { reason }) } }, 401)
 const demoLocked = () => fail(403, 'demo_locked', 'The demo account can’t be changed. Create your own account to try this.')
 
 function tooMany(seconds: number) {
@@ -86,6 +102,8 @@ const publicUser = (u: UserRecord): User => ({
   email: u.email,
   createdAt: new Date(u.createdAt).toISOString(),
   ...(u.demo && { demo: true }),
+  // The shared demo account is never sent through the welcome.
+  setup: { recoverySaved: u.demo || u.recoverySavedAt !== null, started: u.demo || u.startedAt !== null },
 })
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
@@ -126,7 +144,7 @@ export function store(): Promise<AccountStore> {
 async function ensureDemoAccount(s: AccountStore) {
   const existing = await s.userByEmail(DEMO_CREDENTIALS.email)
   if (existing && knowsSecretOf(existing.authHash)) return
-  if (existing) await s.deleteUser(existing.id)
+  if (existing) announceEnded(await s.deleteUser(existing.id), 'expired')
   const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
   const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
   const recovery = await recoveryKeys(newRecoveryCode())
@@ -143,6 +161,8 @@ async function ensureDemoAccount(s: AccountStore) {
     recoveryHash: await hashKey(recovery.authKey),
     recoveryKey: await wrapKey(raw, recovery.wrapKey, 'recovery'),
     demo: true,
+    recoverySavedAt: Date.parse('2026-01-15T09:00:00.000Z'),
+    startedAt: Date.parse('2026-01-15T09:00:00.000Z'),
   })
 }
 
@@ -219,6 +239,9 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
       recoveryHash: await hashKey(d.recoveryAuthKey),
       recoveryKey: d.recoveryKey,
       demo: false,
+      // Set up on the welcome page: the recovery code first, then how they'd like to start.
+      recoverySavedAt: null,
+      startedAt: null,
     }
     if (!(await ctx.s.insertUser(user))) {
       return fail(409, 'email_taken', 'An account with this email already exists.', { email: ['An account with this email already exists'] })
@@ -243,7 +266,15 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
 
   async 'POST logout'(ctx) {
     const active = await currentSession(ctx.s, ctx.request)
-    if (active) await ctx.s.deleteSession(active.session.tokenHash)
+    // ?ended=1: a tab letting go of a cookie whose session already ended. If the
+    // cookie now belongs to a live session (another tab just signed in, or reset
+    // the password), it isn't this tab's to end: leave it alone.
+    if (new URL(ctx.request.url).searchParams.get('ended') === '1') return active ? empty() : empty(clearedCookie(ctx.request))
+    if (active) {
+      await ctx.s.deleteSession(active.session.tokenHash)
+      // Other tabs in this browser share the session; the one holding the stream hears it here.
+      announceEnded([active.session.tokenHash], 'signed_out')
+    }
     return empty(clearedCookie(ctx.request))
   },
 
@@ -276,6 +307,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     const refused = await prove(ctx, user, d.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
     // A used recovery code is replaced, and every device has to sign in again.
+    // The new code hasn't been kept anywhere yet, so the person is asked to confirm it.
     const changes = {
       authHash: await hashKey(d.authKey),
       kdfSalt: d.kdf.salt,
@@ -283,9 +315,11 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
       passwordKey: d.passwordKey,
       recoveryHash: await hashKey(d.newRecoveryAuthKey),
       recoveryKey: d.newRecoveryKey,
+      recoverySavedAt: null,
     }
     await ctx.s.updateUser(user.id, changes)
-    await ctx.s.deleteSessions(user.id)
+    // Before the new session starts, so only the old ones hear it.
+    announceEnded(await ctx.s.deleteSessions(user.id), 'password_reset')
     return signedIn(ctx, { ...user, ...changes }, 200)
   },
 }
@@ -294,6 +328,21 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
 const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Promise<Response>> = {
   async 'GET me'(_ctx, { user, session }) {
     return json({ user: publicUser(user), deviceKey: session.deviceKey })
+  },
+
+  /** A cheap "am I still signed in?" for a device coming back to the app; unlike /me it hands out no device key. */
+  async 'GET session'() {
+    return json({ ok: true })
+  },
+
+  /**
+   * The browser's one quiet stream that says when this session ends
+   * (src/server/session-events.server.ts). The shared demo account can never
+   * be signed out from elsewhere, so it gets no stream (204).
+   */
+  async 'GET events'(ctx, active) {
+    if (active.user.demo) return empty()
+    return openSessionStream(ctx.s, active, ctx.request)
   },
 
   async 'PATCH me'(ctx, { user }) {
@@ -307,7 +356,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     return json({ user: publicUser({ ...user, ...changes }) })
   },
 
-  async 'DELETE me'(ctx, { user }) {
+  async 'DELETE me'(ctx, { user, session }) {
     if (user.demo) return demoLocked()
     const input = await read(ctx.request, deleteRequestSchema)
     if ('response' in input) return input.response
@@ -315,7 +364,12 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
       fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
     )
     if (refused) return refused
-    await ctx.s.deleteUser(user.id)
+    const ended = await ctx.s.deleteUser(user.id)
+    // This device clears itself; every other one is told at once.
+    announceEnded(
+      ended.filter((hash) => hash !== session.tokenHash),
+      'account_closed',
+    )
     return empty(clearedCookie(ctx.request))
   },
 
@@ -329,9 +383,10 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     )
     if (refused) return refused
     await ctx.s.updateUser(user.id, { authHash: await hashKey(d.authKey), kdfSalt: d.kdf.salt, kdfIterations: d.kdf.iterations, passwordKey: d.passwordKey })
-    // Anyone who knew the old password is signed out everywhere else.
+    // Anyone who knew the old password is signed out everywhere else, at once.
     const ended = await ctx.s.deleteSessions(user.id, session.tokenHash)
-    return json({ ended })
+    announceEnded(ended, 'password_changed')
+    return json({ ended: ended.length })
   },
 
   async 'POST recovery/rotate'(ctx, { user }) {
@@ -343,8 +398,39 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
       fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
     )
     if (refused) return refused
-    await ctx.s.updateUser(user.id, { recoveryHash: await hashKey(d.recoveryAuthKey), recoveryKey: d.recoveryKey })
-    return empty()
+    // A new code is shown once; until the person confirms they kept it, it counts as unsaved.
+    const changes = { recoveryHash: await hashKey(d.recoveryAuthKey), recoveryKey: d.recoveryKey, recoverySavedAt: null }
+    await ctx.s.updateUser(user.id, changes)
+    return json({ user: publicUser({ ...user, ...changes }) })
+  },
+
+  /**
+   * One step of setting up (src/lib/auth.ts setupRequestSchema). Only account
+   * metadata changes here: when the code was confirmed, when the welcome ended.
+   * The demo account is always set up, so it's answered as it is.
+   */
+  async 'POST setup'(ctx, { user }) {
+    const input = await read(ctx.request, setupRequestSchema)
+    if ('response' in input) return input.response
+    if (user.demo) return json({ user: publicUser(user) })
+    const now = Date.now()
+    if (input.data.step === 'recovery-saved') {
+      // A stale code (replaced on another device since it was shown) isn't a guess at the
+      // account, so it isn't counted as a failure: the person is asked to make a fresh one.
+      const { ok } = await verifyKey(input.data.recoveryAuthKey, user.recoveryHash)
+      if (!ok) {
+        return fail(409, 'recovery_replaced', 'A newer recovery code was made since this one was shown. Make a fresh one to carry on.')
+      }
+      const changes = { recoverySavedAt: user.recoverySavedAt ?? now }
+      await ctx.s.updateUser(user.id, changes)
+      return json({ user: publicUser({ ...user, ...changes }) })
+    }
+    if (user.recoverySavedAt === null) {
+      return fail(409, 'recovery_unsaved', 'Save your recovery code first: it’s the only way back in if you forget your password.')
+    }
+    const changes = { startedAt: user.startedAt ?? now }
+    await ctx.s.updateUser(user.id, changes)
+    return json({ user: publicUser({ ...user, ...changes }) })
   },
 
   async 'GET sessions'(ctx, { user }) {
@@ -353,24 +439,34 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
 
   async 'POST sessions/revoke-others'(ctx, { user, session }) {
     if (user.demo) return demoLocked()
-    return json({ ended: await ctx.s.deleteSessions(user.id, session.tokenHash) })
+    // Tabs in this browser share this session, so they stay signed in.
+    const ended = await ctx.s.deleteSessions(user.id, session.tokenHash)
+    announceEnded(ended, 'signed_out_elsewhere')
+    return json({ ended: ended.length })
   },
 }
 
 /** Entry point for the /api/auth/$ server route. */
+/**
+ * What an open tab asks by itself to learn it's still signed in: the stream and
+ * the quick check. They have their own rate budget and never slide the session.
+ */
+const WATCH_ROUTES = new Set(['GET events', 'GET session'])
+
 export async function handleAuth(request: Request, path: string): Promise<Response> {
   const ip = clientIp(request)
-  const wait = limiter.take(`any|${ip}`, RULES.addressRequests)
-  if (wait) return tooMany(wait)
   const key = `${request.method} ${path.replace(/\/+$/, '')}`
+  const watching = WATCH_ROUTES.has(key)
+  const wait = watching ? limiter.take(`watch|${ip}`, RULES.sessionWatch) : limiter.take(`any|${ip}`, RULES.addressRequests)
+  if (wait) return tooMany(wait)
   try {
     const ctx: Context = { request, s: await store(), ip }
     const open = routes[key]
     if (open) return await open(ctx)
     const guarded = sessionRoutes[key]
     if (!guarded) return fail(404, 'not_found', 'Not found.')
-    const active = await currentSession(ctx.s, request)
-    if (!active) return unauthorized()
+    const active = await currentSession(ctx.s, request, Date.now(), { extend: !watching })
+    if (!active) return unauthorized(endedReason(tokenHashOf(request)))
     return await guarded(ctx, active)
   } catch (error) {
     console.error('[auth]', key, error)

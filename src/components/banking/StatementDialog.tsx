@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
 import FormAlert from '~/components/ui/FormAlert'
 import { Icon } from '~/components/ui/Icon'
@@ -6,16 +6,17 @@ import { Select } from '~/components/ui/Select'
 import { useToast } from '~/components/ui/Toast'
 import { useSpending } from '~/hooks/useSpending'
 import { readStatement } from '~/lib/banking/client'
-import { STATEMENT_ACCEPT, STATEMENT_MAX_BYTES, type ParsedStatement } from '~/lib/banking/schema'
+import { STATEMENT_ACCEPT, type ParsedStatement } from '~/lib/banking/schema'
+import { statementFileProblem } from './statement-file'
 import { merchantFromDescription } from '~/lib/banking/statement'
 import { addMonths, formatDay, formatRange, startOfMonth, todayIso } from '~/lib/dates'
 import { formatMoney, formatSignedMoney } from '~/lib/money'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type Category, type SpendingCategory } from '~/lib/spending/categories'
 import { suggestCategories } from '~/lib/spending/classify'
-import { useFlag } from '~/hooks/useFlags'
+import { useAiMode } from '~/components/ai/useAiMode'
 import { sortWithAi } from '~/lib/ai/client'
 import type { Confidence } from '~/lib/ai/sorting'
-import { setPreferences, usePreferences } from '~/lib/preferences'
+import { ApiError } from '~/lib/api'
 import { checkDuplicates } from '~/lib/spending/client'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Statement, Transaction } from '~/lib/spending/schema'
@@ -54,7 +55,6 @@ const isSure = (r: ReviewRow) => r.amount > 0 || r.picked === 'history' || r.pic
 /** Purchases the AI may sort: ones not matched from the customer's own history, and not already chosen by them. */
 const sortable = (r: ReviewRow) => r.amount < 0 && (r.picked === 'rule' || r.picked === 'guess')
 
-const ALLOWED = /\.(csv|ofx|qfx|pdf)$/i
 const shortId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'bank'
 
@@ -105,7 +105,19 @@ const purchases = (n: number) => `${n} ${n === 1 ? 'purchase' : 'purchases'}`
  * with AI. Says exactly what's sent before anything is, and offers to do it
  * for every statement.
  */
-function AiSortBar({ ai, pending, always, onSort }: { ai: AiSorting; pending: number; always: boolean; onSort: () => void }) {
+function AiSortBar({
+  ai,
+  pending,
+  always,
+  onAlways,
+  onSort,
+}: {
+  ai: AiSorting
+  pending: number
+  always: boolean
+  onAlways: (always: boolean) => void
+  onSort: () => void
+}) {
   return (
     <div role="status" className="mt-3 rounded-control bg-accent-bg/60 px-3.5 py-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -132,7 +144,7 @@ function AiSortBar({ ai, pending, always, onSort }: { ai: AiSorting; pending: nu
             <input
               type="checkbox"
               checked={always}
-              onChange={(e) => setPreferences({ aiSort: e.target.checked })}
+              onChange={(e) => onAlways(e.target.checked)}
               className="size-3.5 accent-[var(--color-accent)]"
             />
             Do this for every statement
@@ -143,7 +155,18 @@ function AiSortBar({ ai, pending, always, onSort }: { ai: AiSorting; pending: nu
   )
 }
 
-export function StatementDialog({ open, dashboard, onClose }: { open: boolean; dashboard: Dashboard; onClose: () => void }) {
+export function StatementDialog({
+  open,
+  dashboard,
+  onClose,
+  onImported,
+}: {
+  open: boolean
+  dashboard: Dashboard
+  onClose: () => void
+  /** After a statement is saved (and the dialog has closed): the welcome page moves on from here. */
+  onImported?: (statement: Statement) => void
+}) {
   return (
     <Dialog
       open={open}
@@ -152,12 +175,20 @@ export function StatementDialog({ open, dashboard, onClose }: { open: boolean; d
       description="Import transactions from a CSV, OFX or PDF statement. You review everything before it’s saved."
       size="wide"
     >
-      {open && <StatementFlow dashboard={dashboard} onClose={onClose} />}
+      {open && <StatementFlow dashboard={dashboard} onClose={onClose} onImported={onImported} />}
     </Dialog>
   )
 }
 
-function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClose: () => void }) {
+function StatementFlow({
+  dashboard: d,
+  onClose,
+  onImported,
+}: {
+  dashboard: Dashboard
+  onClose: () => void
+  onImported?: (statement: Statement) => void
+}) {
   const { user, importStatement, removeStatement } = useSpending()
   const { notify } = useToast()
   const inputId = useId()
@@ -169,12 +200,18 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
   const [rows, setRows] = useState<ReviewRow[]>([])
   const [accountName, setAccountName] = useState('')
   const [saving, setSaving] = useState(false)
-  const aiOn = useFlag('ask-orora')
-  const { aiSort } = usePreferences()
+  const { on: aiOn, sort: aiSort, setSort } = useAiMode()
   const [ai, setAi] = useState<AiSorting>({ status: 'idle' })
-  /** Bumped for each statement read, so a late AI answer for an earlier file is ignored. */
+  /** Bumped for each statement read (and when AI is turned off), so a late AI answer for an earlier file is ignored. */
   const generation = useRef(0)
   const pending = rows.filter(sortable).length
+
+  // AI turned off mid-review (another tab, the account menu): drop any sort under way; the rows keep their own guesses.
+  useEffect(() => {
+    if (aiOn) return
+    generation.current += 1
+    setAi({ status: 'idle' })
+  }, [aiOn])
 
   const included = rows.filter((r) => r.include)
   const totals = useMemo(
@@ -187,8 +224,8 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
 
   async function read(file: File) {
     setError(null)
-    if (!ALLOWED.test(file.name)) return setError('Choose a CSV, OFX or PDF file.')
-    if (file.size > STATEMENT_MAX_BYTES) return setError('That file is over 5 MB. Try a shorter date range.')
+    const problem = statementFileProblem(file)
+    if (problem) return setError(problem)
     setStep('reading')
     try {
       const statement = await readStatement(file)
@@ -210,7 +247,9 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
   function onDrop(event: DragEvent) {
     event.preventDefault()
     setDragging(false)
-    const file = event.dataTransfer.files[0]
+    const files = event.dataTransfer.files
+    if (files.length > 1) return setError('One statement at a time, please: drop just one file.')
+    const file = files[0]
     if (file) void read(file)
   }
 
@@ -241,6 +280,8 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
       setAi({ status: 'done', sorted: answers.length, unsure: answers.filter((a) => a.confidence === 'low').length })
     } catch (e) {
       if (generation.current !== mine) return
+      // Stopped because AI was turned off: nothing went wrong, so say nothing.
+      if (e instanceof ApiError && e.code === 'aborted') return setAi({ status: 'idle' })
       setAi({ status: 'failed', message: e instanceof Error && e.message ? e.message : 'AI sorting isn’t available just now.' })
     }
   }
@@ -286,6 +327,7 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
       await importStatement(statement, transactions)
       track('statement_imported', { format: parsed.format })
       onClose()
+      onImported?.(statement)
       notify({
         message: `Imported ${transactions.length} transactions from ${parsed.fileName}`,
         action: { label: 'Undo', onClick: () => void removeStatement(id) },
@@ -378,7 +420,13 @@ function StatementFlow({ dashboard: d, onClose }: { dashboard: Dashboard; onClos
             )}
 
             {aiOn && (pending > 0 || ai.status !== 'idle') && (
-              <AiSortBar ai={ai} pending={pending} always={aiSort} onSort={() => void sortRows(rows, false)} />
+              <AiSortBar
+                ai={ai}
+                pending={pending}
+                always={aiSort}
+                onAlways={(always) => setSort(always, 'statement')}
+                onSort={() => void sortRows(rows, false)}
+              />
             )}
 
             <table className="mt-3 w-full table-fixed text-sm">

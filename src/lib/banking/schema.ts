@@ -35,6 +35,14 @@ export const connectionSchema = z.object({
 })
 export type Connection = z.infer<typeof connectionSchema>
 
+/**
+ * ORORA's own bank. It's connected like any other bank, so it can be narrowed
+ * to some accounts or removed: ORORA works with no bank at all.
+ */
+export const ORORA_INSTITUTION: Institution = { id: 'orora', name: 'ORORA Bank', initials: 'OR' }
+export const ORORA_CONNECTION_ID = 'con_orora'
+export const isOrora = (c: Pick<Connection, 'institutionId'>) => c.institutionId === ORORA_INSTITUTION.id
+
 export const institutionsResponseSchema = z.object({ institutions: z.array(institutionSchema) })
 export const connectionsResponseSchema = z.object({ connections: z.array(connectionSchema) })
 export const connectionResponseSchema = z.object({ connection: connectionSchema })

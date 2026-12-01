@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- GENERATED from goal.svg by scripts/build-dark-illustrations.mjs. Do not edit. -->
+  <!-- ORORA spot illustration: a flag planted on a gentle hill, with a path winding up to it, for goals. Flat pastel fills sit inside the ink lines. -->
+  <defs>
+    <!-- ink: a gentle hand wobble on the linework -->
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <!-- a far hill behind, in powder, so the near one reads as closer -->
+  <path fill="#4f5f9c" d="M126 196 C148 174 176 162 202 163 C220 164 228 180 232 196 Z"/>
+  <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="3.4" d="M126 196 C148 174 176 162 202 163 C220 164 228 180 232 196"/>
+  </g>
+  <!-- the near hill, and the path up it -->
+  <path fill="#b6c77e" d="M22 196 C40 156 78 128 116 126 C150 124 180 150 196 196 Z"/>
+  <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="4.7" d="M22 196 C40 156 78 128 116 126 C150 124 180 150 196 196"/>
+    <path stroke-width="4.7" d="M12 197 C80 199 160 195 234 197"/>
+    <path stroke-width="3.1" stroke-dasharray="6 8" d="M74 194 C86 182 112 186 110 172 C108 160 88 162 96 150 C102 142 112 138 116 132"/>
+  </g>
+  <!-- the flag: a peach pennant on an ink pole -->
+  <path fill="#c99a87" d="M118 44 C132 38 144 50 160 44 C164 43 168 41 172 40 L164 58 L174 76 C162 80 150 76 138 76 C130 76 124 78 118 80 Z"/>
+  <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <path stroke-width="4.7" d="M116 128 L116 38"/>
+    <path stroke-width="3.9" d="M118 44 C132 38 144 50 160 44 C164 43 168 41 172 40 L164 58 L174 76 C162 80 150 76 138 76 C130 76 124 78 118 80"/>
+    <path stroke-width="3.1" d="M186 30 l6 -8 M194 46 l10 -2 M176 22 l1 -10"/>
+    <path stroke-width="2.6" d="M48 92 v12 M42 98 h12"/>
+  </g>
+  <circle cx="116" cy="34" r="5" fill="#1a2140"/>
+  <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+    <circle cx="116" cy="34" r="5" stroke-width="3.1"/>
+  </g>
+</svg>

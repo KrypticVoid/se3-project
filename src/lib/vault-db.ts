@@ -1,3 +1,5 @@
+import type { SignOutReason } from './auth'
+import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 
 // IndexedDB is the app's database on the device. Everything in it is sealed in
@@ -203,4 +205,51 @@ export const vaultDb = {
     tx.objectStore('meta').delete(userId)
     await committed(tx)
   },
+
+  /**
+   * Remove what this device holds that's kept elsewhere: the bank's data (the
+   * bank sends it again) and settings the backup already has. Settings changed
+   * here and not saved to the backup yet stay, still sealed, so nothing that
+   * exists only here is lost; they're saved at the next sign-in.
+   */
+  async clearSynced(userId: string) {
+    const db = await openDb()
+    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    tx.objectStore('months').delete(ownedBy(userId))
+    tx.objectStore('meta').delete(userId)
+    const cursor = tx.objectStore('settings').openCursor(ownedBy(userId))
+    cursor.onsuccess = () => {
+      const at = cursor.result
+      if (!at) return
+      const record = at.value as SettingRecord
+      // The same test as getStoredSettings; the bank's account list is never the customer's own.
+      const pending = record.name !== 'accounts' && (record.pending ?? record.version === undefined)
+      if (!pending) at.delete()
+      at.continue()
+    }
+    await committed(tx)
+  },
+
+  /** Let go of the database; the next call opens it again. */
+  close() {
+    const open = dbPromise
+    dbPromise = null
+    void open?.then(
+      (db) => db.close(),
+      () => undefined,
+    )
+  },
 }
+
+/** Sessions ended from elsewhere: who cut this device off meant it to keep nothing it doesn't need. */
+const CUT_OFF: ReadonlySet<SignOutReason> = new Set(['signed_out_elsewhere', 'password_changed', 'password_reset'])
+
+registerSignOutCleanup(async (userId, reason) => {
+  try {
+    if (reason === 'account_closed') await vaultDb.clear(userId)
+    else if (CUT_OFF.has(reason)) await vaultDb.clearSynced(userId)
+    // Signed out here, or the session simply ran out: the sealed copy stays for next time.
+  } finally {
+    vaultDb.close()
+  }
+})

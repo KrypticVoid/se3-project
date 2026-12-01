@@ -59,7 +59,13 @@ type Deps = {
   adapter?: () => AnyTextAdapter | Promise<AnyTextAdapter>
 }
 
-const refuse = (r: Refusal) => json({ error: { code: r.code, message: r.message } }, r.status, r.retryAfter)
+/**
+ * The error shape every other /api route answers with (src/lib/api.ts). A 401
+ * carries why the session ended, when the server knows, so the browser can sign
+ * out with the right note without asking /api/auth/session first.
+ */
+const refuse = (r: Refusal) =>
+  json({ error: { code: r.code, message: r.message, ...(r.reason && { reason: r.reason }) } }, r.status, r.retryAfter)
 const invalid = () => refuse({ status: 400, code: 'validation_error', message: 'That request isn’t one ORORA’s AI can answer.' })
 
 /**

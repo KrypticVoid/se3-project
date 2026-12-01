@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { roundCents } from '~/lib/money'
 import { SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
 import type { MerchantHint } from '~/lib/spending/classify'
 
@@ -86,7 +87,7 @@ export function sortItems(rows: SortRow[], known: MerchantHint[]): { request: So
     const id = String(items.length)
     byMerchant.set(key(row.merchant), { id, rows: [row.key] })
     const text = maskForModel(row.description.length > row.merchant.length ? row.description : row.merchant) || maskForModel(row.merchant) || 'Unknown'
-    items.push({ id, text, amount: Math.round(row.amount) / 100 })
+    items.push({ id, text, amount: roundCents(row.amount) / 100 })
   }
   const examples = [...known]
     .sort((a, b) => b.count - a.count)

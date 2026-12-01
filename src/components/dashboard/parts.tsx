@@ -16,7 +16,7 @@ export function CardHeading({
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 id={id} className="font-display text-lg leading-tight font-bold text-ink">
+        <h2 id={id} className="font-display text-lg leading-tight font-medium text-ink">
           {title}
         </h2>
         {subtitle && <p className="mt-0.5 text-sm text-foreground-secondary">{subtitle}</p>}
@@ -26,10 +26,15 @@ export function CardHeading({
   )
 }
 
+/** A quiet link at the end of a section heading ("All 4 →"); a full 44px tall target on touch screens (tap-row). */
 export const cardLink =
-  'inline-flex min-h-9 items-center gap-1 rounded-control px-2 -mx-2 text-sm font-semibold text-accent-text hover:bg-accent-bg'
+  'tap-row inline-flex min-h-9 items-center gap-1 rounded-control px-2 -mx-2 text-sm font-medium text-accent-text hover:bg-accent-bg'
 
-/** Friendly empty state: a sketch, one sentence, and at most one action. */
+/**
+ * Friendly empty state: a sketch, one sentence, and at most one action. The
+ * title is a calm medium weight; the sketch is a little smaller on phones,
+ * and smaller again on short ones, so the action stays on the first screen.
+ */
 export function EmptyState({
   illustration,
   title,
@@ -43,8 +48,8 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-4 py-6 text-center">
-      <Illustration name={illustration} className="w-28" />
-      <p className="mt-2 font-display text-base font-bold text-ink">{title}</p>
+      <Illustration name={illustration} className="w-24 phone-short:w-20 lg:w-28" />
+      <p className="mt-2 font-display text-base font-medium text-ink">{title}</p>
       {children && <p className="mt-1 max-w-xs text-sm text-foreground-secondary">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>

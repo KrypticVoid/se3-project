@@ -1,11 +1,21 @@
 import { delay, http, HttpResponse } from 'msw'
 import { z } from 'zod'
-import { CONSENT_DAYS, STATEMENT_MAX_BYTES, type Connection, type Institution, type ParsedStatement } from '~/lib/banking/schema'
+import {
+  CONSENT_DAYS,
+  ORORA_CONNECTION_ID,
+  ORORA_INSTITUTION,
+  STATEMENT_MAX_BYTES,
+  type Connection,
+  type Institution,
+  type ParsedStatement,
+} from '~/lib/banking/schema'
 import { parseCsvStatement, parseOfxStatement, type StatementRow } from '~/lib/banking/statement'
 import { addDays, addMonths, endOfMonth, startOfMonth, todayIso } from '~/lib/dates'
 import type { Account } from '~/lib/spending/schema'
-import { generateExternalTransactions, hash, seeded } from './bank'
+import type { User } from '~/lib/auth'
+import { accountsFor, generateExternalTransactions, hash, seeded } from './bank'
 import { mockDb } from './db'
+import { currentOroraLink, ororaConnection } from './orora'
 import { apiError, LATENCY_MS, readJson, requestUser } from './utils'
 
 // Mock open-banking aggregator and statement reader.
@@ -14,6 +24,10 @@ import { apiError, LATENCY_MS, readJson, requestUser } from './utils'
 // customer approves it on their bank's side (simulated here with a single
 // "approve" call; no banking password ever passes through ORORA), and then
 // picks which of the offered accounts to link. Consent lasts 90 days.
+//
+// ORORA Bank goes through the same steps (./orora.ts): it's listed to connect
+// while it isn't linked, its accounts can be chosen like any bank's, and it
+// can be removed. Its consent never runs out, so there's nothing to renew.
 
 export const INSTITUTIONS: Institution[] = [
   { id: 'absa', name: 'Absa', initials: 'AB' },
@@ -78,18 +92,40 @@ function withStatus(connection: Connection): Connection {
 
 const linkSchema = z.object({ linkedAccountIds: z.array(z.string().max(64)).min(1, 'Pick at least one account').max(10) })
 
+/** ORORA Bank as the customer has it linked now, or null while it isn't. */
+const orora = (user: User) => ororaConnection(currentOroraLink(user), accountsFor(user.id))
+
+/** A request to link ORORA Bank, before the customer approves it. */
+function ororaRequest(): Connection {
+  const now = new Date().toISOString()
+  return {
+    id: ORORA_CONNECTION_ID,
+    institutionId: ORORA_INSTITUTION.id,
+    institutionName: ORORA_INSTITUTION.name,
+    status: 'pending',
+    createdAt: now,
+    consentExpiresAt: '9999-12-31T00:00:00.000Z',
+    lastSyncedAt: null,
+    available: [],
+    linkedAccountIds: [],
+  }
+}
+
 export const bankingHandlers = [
   http.get('/api/institutions', async ({ request }) => {
     await delay(LATENCY_MS / 2)
-    if (!requestUser(request)) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    return HttpResponse.json({ institutions: INSTITUTIONS })
+    const user = requestUser(request)
+    if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    // ORORA Bank first, while there's something to connect.
+    return HttpResponse.json({ institutions: currentOroraLink(user).linked ? INSTITUTIONS : [ORORA_INSTITUTION, ...INSTITUTIONS] })
   }),
 
   http.get('/api/connections', async ({ request }) => {
     await delay(LATENCY_MS / 2)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    return HttpResponse.json({ connections: mockDb.connections(user.id).map(withStatus) })
+    const own = orora(user)
+    return HttpResponse.json({ connections: [...(own ? [own] : []), ...mockDb.connections(user.id).map(withStatus)] })
   }),
 
   /** Start a consent request. The customer then approves it at their bank. */
@@ -98,6 +134,8 @@ export const bankingHandlers = [
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
     const body = z.object({ institutionId: z.string() }).safeParse(await readJson(request))
+    // Nothing is stored for ORORA Bank until the customer approves.
+    if (body.data?.institutionId === ORORA_INSTITUTION.id) return HttpResponse.json({ connection: ororaRequest() }, { status: 201 })
     const institution = INSTITUTIONS.find((i) => i.id === body.data?.institutionId)
     if (!institution) return apiError(400, 'validation_error', 'Choose a bank to connect.')
     const now = new Date()
@@ -120,6 +158,13 @@ export const bankingHandlers = [
     await delay(LATENCY_MS * 3)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    if (params.id === ORORA_CONNECTION_ID) {
+      // Approved, with no accounts chosen yet: like any bank, it's unfinished until some are.
+      const link = currentOroraLink(user)
+      const since = link.linked ? link.since : new Date().toISOString()
+      mockDb.saveOroraLink(user.id, { linked: true, linkedAccountIds: [], since })
+      return HttpResponse.json({ connection: orora(user) })
+    }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     const institution = INSTITUTIONS.find((i) => i.id === connection?.institutionId)
     if (!connection || !institution) return apiError(404, 'not_found', 'That connection request no longer exists.')
@@ -137,11 +182,17 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
+    const connection = params.id === ORORA_CONNECTION_ID ? orora(user) : mockDb.connections(user.id).find((c) => c.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
     const body = linkSchema.safeParse(await readJson(request))
     if (!body.success) return apiError(400, 'validation_error', body.error.issues[0]?.message ?? 'Pick at least one account.')
     const offered = new Set(connection.available.map((a) => a.id))
+    if (connection.id === ORORA_CONNECTION_ID) {
+      const chosen = body.data.linkedAccountIds.filter((id) => offered.has(id))
+      if (!chosen.length) return apiError(400, 'validation_error', 'Pick at least one account.')
+      mockDb.saveOroraLink(user.id, { ...currentOroraLink(user), linked: true, linkedAccountIds: chosen })
+      return HttpResponse.json({ connection: orora(user) })
+    }
     return HttpResponse.json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
@@ -156,6 +207,11 @@ export const bankingHandlers = [
     await delay(LATENCY_MS * 2)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    if (params.id === ORORA_CONNECTION_ID) {
+      // Never expires, so there's nothing to renew.
+      const own = orora(user)
+      return own ? HttpResponse.json({ connection: own }) : apiError(404, 'not_found', 'That connection no longer exists.')
+    }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
     return HttpResponse.json({
@@ -173,7 +229,11 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    mockDb.deleteConnection(user.id, String(params.id))
+    if (params.id === ORORA_CONNECTION_ID) {
+      mockDb.saveOroraLink(user.id, { ...currentOroraLink(user), linked: false, linkedAccountIds: null })
+    } else {
+      mockDb.deleteConnection(user.id, String(params.id))
+    }
     return new HttpResponse(null, { status: 204 })
   }),
 

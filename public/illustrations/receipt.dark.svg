@@ -1,18 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
   <!-- GENERATED from receipt.svg by scripts/build-dark-illustrations.mjs. Do not edit. -->
-  <!-- ORORA spot illustration: a till receipt with the total highlighted, for transactions. -->
+  <!-- ORORA spot illustration: a till receipt with the total highlighted, for transactions. Flat pastel fills sit inside the ink lines. -->
   <defs>
-    <!-- grain: soft print mottle + sparse specks, then a slight edge warp so fills sit off-register -->
-    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="n1"/>
-      <feColorMatrix in="n1" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.5 0 0 0 1.8" result="m1"/>
-      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="n2"/>
-      <feColorMatrix in="n2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -30 0 0 0 23.5" result="m2"/>
-      <feComposite in="m1" in2="m2" operator="in" result="mask"/>
-      <feComposite in="SourceGraphic" in2="mask" operator="in" result="tex"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3" result="warp"/>
-      <feDisplacementMap in="tex" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
     <!-- ink: a gentle hand wobble on the linework -->
     <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
       <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
@@ -20,9 +9,8 @@
     </filter>
   </defs>
   <g transform="rotate(-6 122 120)">
-    <path fill="#1a2140" d="M74 40 C106 39 138 37 170 36 L172 196 L162 205 L152 196 L142 205 L132 196 L122 205 L112 196 L102 205 L92 196 L82 205 L76 197 Z"/>
-    <path fill="#283050" filter="url(#grain)" transform="translate(4 3)" d="M74 40 C106 39 138 37 170 36 L172 196 L162 205 L152 196 L142 205 L132 196 L122 205 L112 196 L102 205 L92 196 L82 205 L76 197 Z"/>
-    <path fill="#c5dc5c" filter="url(#grain)" d="M128 151 C141 147 155 151 169 147 C172 147 173 162 170 162 C156 166 142 161 129 165 C126 165 125 151 128 151 Z"/>
+    <path fill="#2b3354" d="M74 40 C106 39 138 37 170 36 L172 196 L162 205 L152 196 L142 205 L132 196 L122 205 L112 196 L102 205 L92 196 L82 205 L76 197 Z"/>
+    <path fill="#b6c77e" d="M128 151 C141 147 155 151 169 147 C172 147 173 162 170 162 C156 166 142 161 129 165 C126 165 125 151 128 151 Z"/>
     <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
       <path stroke-width="4.7" d="M76 197 L74 42 C106 39 138 37 170 36 L172 196 L162 205 L152 196 L142 205 L132 196 L122 205 L112 196 L102 205 L92 196 L82 205 L76 197"/>
       <path stroke-width="3.4" d="M170 37 C182 35 187 46 178 51 C172 54 168 48 173 45"/>
@@ -34,8 +22,7 @@
       <path stroke-width="2.6" d="M94 174 v12 M99 174 v12 M106 174 v12 M110 174 v12 M117 174 v12 M124 174 v12 M128 174 v12 M135 174 v12 M141 174 v12"/>
     </g>
   </g>
-  <circle cx="190" cy="196" r="17" fill="#1a2140"/>
-  <circle cx="193" cy="199" r="17" fill="#de9475" filter="url(#grain)"/>
+  <circle cx="190" cy="196" r="17" fill="#c99a87"/>
   <g fill="none" stroke="#e4e8f6" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
     <circle cx="190" cy="196" r="17" stroke-width="4.7"/>
     <circle cx="190" cy="196" r="10" stroke-width="2.6"/>

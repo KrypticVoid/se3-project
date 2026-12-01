@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { buildDashboard } from '~/lib/spending/insights'
+import { goalWords } from '~/lib/spending/plan-words'
 import type { Account, Transaction } from '~/lib/spending/schema'
 import { budgetsAndGoals, findTransactions, spendingSummary } from './answers'
 import { CHAT_TOOLS } from './tools'
@@ -67,6 +68,50 @@ describe("Ask ORORA's tool answers", () => {
     assert.equal(p.goals[0]!.name, 'Cape Town trip')
     assert.equal(p.goals[0]!.target, 10_000)
     assert.equal(p.spentThisMonthByCategory['Eating out'], 200)
+  })
+
+  it('says what the Budgets & goals page says: a day’s share, regular payments, last month, and when a goal gets there', () => {
+    const deposit = (m: string): Transaction => ({ ...tx(`dep-${m}`, `2026-${m}-01`, -250_000, 'savings', 'Holiday'), goalId: 'g_hol', source: 'manual' })
+    const plans = buildDashboard({
+      period: 'this-month',
+      asOf: '2026-11-20',
+      historyFrom: '2025-01-01',
+      transactions: [
+        ...['08', '09', '10', '11'].map((m) => tx(`rent-${m}`, `2026-${m}-01`, -800_000, 'home', 'Landlord')),
+        tx('w0', '2026-10-15', -30_000, 'groceries', 'Woolworths Food'),
+        tx('w1', '2026-11-03', -45_050, 'groceries', 'Woolworths Food'),
+        ...['09', '10', '11'].map(deposit),
+      ],
+      budgets: [
+        { id: 'b_food', name: '', category: 'groceries', limit: 100_000, period: { kind: 'monthly' } },
+        { id: 'b_home', name: '', category: 'home', limit: 800_000, period: { kind: 'monthly' } },
+        { id: 'b_trip', name: 'Trip', category: 'travel', limit: 500_000, period: { kind: 'dates', from: '2026-11-10', to: '2026-12-09' } },
+      ],
+      goals: [
+        { id: 'g_hol', name: 'Holiday', kind: 'save', target: 3_000_000, startAmount: 800_000, createdAt: '2026-08-01' },
+        { id: 'g_card', name: 'Card', kind: 'debt', target: 1_000_000, startAmount: 0, createdAt: '2026-08-01' },
+      ],
+      overrides: {},
+      accounts,
+    })
+    const p = budgetsAndGoals(plans)
+    const [food, home, trip] = p.budgets
+    // R 549.50 left over 20–30 Nov, today included: 11 days.
+    assert.equal(food!.perDayFromToday, 49.95)
+    assert.equal(food!.regularPaymentsInSpent, 0)
+    assert.equal(food!.spentLastMonth, 300)
+    assert.equal(home!.regularPaymentsInSpent, 8_000, 'the rent is a regular payment')
+    assert.equal(home!.perDayFromToday, null, 'nothing left to spread')
+    assert.equal(trip!.spentLastMonth, null, 'a dated budget has no last month')
+
+    const [holiday, card] = p.goals
+    const pace = plans.goals[0]!.pace!
+    assert.equal(holiday!.pacePerMonthLately, Math.round(pace) / 100)
+    assert.equal(holiday!.readyAround, 'May 2027')
+    assert.match(goalWords(plans.goals[0]!, plans.asOf).line, /ready around May 2027/, 'the same month the page shows')
+    assert.equal(card!.pacePerMonthLately, 0)
+    assert.equal(card!.paidOffAround, null, 'not moving: no date')
+    assert.equal('readyAround' in card!, false)
   })
 
   it('finds transactions by words, category and dates, newest or largest first', () => {

@@ -16,3 +16,13 @@ export function useMediaQuery(query: string) {
     () => false,
   )
 }
+
+/**
+ * Phones and small tablets: the app's bottom-bar layout, one story at a time.
+ * The same edge as Tailwind's `max-lg:` (below 1024px), so a page's script and
+ * its classes always agree on which layout is showing.
+ */
+export const COMPACT = '(max-width: 1023.98px)'
+
+/** True on the compact (bottom-bar) layout; false on large screens and during SSR. */
+export const useCompact = () => useMediaQuery(COMPACT)

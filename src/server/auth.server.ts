@@ -92,11 +92,31 @@ export async function startSession(store: AccountStore, userId: string, now = Da
 
 export type ActiveSession = { user: UserRecord; session: SessionRecord }
 
-/** The signed-in account for a request, or null. Expired sessions are removed on sight. */
-export async function currentSession(store: AccountStore, request: Request, now = Date.now()): Promise<ActiveSession | null> {
+/**
+ * The stored hash of the request's session token, or null without a usable
+ * cookie. Also names a session that has already ended, so a 401 can say why
+ * (src/server/session-events.server.ts).
+ */
+export function tokenHashOf(request: Request): string | null {
   const token = readCookie(request)
   if (!token || token.length > 100) return null
-  const session = await store.session(sha256(token))
+  return sha256(token)
+}
+
+/**
+ * The signed-in account for a request, or null; expired sessions are removed on
+ * sight. A session in use slides forward once a day; `extend: false` looks without sliding, for the background checks an open
+ * tab makes by itself, so a forgotten tab doesn't keep a session alive forever.
+ */
+export async function currentSession(
+  store: AccountStore,
+  request: Request,
+  now = Date.now(),
+  { extend = true }: { extend?: boolean } = {},
+): Promise<ActiveSession | null> {
+  const hash = tokenHashOf(request)
+  if (!hash) return null
+  const session = await store.session(hash)
   if (!session) return null
   if (session.expiresAt <= now) {
     await store.deleteSession(session.tokenHash)
@@ -104,7 +124,7 @@ export async function currentSession(store: AccountStore, request: Request, now 
   }
   const user = await store.userById(session.userId)
   if (!user) return null
-  if (session.expiresAt - now < SESSION_MS - EXTEND_AFTER_MS) {
+  if (extend && session.expiresAt - now < SESSION_MS - EXTEND_AFTER_MS) {
     session.expiresAt = now + SESSION_MS
     await store.extendSession(session.tokenHash, session.expiresAt)
   }

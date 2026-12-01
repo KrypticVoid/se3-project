@@ -1,15 +1,26 @@
 import { useId, useState, type FormEvent } from 'react'
 import FormAlert from '~/components/ui/FormAlert'
-import { budgetStatus, PaceBar } from '~/components/charts/BudgetMeter'
 import Dialog, { DialogBody, DialogFooter } from '~/components/ui/Dialog'
-import { Icon } from '~/components/ui/Icon'
-import { addDays, addMonths, endOfMonth, formatDay, formatDayYear, formatMonthLong, formatMonthShort, monthKey, todayIso } from '~/lib/dates'
-import { formatCount, formatMoneyWhole, formatPercent, parseRandsToCents } from '~/lib/money'
+import { CategoryIcon, Icon } from '~/components/ui/Icon'
+import { MONEY_TYPING_NOTE, MoneyField, MoneyInput } from '~/components/ui/MoneyInput'
+import { Segmented } from '~/components/ui/Segmented'
+import { SelectField } from '~/components/ui/SelectField'
+import { addDays, addMonths, dateInputUnfinished, endOfMonth, formatMonthShort, monthKey, todayIso } from '~/lib/dates'
+import { formatMoneyInput, formatMoneyWhole } from '~/lib/money'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
-import type { BudgetRow, Dashboard, GoalRow } from '~/lib/spending/insights'
+import type { Dashboard } from '~/lib/spending/insights'
 import type { Budget, Goal } from '~/lib/spending/schema'
-import { Segmented, SelectField } from './QuickAdd'
 import { track } from '~/lib/analytics'
+import {
+  budgetDateBounds,
+  checkBudget,
+  checkGoal,
+  latestGoalDate,
+  NAME_MAX,
+  suggestionProblem,
+  type BudgetErrors,
+  type GoalErrors,
+} from './plan-forms'
 
 /** After a failed submit, move focus to the first field that needs attention. */
 export function focusFirstInvalid(form: HTMLFormElement | null) {
@@ -19,170 +30,18 @@ export function focusFirstInvalid(form: HTMLFormElement | null) {
 const errorText = (error: unknown) => (error instanceof Error && error.message ? error.message : 'That didn’t save. Please try again.')
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
-const toRands = (cents: number) => String(Math.round(cents / 100))
+/** A saved amount as the text its field starts with, to the cent (1 234,56). */
+const toRands = (cents: number) => formatMoneyInput(cents)
 
-/* ------------------------------------------------------------- this month */
+const LABEL = 'text-sm font-semibold text-ink'
 
-const sum = (values: number[]) => values.reduce((total, v) => total + v, 0)
-
-/** "3 days to go", "1 day to go", or none. */
-const daysToGo = (days: number) => `${days} ${days === 1 ? 'day' : 'days'} to go`
-
-/**
- * The month's budgets in one frosted band, as one verdict: what's been spent
- * against them, a sentence on whether that's keeping pace with the calendar,
- * and one bar with today marked. Beside it, how many budgets are over, close,
- * or on track, with the same colours as the bars below. With no monthly
- * budgets yet, it offers to make them from the customer's averages instead.
- */
-export function PlanGlance({
-  dashboard: d,
-  onSuggest,
-  className = '',
-}: {
-  dashboard: Dashboard
-  /** Present when budgets can be made from the 3-month averages. */
-  onSuggest?: () => void
-  className?: string
-}) {
-  const b = d.budgets
-  const rows = b.rows.filter((r) => r.phase === 'active' && r.budget.period.kind === 'monthly')
-  const limit = sum(rows.map((r) => r.limit))
-  const spent = sum(rows.map((r) => r.spent))
-  const gone = b.day / b.daysInMonth
-  const used = limit > 0 ? spent / limit : 0
-  const over = rows.filter((r) => r.status === 'over').length
-  const near = rows.filter((r) => r.status === 'near').length
-  const covered = new Set(rows.map((r) => r.category))
-  const unbudgeted = sum(SPENDING_CATEGORIES.filter((c) => !covered.has(c)).map((c) => b.monthSpent[c]))
-  const daysLeft = b.daysInMonth - b.day
-  const left = formatMoneyWhole(sum(rows.map((r) => Math.max(0, r.remaining))))
-
-  const tally = [
-    { label: 'over budget', value: formatCount(over), dot: 'bg-danger' },
-    { label: 'close to the limit', value: formatCount(near), dot: 'bg-warning' },
-    { label: 'on track', value: formatCount(rows.length - over - near), dot: 'bg-chart-bar' },
-    // Only worth a mention when some spending has no budget to count against.
-    ...(unbudgeted > 0 ? [{ label: 'not budgeted', value: formatMoneyWhole(unbudgeted), dot: null }] : []),
-  ]
-  const pace: BudgetRow['status'] = spent > limit ? 'over' : used > gone + 0.05 ? 'near' : 'ok'
-  const lead = 'mt-2 text-[0.9375rem] text-foreground-secondary lg:short:mt-1.5'
-  const marked = pace !== 'over' && gone > 0 && gone < 1
-
+/** A field's error line, read out with the field it names. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null
   return (
-    <section aria-labelledby="month-title" className={`glass flex flex-col px-5 py-4 sm:px-7 sm:py-5 lg:py-4 lg:short:py-3 lg:tall:py-6 ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-        <h2 id="month-title" className="pane-title">
-          This month
-        </h2>
-        <p className="text-sm text-foreground-muted">
-          {formatMonthLong(b.month)} · {daysLeft > 0 ? daysToGo(daysLeft) : 'last day'}
-        </p>
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-          <div className="min-w-0">
-            <p className="text-sm text-foreground-muted">Spent so far</p>
-            <p className="mt-1 font-display text-[2.75rem] leading-none font-normal tracking-tight text-ink sm:text-[3.25rem] lg:short:text-[2.5rem]">
-              {formatMoneyWhole(sum(Object.values(b.monthSpent)))}
-            </p>
-            <p className={lead}>None of it has a monthly budget yet.</p>
-          </div>
-          {onSuggest && (
-            <button type="button" onClick={onSuggest} className="btn btn-secondary px-4 text-sm">
-              <Icon name="sparkle" className="size-4" />
-              Budget from my averages
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="mt-3 grid gap-y-5 lg:grid-cols-[minmax(0,25rem)_1px_minmax(0,1fr)] lg:items-center lg:gap-x-10 lg:short:mt-2 xl:gap-x-14">
-          <div className="min-w-0">
-            <p className="text-sm text-foreground-muted">Spent against your budgets</p>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5">
-              <span className="font-display text-[2.75rem] leading-none font-normal tracking-tight text-ink sm:text-[3.25rem] lg:short:text-[2.5rem]">
-                {formatMoneyWhole(spent)}
-              </span>
-              <span className="num text-lg text-foreground-muted">of {formatMoneyWhole(limit)}</span>
-            </p>
-            <p className={lead}>
-              {pace === 'over' ? (
-                <>
-                  <span className="font-medium text-danger-text">{formatMoneyWhole(spent - limit)} over</span> across your budgets.
-                </>
-              ) : pace === 'near' ? (
-                <>
-                  <span className="font-medium text-warning-text">Faster than the month</span>: {formatPercent(used)} used, with{' '}
-                  {formatPercent(gone)} of the month gone.
-                </>
-              ) : (
-                <>
-                  <span className="font-medium text-success-text">On pace</span>, with {left} left
-                  {daysLeft > 0 ? ` and ${daysToGo(daysLeft)}` : ' for today'}.
-                </>
-              )}
-            </p>
-            {/* The mark for today is labelled where it sits, so the bar needs no legend. */}
-            <div className={`relative mt-3.5 lg:short:mt-2.5 ${marked ? 'pb-5' : ''}`}>
-              <PaceBar size="md" used={used} gone={gone} status={pace} />
-              {marked && (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 -translate-x-1/2 text-xs leading-none text-foreground-muted"
-                  style={{ left: `clamp(1rem, ${gone * 100}%, calc(100% - 1rem))` }}
-                >
-                  Today
-                </span>
-              )}
-            </div>
-          </div>
-          <span aria-hidden="true" className="hidden h-20 w-px bg-border-light lg:block" />
-          {/* Read as short phrases ("5 over budget"); the dots match the bars below. */}
-          <ul aria-label="Your monthly budgets" className="flex flex-wrap gap-x-6 gap-y-1.5 sm:gap-x-10 sm:gap-y-2 xl:gap-x-14">
-            {tally.map((t) => (
-              <li key={t.label} className="flex items-baseline gap-2 whitespace-nowrap">
-                <span aria-hidden="true" className={`size-2 shrink-0 self-center rounded-full ${t.dot ?? 'bg-transparent'}`} />
-                <span className="num text-xl text-ink">{t.value}</span>
-                <span className="text-[0.9375rem] text-foreground-muted">{t.label}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ budgets */
-
-/**
- * One budget as one calm line and a bar: its name, then how it's going in a few
- * words. Hovering or focusing it swaps those words for what's been spent out of
- * the limit. The whole row opens it for editing.
- */
-export function BudgetItem({ row, onEdit }: { row: BudgetRow; onEdit: () => void }) {
-  const status = budgetStatus(row)
-  const amounts = `${formatMoneyWhole(row.spent)} of ${formatMoneyWhole(row.limit)}`
-  const dates = row.budget.period.kind === 'dates' ? `${formatDay(row.window.from)} – ${formatDay(row.window.to)}` : null
-  const swap = 'col-start-1 row-start-1 transition-opacity duration-150'
-  return (
-    <li className="group relative -mx-2 rounded-control px-2 py-2.5 transition-colors hover:bg-glass lg:short:py-2 lg:tall:py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <button type="button" onClick={onEdit} className="row-action min-w-0 truncate text-left text-[0.9375rem] text-foreground">
-          <span className="sr-only">Edit </span>
-          {row.name}
-          {dates && <span className="text-sm text-foreground-muted"> · {dates}</span>}
-        </button>
-        <span className="num grid shrink-0 justify-items-end text-sm">
-          <span className={`${swap} group-focus-within:opacity-0 group-hover:opacity-0 ${status.className}`}>{status.text}</span>
-          <span aria-hidden="true" className={`${swap} text-ink opacity-0 group-focus-within:opacity-100 group-hover:opacity-100`}>
-            {amounts}
-          </span>
-        </span>
-      </div>
-      <PaceBar className="mt-2" used={row.ratio} gone={null} status={row.status} label={row.name} valueText={`${amounts}, ${status.text}`} />
-    </li>
+    <p id={id} className="mt-1 text-xs font-medium text-danger-text">
+      {message}
+    </p>
   )
 }
 
@@ -246,14 +105,7 @@ function DeleteFooter({
   )
 }
 
-export function BudgetDialog({
-  open,
-  initial,
-  dashboard: d,
-  onClose,
-  onSave,
-  onDelete,
-}: {
+type BudgetDialogProps = {
   open: boolean
   initial?: Budget
   dashboard: Dashboard
@@ -261,7 +113,11 @@ export function BudgetDialog({
   onSave: (budget: Budget) => Promise<void>
   /** Offered when editing. */
   onDelete?: (budget: Budget) => Promise<void>
-}) {
+  /** Opens another budget for editing instead (the one that already covers the chosen category). */
+  onEditOther?: (budget: Budget) => void
+}
+
+export function BudgetDialog({ open, initial, dashboard: d, onClose, onSave, onDelete, onEditOther }: BudgetDialogProps) {
   return (
     <Dialog
       open={open}
@@ -269,48 +125,62 @@ export function BudgetDialog({
       title={initial ? 'Edit budget' : 'New budget'}
       description="Purchases in its category count automatically. You can also assign purchases to it when you add them."
     >
-      {open && <BudgetForm initial={initial} dashboard={d} onClose={onClose} onSave={onSave} onDelete={onDelete} />}
+      {/* Keyed, so switching to another budget starts its form afresh. */}
+      {open && (
+        <BudgetForm key={initial?.id ?? 'new'} initial={initial} dashboard={d} onClose={onClose} onSave={onSave} onDelete={onDelete} onEditOther={onEditOther} />
+      )}
     </Dialog>
   )
 }
 
-function BudgetForm({
-  initial,
-  dashboard: d,
-  onClose,
-  onSave,
-  onDelete,
-}: {
-  initial?: Budget
-  dashboard: Dashboard
-  onClose: () => void
-  onSave: (budget: Budget) => Promise<void>
-  onDelete?: (budget: Budget) => Promise<void>
-}) {
+/** The monthly budget other than `self` that already covers this category, if any: one per category keeps the totals honest. */
+export function monthlyBudgetFor(d: Pick<Dashboard, 'budgets'>, category: SpendingCategory | '', self?: string): Budget | undefined {
+  if (!category) return undefined
+  return d.budgets.rows.find((r) => r.budget.period.kind === 'monthly' && r.category === category && r.id !== self)?.budget
+}
+
+function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, onEditOther }: Omit<BudgetDialogProps, 'open'>) {
   const ids = useId()
   const today = todayIso()
-  const [category, setCategory] = useState<SpendingCategory | ''>(initial ? (initial.category ?? '') : 'groceries')
+  // A new budget starts on the first category that doesn't have a monthly one yet.
+  const [category, setCategory] = useState<SpendingCategory | ''>(() =>
+    initial ? (initial.category ?? '') : (SPENDING_CATEGORIES.find((c) => !monthlyBudgetFor(d, c)) ?? ''),
+  )
   const [name, setName] = useState(initial?.name ?? '')
   const [amount, setAmount] = useState(initial ? toRands(initial.limit) : '')
   const [repeat, setRepeat] = useState<'monthly' | 'dates'>(initial?.period.kind ?? 'monthly')
   const [from, setFrom] = useState(initial?.period.kind === 'dates' ? initial.period.from : today)
   const [to, setTo] = useState(initial?.period.kind === 'dates' ? initial.period.to : endOfMonth(addMonths(today, 1)))
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'amount' | 'dates', string>>>({})
+  const [errors, setErrors] = useState<BudgetErrors>({})
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const suggestion = category ? d.budgets.suggestions[category] : undefined
   const remove = removerFor(initial, onDelete, onClose, setSaving, setFormError)
+  // A second monthly budget for the same category would count its spending twice.
+  const existing = repeat === 'monthly' ? monthlyBudgetFor(d, category, initial?.id) : undefined
+  const bounds = budgetDateBounds(today)
+  /** Once a field has shown an error, it's checked again as it changes, so the message goes the moment it's fixed. */
+  const clear = (field: keyof BudgetErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    const limit = parseRandsToCents(amount)
-    const next: typeof errors = {}
-    if (!category && !name.trim()) next.name = 'Name it, e.g. “Date nights”, or pick a category'
-    if (!limit) next.amount = 'Enter a limit in rands'
-    if (repeat === 'dates' && from > to) next.dates = 'The end date must be after the start date'
+    const { errors: next, limit } = checkBudget(
+      { category, name, amount, repeat, from, to },
+      {
+        today,
+        categoryTaken: Boolean(existing),
+        initialDates: initial?.period.kind === 'dates' ? initial.period : undefined,
+        unfinished: { from: dateInputUnfinished(form.elements.namedItem('from')), to: dateInputUnfinished(form.elements.namedItem('to')) },
+      },
+    )
     setErrors(next)
+    if (next.category) {
+      // The category comes first in the form, and its message holds the way out.
+      requestAnimationFrame(() => document.getElementById(`${ids}-category`)?.focus())
+      return
+    }
     if (Object.keys(next).length || !limit) return focusFirstInvalid(form)
     setSaving(true)
     setFormError(null)
@@ -339,14 +209,33 @@ function BudgetForm({
           id={`${ids}-category`}
           label="Category"
           value={category}
-          onChange={(v) => setCategory(v as SpendingCategory | '')}
+          onChange={(v) => {
+            setCategory(v as SpendingCategory | '')
+            setErrors((e) => ({ ...e, category: undefined }))
+          }}
           options={[
             ...SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
             { value: '', label: 'None: only purchases I assign to it' },
           ]}
+          describedBy={existing && category ? `${ids}-category-error` : undefined}
         />
+        {existing && category && (
+          // Said as soon as it's picked, with the way to the one that's there; a submit then marks it as the problem.
+          <p
+            id={`${ids}-category-error`}
+            role={errors.category ? 'alert' : undefined}
+            className={`mt-1 text-xs ${errors.category ? 'font-medium text-danger-text' : 'text-foreground-secondary'}`}
+          >
+            {CATEGORY_LABELS[category]} already has a monthly budget.{' '}
+            {onEditOther && (
+              <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => onEditOther(existing)}>
+                Edit that one?
+              </button>
+            )}
+          </p>
+        )}
         <div className="mt-3">
-          <label htmlFor={`${ids}-name`} className="text-sm font-semibold text-ink">
+          <label htmlFor={`${ids}-name`} className={LABEL}>
             Name {category && <span className="font-normal text-foreground-muted">(optional)</span>}
           </label>
           <input
@@ -354,49 +243,47 @@ function BudgetForm({
             className="field-input mt-1"
             placeholder={category ? CATEGORY_LABELS[category] : 'e.g. Date nights, Cape Town trip'}
             value={name}
-            maxLength={40}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            onChange={(e) => {
+              setName(e.target.value)
+              clear('name')
+            }}
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? `${ids}-name-error` : undefined}
           />
-          {errors.name && (
-            <p id={`${ids}-name-error`} className="mt-1 text-xs font-medium text-danger-text">
-              {errors.name}
-            </p>
-          )}
+          <FieldError id={`${ids}-name-error`} message={errors.name} />
         </div>
-        <div className="mt-3">
-          <label htmlFor={`${ids}-amount`} className="text-sm font-semibold text-ink">
-            Limit
-          </label>
-          <div className="relative mt-1">
-            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-foreground-muted">R</span>
-            <input
-              id={`${ids}-amount`}
-              data-autofocus
-              inputMode="decimal"
-              className="field-input num pl-8"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              aria-invalid={errors.amount ? true : undefined}
-              aria-describedby={errors.amount ? `${ids}-amount-error` : undefined}
-            />
-          </div>
-          {errors.amount ? (
-            <p id={`${ids}-amount-error`} className="mt-1 text-xs font-medium text-danger-text">
-              {errors.amount}
-            </p>
-          ) : (
+        <MoneyField
+          id={`${ids}-amount`}
+          className="mt-3"
+          labelClassName={LABEL}
+          label="Limit"
+          data-autofocus=""
+          value={amount}
+          onValueChange={(text, _cents, how) => {
+            setAmount(text)
+            if (how === 'edited') clear('amount')
+          }}
+          error={errors.amount}
+          hint={
             suggestion && (
-              <p className="mt-1 text-xs text-foreground-secondary">
+              <>
                 You usually spend about {formatMoneyWhole(suggestion)} a month on {CATEGORY_LABELS[category as SpendingCategory].toLowerCase()}.{' '}
-                <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => setAmount(toRands(suggestion))}>
+                <button
+                  type="button"
+                  className="font-semibold text-accent-text hover:underline"
+                  onClick={() => {
+                    setAmount(toRands(suggestion))
+                    clear('amount')
+                  }}
+                >
                   Use it
                 </button>
-              </p>
+              </>
             )
-          )}
-        </div>
+          }
+        />
         <div className="mt-3">
           <Segmented
             label="Repeats"
@@ -409,28 +296,49 @@ function BudgetForm({
           />
         </div>
         {repeat === 'dates' && (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <label className="text-sm font-semibold text-ink">
-              From
-              <input type="date" className="field-input mt-1" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-            </label>
-            <label className="text-sm font-semibold text-ink">
-              To
+          <div className="mt-3 grid grid-cols-2 items-start gap-3">
+            <div>
+              <label htmlFor={`${ids}-from`} className={LABEL}>
+                From
+              </label>
               <input
+                id={`${ids}-from`}
+                name="from"
+                type="date"
+                className="field-input mt-1"
+                value={from}
+                min={initial?.period.kind === 'dates' && initial.period.from < bounds.earliest ? initial.period.from : bounds.earliest}
+                max={bounds.latest}
+                onChange={(e) => {
+                  setFrom(e.target.value)
+                  clear('from')
+                }}
+                aria-invalid={errors.from ? true : undefined}
+                aria-describedby={errors.from ? `${ids}-from-error` : undefined}
+              />
+              <FieldError id={`${ids}-from-error`} message={errors.from} />
+            </div>
+            <div>
+              <label htmlFor={`${ids}-to`} className={LABEL}>
+                To
+              </label>
+              <input
+                id={`${ids}-to`}
+                name="to"
                 type="date"
                 className="field-input mt-1"
                 value={to}
-                min={from}
-                onChange={(e) => e.target.value && setTo(e.target.value)}
-                aria-invalid={errors.dates ? true : undefined}
-                aria-describedby={errors.dates ? `${ids}-dates-error` : undefined}
+                min={from || bounds.earliest}
+                max={initial?.period.kind === 'dates' && initial.period.to > bounds.latest ? initial.period.to : bounds.latest}
+                onChange={(e) => {
+                  setTo(e.target.value)
+                  clear('to')
+                }}
+                aria-invalid={errors.to ? true : undefined}
+                aria-describedby={errors.to ? `${ids}-to-error` : undefined}
               />
-            </label>
-            {errors.dates && (
-              <p id={`${ids}-dates-error`} className="col-span-2 text-xs font-medium text-danger-text">
-                {errors.dates}
-              </p>
-            )}
+              <FieldError id={`${ids}-to-error`} message={errors.to} />
+            </div>
           </div>
         )}
       </DialogBody>
@@ -452,70 +360,6 @@ function BudgetForm({
 }
 
 /* -------------------------------------------------------------------- goals */
-
-const GOAL_STATUS = {
-  done: { label: 'Done', className: 'text-success-text' },
-  'on-track': { label: 'On track', className: 'text-foreground-muted' },
-  behind: { label: 'Behind', className: 'text-warning-text' },
-  open: { label: 'No deadline', className: 'text-foreground-muted' },
-} as const
-
-/**
- * One goal, as on the overview: how far along it is, what's in it and whether
- * it's on track, with one quiet way to move it (the form it opens can also take
- * money out, or record more borrowed). Only a goal that's behind says what it
- * takes from here. The name opens it for editing (the whole row does, around
- * the button).
- */
-export function GoalItem({ row, onMove, onEdit }: { row: GoalRow; onMove: () => void; onEdit: () => void }) {
-  const { goal } = row
-  const saving = goal.kind === 'save'
-  const status = GOAL_STATUS[row.status]
-  const hint =
-    row.status === 'behind' && row.monthlyNeeded !== null && goal.dueDate
-      ? `${formatMoneyWhole(row.monthlyNeeded)} a month ${saving ? 'gets you there' : 'clears it'} by ${formatDayYear(goal.dueDate)}`
-      : null
-  return (
-    <li className="group relative -mx-2 rounded-control px-2 py-2.5 transition-colors hover:bg-glass lg:short:py-2 lg:tall:py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <button type="button" onClick={onEdit} className="row-action min-w-0 truncate text-left text-[0.9375rem] text-foreground">
-          <span className="sr-only">Edit </span>
-          {goal.name}
-        </button>
-        <span className="num shrink-0 text-sm text-ink">{formatPercent(row.progress)}</span>
-      </div>
-      <div
-        className="mt-2 h-1.5 w-full rounded-full bg-chart-track"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(row.progress * 100)}
-        aria-label={`${goal.name} progress`}
-      >
-        <div
-          className={`h-full rounded-full ${row.status === 'done' ? 'bg-success' : 'bg-chart-bar'}`}
-          style={{ width: `${Math.max(row.progress > 0 ? 1.5 : 0, row.progress * 100)}%` }}
-        />
-      </div>
-      <div className="mt-1 flex min-h-8 items-center justify-between gap-3 text-xs">
-        <p className="min-w-0 truncate text-foreground-muted">
-          <span className="num">
-            {saving ? `${formatMoneyWhole(row.current)} of ${formatMoneyWhole(goal.target)}` : `${formatMoneyWhole(row.current)} still owed`}
-          </span>
-          {' · '}
-          <span className={status.className}>{status.label}</span>
-        </p>
-        {row.status !== 'done' && (
-          <button type="button" onClick={onMove} className="btn btn-ghost relative z-10 -mr-2 min-h-8 shrink-0 px-2 text-xs">
-            <Icon name="plus" className="size-3.5" />
-            {saving ? 'Add money' : 'Record a payment'}
-          </button>
-        )}
-      </div>
-      {hint && <p className="text-xs text-foreground-muted">{hint}</p>}
-    </li>
-  )
-}
 
 export function GoalDialog({
   open,
@@ -570,23 +414,31 @@ function GoalForm({
   const [start, setStart] = useState(initial?.startAmount ? toRands(initial.startAmount) : '')
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '')
   const [accountId, setAccountId] = useState(initial?.accountId ?? '')
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'target' | 'start' | 'due', string>>>({})
+  const [errors, setErrors] = useState<GoalErrors>({})
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const remove = removerFor(initial, onDelete, onClose, setSaving, setFormError)
   const creditAccounts = d.accounts.filter((a) => a.kind === 'credit')
+  // With no card left to pick, a link to one that has gone is simply dropped: there's nothing to choose instead.
+  const linkTo = creditAccounts.length ? accountId : ''
+  const clear = (field: keyof GoalErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    const targetCents = parseRandsToCents(target)
-    const startCents = start.trim() ? parseRandsToCents(start) : 0
-    const next: typeof errors = {}
-    if (!name.trim()) next.name = kind === 'save' ? 'Name it, e.g. “Holiday fund”' : 'Name it, e.g. “Credit card”'
-    if (!targetCents) next.target = kind === 'save' ? 'How much do you want to save?' : 'How much do you owe?'
-    if (startCents === null) next.start = 'Enter an amount in rands'
-    if (dueDate && dueDate <= today) next.due = 'Pick a date in the future'
+    const checked = checkGoal(
+      { kind, name, target, start, dueDate, accountId: linkTo },
+      {
+        today,
+        otherNames: d.goals.filter((g) => g.goal.id !== initial?.id).map((g) => g.goal.name),
+        accountIds: creditAccounts.map((a) => a.id),
+        initialDueDate: initial?.dueDate,
+        dueUnfinished: dateInputUnfinished(form.elements.namedItem('due')),
+      },
+    )
+    const next = checked.errors
+    const targetCents = checked.target
     setErrors(next)
     if (Object.keys(next).length || !targetCents) return focusFirstInvalid(form)
     setSaving(true)
@@ -597,9 +449,9 @@ function GoalForm({
         name: name.trim(),
         kind,
         target: targetCents,
-        startAmount: kind === 'save' ? (startCents ?? 0) : 0,
+        startAmount: kind === 'save' ? checked.start : 0,
         ...(dueDate && { dueDate }),
-        ...(kind === 'debt' && accountId && { accountId }),
+        ...(kind === 'debt' && linkTo && { accountId: linkTo }),
         createdAt: initial?.createdAt ?? today,
       })
       track('goal_saved', { operation: initial ? 'updated' : 'created', goal_type: kind, has_due_date: Boolean(dueDate) })
@@ -622,12 +474,13 @@ function GoalForm({
           value={kind}
           onChange={(v) => setKind(v as 'save' | 'debt')}
           options={[
-            { value: 'save', label: 'Save up for something' },
+            // Short enough to sit whole beside its partner on a phone.
+            { value: 'save', label: 'Save up' },
             { value: 'debt', label: 'Pay off a debt' },
           ]}
         />
         <div className="mt-3">
-          <label htmlFor={`${ids}-name`} className="text-sm font-semibold text-ink">
+          <label htmlFor={`${ids}-name`} className={LABEL}>
             Name
           </label>
           <input
@@ -636,68 +489,51 @@ function GoalForm({
             className="field-input mt-1"
             placeholder={kind === 'save' ? 'e.g. Holiday fund, Emergency fund' : 'e.g. Credit card, Car loan'}
             value={name}
-            maxLength={40}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            onChange={(e) => {
+              setName(e.target.value)
+              clear('name')
+            }}
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? `${ids}-name-error` : undefined}
           />
-          {errors.name && (
-            <p id={`${ids}-name-error`} className="mt-1 text-xs font-medium text-danger-text">
-              {errors.name}
-            </p>
-          )}
+          <FieldError id={`${ids}-name-error`} message={errors.name} />
         </div>
-        <div className={`mt-3 grid gap-3 ${kind === 'save' ? 'grid-cols-2' : ''}`}>
-          <div>
-            <label htmlFor={`${ids}-target`} className="text-sm font-semibold text-ink">
-              {kind === 'save' ? 'Goal amount' : 'Owed right now'}
-            </label>
-            <div className="relative mt-1">
-              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-foreground-muted">R</span>
-              <input
-                id={`${ids}-target`}
-                inputMode="decimal"
-                className="field-input num pl-8"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                aria-invalid={errors.target ? true : undefined}
-                aria-describedby={errors.target ? `${ids}-target-error` : undefined}
-              />
-            </div>
-            {errors.target && (
-              <p id={`${ids}-target-error`} className="mt-1 text-xs font-medium text-danger-text">
-                {errors.target}
-              </p>
-            )}
-          </div>
+        <div className={`mt-3 grid items-start gap-3 ${kind === 'save' ? 'sm:grid-cols-2' : ''}`}>
+          <MoneyField
+            id={`${ids}-target`}
+            labelClassName={LABEL}
+            label={kind === 'save' ? 'Goal amount' : 'Owed right now'}
+            value={target}
+            onValueChange={(text, _cents, how) => {
+              setTarget(text)
+              if (how === 'tidied') return
+              clear('target')
+              clear('start')
+            }}
+            error={errors.target}
+          />
           {kind === 'save' && (
-            <div>
-              <label htmlFor={`${ids}-start`} className="text-sm font-semibold text-ink">
-                Already saved
-              </label>
-              <div className="relative mt-1">
-                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-foreground-muted">R</span>
-                <input
-                  id={`${ids}-start`}
-                  inputMode="decimal"
-                  className="field-input num pl-8"
-                  placeholder="0"
-                  value={start}
-                  onChange={(e) => setStart(e.target.value)}
-                  aria-invalid={errors.start ? true : undefined}
-                  aria-describedby={errors.start ? `${ids}-start-error` : undefined}
-                />
-              </div>
-              {errors.start && (
-                <p id={`${ids}-start-error`} className="mt-1 text-xs font-medium text-danger-text">
-                  {errors.start}
-                </p>
-              )}
-            </div>
+            <MoneyField
+              id={`${ids}-start`}
+              labelClassName={LABEL}
+              label={
+                <>
+                  Already saved <span className="font-normal text-foreground-muted">(optional)</span>
+                </>
+              }
+              value={start}
+              onValueChange={(text, _cents, how) => {
+                setStart(text)
+                if (how === 'edited') clear('start')
+              }}
+              error={errors.start}
+            />
           )}
         </div>
         <div className="mt-3">
-          <label htmlFor={`${ids}-due`} className="text-sm font-semibold text-ink">
+          <label htmlFor={`${ids}-due`} className={LABEL}>
             {kind === 'save' ? 'Reach it by' : 'Pay it off by'} <span className="font-normal text-foreground-muted">(optional)</span>
           </label>
           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -706,7 +542,10 @@ function GoalForm({
                 key={n}
                 type="button"
                 aria-pressed={dueDate === months(n)}
-                onClick={() => setDueDate(months(n))}
+                onClick={() => {
+                  setDueDate(months(n))
+                  clear('due')
+                }}
                 className="btn btn-secondary min-h-10 px-3 text-sm aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text"
               >
                 {formatMonthShort(monthKey(months(n)))} ({n}m)
@@ -714,31 +553,36 @@ function GoalForm({
             ))}
             <input
               id={`${ids}-due`}
+              name="due"
               type="date"
               className="field-input min-h-10 w-[10rem] py-2"
               value={dueDate}
-              min={addDays(today, 1)}
-              onChange={(e) => setDueDate(e.target.value)}
+              min={initial?.dueDate && initial.dueDate <= today ? initial.dueDate : addDays(today, 1)}
+              max={latestGoalDate(today)}
+              onChange={(e) => {
+                setDueDate(e.target.value)
+                clear('due')
+              }}
               aria-invalid={errors.due ? true : undefined}
               aria-describedby={errors.due ? `${ids}-due-error` : undefined}
             />
           </div>
-          {errors.due && (
-            <p id={`${ids}-due-error`} className="mt-1 text-xs font-medium text-danger-text">
-              {errors.due}
-            </p>
-          )}
+          <FieldError id={`${ids}-due-error`} message={errors.due} />
         </div>
         {kind === 'debt' && creditAccounts.length > 0 && (
           <SelectField
             id={`${ids}-account`}
             label="Link a card (new purchases on it add to this debt)"
             value={accountId}
-            onChange={setAccountId}
+            onChange={(value) => {
+              setAccountId(value)
+              clear('account')
+            }}
             options={[
               { value: '', label: 'Don’t link a card' },
               ...creditAccounts.map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` })),
             ]}
+            error={errors.account}
           />
         )}
       </DialogBody>
@@ -767,4 +611,155 @@ export function suggestedBudgets(d: Dashboard): Budget[] {
     if (!limit || covered.has(category)) return []
     return [{ id: newId('bud'), name: '', category, limit, period: { kind: 'monthly' as const } }]
   })
+}
+
+/* ---------------------------------------------------- budgets from averages */
+
+/**
+ * "Budget from my averages" as a short review rather than all at once: each
+ * category spent on without a monthly budget, at its three-month average
+ * (rounded up to the next R 100), biggest first. Nothing is ticked to begin
+ * with; the customer ticks what they want and can change any amount (changing
+ * one ticks it).
+ */
+export function SuggestDialog({
+  open,
+  dashboard: d,
+  onClose,
+  onAdd,
+}: {
+  open: boolean
+  dashboard: Dashboard
+  onClose: () => void
+  onAdd: (budgets: Budget[]) => Promise<void>
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Budget from my averages"
+      description="What you usually spend a month, from the last three months. Tick the ones you want; you can change the amounts."
+    >
+      {open && <SuggestForm dashboard={d} onClose={onClose} onAdd={onAdd} />}
+    </Dialog>
+  )
+}
+
+function SuggestForm({ dashboard: d, onClose, onAdd }: { dashboard: Dashboard; onClose: () => void; onAdd: (budgets: Budget[]) => Promise<void> }) {
+  const ids = useId()
+  const [offers] = useState(() => suggestedBudgets(d).sort((a, b) => b.limit - a.limit))
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(offers.map((b) => [b.id, toRands(b.limit)])))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  /** The row where a key was just left out, to say why there. */
+  const [noted, setNoted] = useState<string | null>(null)
+
+  const toggle = (id: string, on: boolean) => {
+    setPicked((current) => {
+      const next = new Set(current)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+    // An unticked row isn't added, so its amount no longer needs fixing.
+    if (!on) setErrors((current) => (current[id] ? { ...current, [id]: '' } : current))
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const next: Record<string, string> = {}
+    const chosen = offers.flatMap((b) => {
+      if (!picked.has(b.id)) return []
+      const read = suggestionProblem(amounts[b.id] ?? '')
+      if (read.error || !read.cents) {
+        next[b.id] = read.error ?? 'Enter a limit, like 3 000.'
+        return []
+      }
+      return [{ ...b, limit: read.cents }]
+    })
+    setErrors(next)
+    if (Object.keys(next).length) return focusFirstInvalid(form)
+    if (!chosen.length) return
+    setSaving(true)
+    setFormError(null)
+    try {
+      await onAdd(chosen)
+      onClose()
+    } catch (error) {
+      setFormError(errorText(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <DialogBody>
+        <FormAlert message={formError} />
+        <ul className="-mx-2 flex flex-col">
+          {offers.map((b) => {
+            const category = b.category as SpendingCategory
+            const checkId = `${ids}-${b.id}-pick`
+            const error = errors[b.id]
+            return (
+              <li key={b.id} className="rounded-control px-2 py-1.5 hover:bg-surface">
+                <div className="flex items-center gap-3">
+                  <input
+                    id={checkId}
+                    type="checkbox"
+                    checked={picked.has(b.id)}
+                    onChange={(e) => toggle(b.id, e.target.checked)}
+                    className="size-4 shrink-0 accent-[var(--color-accent)]"
+                  />
+                  <label htmlFor={checkId} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                    <CategoryIcon category={category} className="size-8" />
+                    <span className="min-w-0 truncate text-[0.9375rem] text-foreground">{CATEGORY_LABELS[category]}</span>
+                  </label>
+                  <MoneyInput
+                    className="w-36 shrink-0"
+                    inputClassName="min-h-10 py-2"
+                    aria-label={`${CATEGORY_LABELS[category]}, a month`}
+                    value={amounts[b.id] ?? ''}
+                    onValueChange={(text, _cents, how) => {
+                      setAmounts((current) => ({ ...current, [b.id]: text }))
+                      // Leaving the field only regroups it: the row's message and tick stay as they are.
+                      if (how === 'tidied') return
+                      setErrors((current) => (current[b.id] ? { ...current, [b.id]: '' } : current))
+                      setNoted(null)
+                      if (!picked.has(b.id)) toggle(b.id, true)
+                    }}
+                    onFiltered={() => setNoted(b.id)}
+                    invalid={Boolean(error)}
+                    describedBy={error ? `${checkId}-error` : noted === b.id ? `${checkId}-note` : undefined}
+                  />
+                </div>
+                {error ? (
+                  <p id={`${checkId}-error`} className="mt-1 text-right text-xs font-medium text-danger-text">
+                    {error}
+                  </p>
+                ) : (
+                  noted === b.id && (
+                    <p id={`${checkId}-note`} aria-live="polite" className="mt-1 text-right text-xs text-foreground-secondary">
+                      {MONEY_TYPING_NOTE}
+                    </p>
+                  )
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </DialogBody>
+      <DialogFooter>
+        <button type="button" onClick={onClose} className="btn btn-ghost px-4">
+          Cancel
+        </button>
+        <button type="submit" disabled={saving || picked.size === 0} className="btn btn-primary px-5">
+          {saving ? 'Adding…' : picked.size === 0 ? 'Add budgets' : picked.size === 1 ? 'Add 1 budget' : `Add ${picked.size} budgets`}
+        </button>
+      </DialogFooter>
+    </form>
+  )
 }

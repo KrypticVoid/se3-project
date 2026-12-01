@@ -1,26 +1,18 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
 
-// Global server behaviour: security headers on every response, server functions
-// and API changes answered only for this site's own pages (CSRF), a size cap on
-// server-function requests, server-function errors logged on the server but
-// never shown to the browser in raw form, and (on Render) keeping the free
-// instance awake.
-
-/** Largest server-function request: a full vault (25 sealed months + settings) is well under this. */
+// A full vault (25 sealed months + settings) is well under this.
 const MAX_BODY_BYTES = 8 * 1024 * 1024
 
-/** connect-src also allows PostHog's ingestion address when analytics is on (src/server/analytics.server.ts). */
 function contentSecurityPolicy(nonce: string, analyticsOrigin: string | null) {
   return [
     "default-src 'self'",
-    // Only our own files, plus inline scripts that carry this response's nonce (theme + hydration).
+    // Inline scripts (theme, hydration) run only with this response's nonce.
     `script-src 'self' 'nonce-${nonce}'`,
     // React sets style attributes (bar widths, positions).
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    // Analytics goes to PostHog's address only, and only after a visitor allows it; its
-    // scripts are bundled here, never loaded from PostHog.
+    // PostHog's scripts are bundled, so only its ingestion address is allowed (after consent).
     `connect-src 'self'${analyticsOrigin ? ` ${analyticsOrigin}` : ''}`,
     "worker-src 'self'",
     "manifest-src 'self'",
@@ -31,16 +23,14 @@ function contentSecurityPolicy(nonce: string, analyticsOrigin: string | null) {
   ].join('; ')
 }
 
-/** Whether the keep-awake visits have been started (src/server/keep-awake.server.ts). */
-let awake = false
+let keepAwakeStarted = false
 
-/** PostHog's address while analytics is on, read once from the environment. */
 let analyticsOrigin: Promise<string | null> | null = null
 
 const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ request, next, handlerType }) => {
-  // The first request after start-up (Render's health check, right after a deploy) starts them.
-  if (!awake) {
-    awake = true
+  // The first request (Render's health check after a deploy) starts the keep-awake visits.
+  if (!keepAwakeStarted) {
+    keepAwakeStarted = true
     void import('./server/keep-awake.server')
       .then((m) => m.keepAwake())
       .catch((error: unknown) => console.warn('[keep-awake] couldn’t start:', error))
@@ -54,8 +44,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
 
   const nonce = crypto.randomUUID().replaceAll('-', '')
   const result = await next({ context: { nonce } })
-  // Copy into a fresh Response (some upstream headers are immutable). Status is passed
-  // explicitly: the server runtime's own Response class doesn't round-trip as an init object.
+  // Upstream headers may be immutable, and the runtime's Response doesn't round-trip as an init.
   const original = result.response
   const response = new Response(original.body, {
     status: original.status,
@@ -69,7 +58,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   headers.set('Cross-Origin-Opener-Policy', 'same-origin')
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
-  // Vite's dev server injects its own inline scripts, so the CSP applies to production builds.
+  // Vite's dev server injects inline scripts, so the CSP is production-only.
   if (!import.meta.env.DEV && handlerType === 'router') {
     analyticsOrigin ??= import('./server/analytics.server').then((m) => m.analyticsSetup()?.host ?? null).catch(() => null)
     headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, await analyticsOrigin))
@@ -77,25 +66,18 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   return { ...result, response }
 })
 
-/** Requests that change something: any server function, and any /api/ call other than a read. */
 function changesState(handlerType: string, request: Request) {
   if (handlerType === 'serverFn') return true
-  return new URL(request.url).pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+  // Routes match case-insensitively, so /API/… must be caught too.
+  return new URL(request.url).pathname.toLowerCase().startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
 }
 
-/**
- * Server functions and the API only answer this site's own pages: the browser's
- * Sec-Fetch-Site must say same-origin (or, from browsers that don't send it, the
- * Origin or Referer must be this site). Anything else gets 403. This backs up the
- * session cookie's SameSite=Strict. Defining a start instance switches off
- * Start's built-in copy of this check (which covers server functions only).
- */
+// CSRF: only this site's pages may change state, backing up the cookie's SameSite=Strict.
+// Defining a start instance turns off Start's own check, which covers server functions only.
 const sameOriginServerFns = createCsrfMiddleware({
   filter: (ctx) => changesState(ctx.handlerType, ctx.request),
-  // Behind an HTTPS proxy (as on Render) this server sees its own URL as http://, so
-  // an https:// Origin would never match it. Accept this host over https too when
-  // the proxy says so. Pages on other sites can't set these headers without a CORS
-  // preflight, which this server never grants, so they still can't pass.
+  // Render's HTTPS proxy makes this server see itself as http://, so trust x-forwarded-proto.
+  // Cross-site pages can't set it without a CORS preflight, which is never granted.
   origin: (origin, { request }) => {
     const own = new URL(request.url)
     const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
@@ -103,7 +85,7 @@ const sameOriginServerFns = createCsrfMiddleware({
   },
 })
 
-/** Thrown to the browser instead of internal details. */
+/** An error whose message is safe to show in the browser. */
 export class PublicError extends Error {}
 
 const serverFnErrors = createMiddleware({ type: 'function' }).server(async ({ next }) => {

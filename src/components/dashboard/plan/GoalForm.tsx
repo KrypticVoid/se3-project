@@ -1,0 +1,222 @@
+import { useId, useState, type FormEvent } from 'react'
+import { DialogBody } from '~/components/ui/DialogBody'
+import { DialogFooter } from '~/components/ui/DialogFooter'
+import { Field } from '~/components/ui/Field'
+import { FieldError } from '~/components/ui/FieldError'
+import { FormAlert } from '~/components/ui/FormAlert'
+import { MoneyField } from '~/components/ui/MoneyField'
+import { Segmented } from '~/components/ui/Segmented'
+import { SelectField } from '~/components/ui/SelectField'
+import { track } from '~/lib/analytics'
+import { addDays, addMonths, dateInputUnfinished, endOfMonth, formatMonthShort, monthKey, todayIso } from '~/lib/dates'
+import { errorText } from '~/lib/error-text'
+import type { Dashboard } from '~/lib/spending/insights'
+import type { Goal } from '~/lib/spending/schema'
+import { DeleteButton } from './DeleteButton'
+import { DeleteFooter } from './DeleteFooter'
+import { focusFirstInvalid } from './focus-first-invalid'
+import { FIELD_LABEL } from './plan-classes'
+import { checkGoal, latestGoalDate, NAME_MAX, newId, removerFor, SAVE_FAILED, toRands, type GoalErrors } from './plan-forms'
+
+export type GoalFormProps = {
+  initial?: Goal
+  kind?: 'save' | 'debt'
+  dashboard: Dashboard
+  onClose: () => void
+  onSave: (goal: Goal) => Promise<void>
+  /** Offered when editing. */
+  onDelete?: (goal: Goal) => Promise<void>
+}
+
+export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, onSave, onDelete }: GoalFormProps) {
+  const ids = useId()
+  const today = todayIso()
+  const [kind, setKind] = useState<'save' | 'debt'>(initial?.kind ?? initialKind ?? 'save')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [target, setTarget] = useState(initial ? toRands(initial.target) : '')
+  const [start, setStart] = useState(initial?.startAmount ? toRands(initial.startAmount) : '')
+  const [dueDate, setDueDate] = useState(initial?.dueDate ?? '')
+  const [accountId, setAccountId] = useState(initial?.accountId ?? '')
+  const [errors, setErrors] = useState<GoalErrors>({})
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const remove = removerFor(initial, onDelete, onClose, setSaving, setFormError)
+  const creditAccounts = d.accounts.filter((a) => a.kind === 'credit')
+  // With no card left to pick, a link to one that has gone is dropped: there's nothing to choose instead.
+  const linkTo = creditAccounts.length ? accountId : ''
+  const clear = (field: keyof GoalErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e))
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const checked = checkGoal(
+      { kind, name, target, start, dueDate, accountId: linkTo },
+      {
+        today,
+        otherNames: d.goals.filter((g) => g.goal.id !== initial?.id).map((g) => g.goal.name),
+        accountIds: creditAccounts.map((a) => a.id),
+        initialDueDate: initial?.dueDate,
+        dueUnfinished: dateInputUnfinished(form.elements.namedItem('due')),
+      },
+    )
+    const next = checked.errors
+    const targetCents = checked.target
+    setErrors(next)
+    if (Object.keys(next).length || !targetCents) return focusFirstInvalid(form)
+    setSaving(true)
+    setFormError(null)
+    try {
+      await onSave({
+        id: initial?.id ?? newId('goal'),
+        name: name.trim(),
+        kind,
+        target: targetCents,
+        startAmount: kind === 'save' ? checked.start : 0,
+        ...(dueDate && { dueDate }),
+        ...(kind === 'debt' && linkTo && { accountId: linkTo }),
+        createdAt: initial?.createdAt ?? today,
+      })
+      track('goal_saved', { operation: initial ? 'updated' : 'created', goal_type: kind, has_due_date: Boolean(dueDate) })
+      onClose()
+    } catch (error) {
+      setFormError(errorText(error, SAVE_FAILED))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const months = (n: number) => endOfMonth(addMonths(today, n))
+
+  return (
+    <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <DialogBody>
+        <FormAlert message={formError} />
+        <Segmented
+          label="What kind of goal?"
+          value={kind}
+          onChange={(v) => setKind(v)}
+          options={[
+            // Short enough to sit whole beside its partner on a phone.
+            { value: 'save', label: 'Save up' },
+            { value: 'debt', label: 'Pay off a debt' },
+          ]}
+        />
+        <Field
+          id={`${ids}-name`}
+          data-autofocus
+          className="mt-3"
+          labelClassName={FIELD_LABEL}
+          label="Name"
+          placeholder={kind === 'save' ? 'e.g. Holiday fund, Emergency fund' : 'e.g. Credit card, Car loan'}
+          value={name}
+          maxLength={NAME_MAX}
+          autoComplete="off"
+          onChange={(e) => {
+            setName(e.target.value)
+            clear('name')
+          }}
+          error={errors.name}
+        />
+        <div className={`mt-3 grid items-start gap-3 ${kind === 'save' ? 'sm:grid-cols-2' : ''}`}>
+          <MoneyField
+            id={`${ids}-target`}
+            labelClassName={FIELD_LABEL}
+            label={kind === 'save' ? 'Goal amount' : 'Owed right now'}
+            value={target}
+            onValueChange={(text, _cents, how) => {
+              setTarget(text)
+              if (how === 'tidied') return
+              clear('target')
+              clear('start')
+            }}
+            error={errors.target}
+          />
+          {kind === 'save' && (
+            <MoneyField
+              id={`${ids}-start`}
+              labelClassName={FIELD_LABEL}
+              label={
+                <>
+                  Already saved <span className="font-normal text-foreground-muted">(optional)</span>
+                </>
+              }
+              value={start}
+              onValueChange={(text, _cents, how) => {
+                setStart(text)
+                if (how === 'edited') clear('start')
+              }}
+              error={errors.start}
+            />
+          )}
+        </div>
+        <div className="mt-3">
+          <label htmlFor={`${ids}-due`} className={FIELD_LABEL}>
+            {kind === 'save' ? 'Reach it by' : 'Pay it off by'} <span className="font-normal text-foreground-muted">(optional)</span>
+          </label>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {[3, 6, 12].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={dueDate === months(n)}
+                onClick={() => {
+                  setDueDate(months(n))
+                  clear('due')
+                }}
+                className="btn btn-secondary min-h-10 px-3 text-sm aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text"
+              >
+                {formatMonthShort(monthKey(months(n)))} ({n}m)
+              </button>
+            ))}
+            <input
+              id={`${ids}-due`}
+              name="due"
+              type="date"
+              className="field-input min-h-10 w-[10rem] py-2"
+              value={dueDate}
+              min={initial?.dueDate && initial.dueDate <= today ? initial.dueDate : addDays(today, 1)}
+              max={latestGoalDate(today)}
+              onChange={(e) => {
+                setDueDate(e.target.value)
+                clear('due')
+              }}
+              aria-invalid={errors.due ? true : undefined}
+              aria-describedby={errors.due ? `${ids}-due-error` : undefined}
+            />
+          </div>
+          <FieldError id={`${ids}-due-error`} message={errors.due} />
+        </div>
+        {kind === 'debt' && creditAccounts.length > 0 && (
+          <SelectField
+            id={`${ids}-account`}
+            label="Link a card (new purchases on it add to this debt)"
+            value={accountId}
+            onChange={(value) => {
+              setAccountId(value)
+              clear('account')
+            }}
+            options={[
+              { value: '', label: 'Don’t link a card' },
+              ...creditAccounts.map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` })),
+            ]}
+            error={errors.account}
+          />
+        )}
+      </DialogBody>
+      {deleting && remove ? (
+        <DeleteFooter question="Delete this goal? Its transactions stay." busy={saving} onDelete={remove} onKeep={() => setDeleting(false)} />
+      ) : (
+        <DialogFooter>
+          {remove && <DeleteButton onClick={() => setDeleting(true)} />}
+          <button type="button" onClick={onClose} className="btn btn-ghost px-4">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="btn btn-primary px-5">
+            {saving ? 'Saving…' : initial ? 'Save goal' : 'Create goal'}
+          </button>
+        </DialogFooter>
+      )}
+    </form>
+  )
+}

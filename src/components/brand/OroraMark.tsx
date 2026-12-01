@@ -1,8 +1,4 @@
-/**
- * The ORORA Bank mark: two interlocking pill links, copper over indigo.
- * Sized by its container (use em-based height next to the wordmark).
- * Keep public/favicon.svg in sync if the geometry changes.
- */
+// Keep public/favicon.svg in sync if the geometry changes.
 export function OroraMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 57 47" className={className} aria-hidden="true" focusable="false">

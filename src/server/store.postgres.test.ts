@@ -3,17 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import postgres from 'postgres'
 import { postgresStore, type AccountStore, type UserRecord } from './store.server'
 
-/*
- * The Postgres half of the accounts database, against a real server. It runs
- * only when ORORA_TEST_DATABASE_URL is set, for example a throwaway local one:
- *
- *   initdb -D /tmp/orora-pg -U orora --auth=trust
- *   pg_ctl -D /tmp/orora-pg -o "-p 55432 -k ''" -l /tmp/orora-pg.log start
- *   ORORA_TEST_DATABASE_URL=postgres://orora@127.0.0.1:55432/postgres npm test
- *
- * Every run works in its own schemas and drops them afterwards, so it never
- * touches tables already in that database. Never point it at the live one.
- */
+// Only with ORORA_TEST_DATABASE_URL (setup in src/server/README.md); never the live database.
 const url = process.env.ORORA_TEST_DATABASE_URL
 
 /** The tables as the first releases made them, before the setup columns. */

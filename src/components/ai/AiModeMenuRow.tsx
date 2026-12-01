@@ -1,13 +1,9 @@
 import { useId } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import { Switch } from '~/components/ui/Switch'
-import { useAiMode } from './useAiMode'
+import { useAiMode } from '~/hooks/useAiMode'
 
-/**
- * AI mode in the account menu: one tap from anywhere, as a row with its
- * switch (the whole row toggles it). The menu stays open, so the change shows.
- * Only for accounts that have ORORA's AI.
- */
+/** AI mode in the account menu; the whole row toggles it, and the menu stays open so the change shows. */
 export function AiModeMenuRow() {
   const ai = useAiMode()
   const titleId = useId()

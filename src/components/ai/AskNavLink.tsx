@@ -1,0 +1,27 @@
+import { Link } from '@tanstack/react-router'
+import { Icon } from '~/components/ui/Icon'
+import { useAskOrora } from '~/hooks/useAskOrora'
+import { track } from '~/lib/analytics'
+import type { Period } from '~/lib/spending/schema'
+
+/** Ask ORORA in the main navigation, as a list item after the pages. */
+export function AskNavLink() {
+  const { enabled, preload } = useAskOrora()
+  if (!enabled) return null
+  return (
+    <li>
+      <Link
+        to="/dashboard/ask"
+        search={(prev: { period?: Period }) => ({ period: prev.period })}
+        onClick={() => track('ask_orora_opened', { from: 'nav' })}
+        onPointerEnter={preload}
+        onFocus={preload}
+        className="nav-mark gap-1.5"
+      >
+        <Icon name="sparkle" className="size-4 text-accent-text" />
+        Ask
+        <span className="sr-only"> ORORA about your money</span>
+      </Link>
+    </li>
+  )
+}

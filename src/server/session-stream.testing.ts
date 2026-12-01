@@ -1,10 +1,6 @@
 import { parseSse, type SseEvent } from '~/lib/session-watch'
 
-/**
- * Tests only: reads a text/event-stream Response the way the browser does
- * (with the browser's own parser, so both ends of the wire format are tested
- * together), with timeouts so a missing event fails instead of hanging.
- */
+/** Reads an event stream with the browser's own parser, with timeouts so a missing event fails. */
 export function readStream(response: Response) {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let raw = ''

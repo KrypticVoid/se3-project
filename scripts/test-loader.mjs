@@ -1,6 +1,4 @@
-// Lets `node --test` run the TypeScript sources directly (Node strips types
-// natively): resolves the `~/` alias to src/ and extensionless relative imports
-// to .ts files, the way Vite does. No build step, no extra dependencies.
+// Lets `node --test` run the TS sources: resolves `~/` to src/ and extensionless imports to .ts.
 import { existsSync, statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'

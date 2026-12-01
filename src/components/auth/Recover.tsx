@@ -1,6 +1,6 @@
-import Field from '~/components/ui/Field'
-import FormAlert from '~/components/ui/FormAlert'
-import Illustration from '~/components/ui/Illustration'
+import { Field } from '~/components/ui/Field'
+import { FormAlert } from '~/components/ui/FormAlert'
+import { Illustration } from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { recoverFormSchema, type User } from '~/lib/auth'
 import { recoverAccount } from '~/lib/auth-client'
@@ -10,8 +10,8 @@ type RecoverProps = {
   onBack: () => void
 }
 
-/** Forgot password: the recovery code from sign-up sets a new password, and keeps the data. */
-export default function Recover({ onSuccess, onBack }: RecoverProps) {
+/** Forgot password: the recovery code from sign-up sets a new password and keeps the data. */
+export function Recover({ onSuccess, onBack }: RecoverProps) {
   const { formProps, errorFor, formError, pending } = useAuthForm(
     recoverFormSchema,
     async ({ email, code, newPassword }) => {

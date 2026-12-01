@@ -3,14 +3,13 @@ import type { ReactNode } from 'react'
 type CardProps = {
   children: ReactNode
   className?: string
-  /** Renders as a <section> labelled by its heading when given the heading's id. */
+  /** The heading's id: renders a <section> labelled by it. */
   labelledBy?: string
-  /** No inner padding, for cards whose sections and tables run edge to edge. */
+  /** No inner padding, for content that runs edge to edge. */
   flush?: boolean
 }
 
-/** Hairline surface on the theme's card and elevation tokens. */
-export default function Card({ children, className = '', labelledBy, flush = false }: CardProps) {
+export function Card({ children, className = '', labelledBy, flush = false }: CardProps) {
   const classes = `card ${flush ? '' : 'p-5 sm:p-6'} ${className}`
   return labelledBy ? (
     <section aria-labelledby={labelledBy} className={classes}>

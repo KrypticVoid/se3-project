@@ -45,16 +45,7 @@ import { openSetting, requestPersistence, sealSetting, VaultUnreadableError } fr
 
 export { requestPersistence, VaultUnreadableError }
 
-// Browser-side orchestration. The flow, every time:
-//
-//   bank API (MSW) ──plaintext──▶ seal here ──envelopes──▶ IndexedDB
-//   IndexedDB ──envelopes──▶ open here ──▶ insights ──▶ React (memory only)
-//   your own changes ──sealed here──▶ the account's backup (./backup.ts) and IndexedDB
-//
-// Records are sealed and opened in this browser with the account's data key
-// (src/lib/keyring.ts), which only the password or recovery code unlocks. No
-// server ever sees them in the clear: the backup holds the same sealed
-// envelopes, and bank data is fetched again on each device instead.
+// Records are sealed and opened only in this browser; the backup holds the same sealed envelopes.
 
 /** Re-pull from the bank when the copy on the device is older than this, or from another day. */
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000
@@ -62,7 +53,6 @@ const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 /** Most budgets, goals and own transactions an account can keep. */
 const LIMITS = { budgets: 60, goals: 30, ownTransactions: 20_000 }
 
-/** A sealed list hit its size limit. */
 export class VaultFullError extends Error {
   constructor(what: string) {
     super(`You’ve reached the limit for ${what}. Remove some before adding more.`)
@@ -87,7 +77,7 @@ const inflight = new Map<string, Promise<VaultMeta>>()
 // A sync started for a session that ended mustn't be joined by the next one.
 registerSignOutCleanup(() => inflight.clear())
 
-/** Pull the full history from the bank, have the server seal it, and store the envelopes. */
+/** Concurrent calls for one account share a single sync. */
 export function syncVault(userId: string): Promise<VaultMeta> {
   let pending = inflight.get(userId)
   if (!pending) {
@@ -125,19 +115,14 @@ async function runSync(userId: string): Promise<VaultMeta> {
   return { ...meta, userId }
 }
 
-/** What the dashboard is built from, and why the bank couldn't be reached this time (if it couldn't). */
+/** `syncError` says why the bank couldn't be reached this time, if it couldn't. */
 export type EnsuredVault = { meta: VaultMeta; syncError: Error | null }
 
 /** The session ended: nothing more should be built for it. */
 const sessionOver = (error: unknown) => error instanceof ApiError && (error.code === 'signed_out' || error.code === 'unauthorized')
 
-/**
- * The device copy if it's fresh, otherwise a new sync. A sync that fails
- * doesn't stop the dashboard: what the customer added or imported doesn't
- * need the bank. It's built from the device's older copy if there is one, or
- * without bank data (an empty, unsaved stand-in), and the error is passed on
- * to show beside it.
- */
+// The device copy if fresh, else a new sync. A failed sync doesn't stop the dashboard: it's built
+// from the older copy, or without bank data, and the error is shown beside it.
 export async function ensureVault(userId: string, force = false): Promise<EnsuredVault> {
   const meta = await vaultDb.getMeta(userId)
   const fresh = meta && meta.asOf === todayIso() && Date.now() - Date.parse(meta.syncedAt) < STALE_AFTER_MS
@@ -164,10 +149,7 @@ export type LoadedDashboard = {
 
 type SettingEnvelopes = Partial<Record<SettingName, Envelope>>
 
-/**
- * Open every setting on its own: one that can't be opened (tampered with) is
- * reported and set aside instead of taking the whole dashboard down with it.
- */
+/** One setting that won't open (tampered with) is set aside instead of taking the dashboard down. */
 async function openSettings(userId: string, settings: SettingEnvelopes) {
   const lost: string[] = []
   const read = async <T,>(name: SettingName, schema: z.ZodType<T>, fallback: T): Promise<T> => {
@@ -192,11 +174,7 @@ async function openSettings(userId: string, settings: SettingEnvelopes) {
   return { budgets, goals, overrides, accounts, manual, statements, hidden, goalLinks, lost }
 }
 
-/**
- * Open everything on the device and work out the dashboard for a period. Every
- * month is opened: goals and date-range budgets add up their whole history, so
- * the result can't depend on which period is on screen.
- */
+/** Every month is opened: goals and dated budgets add up their whole history, whatever the period. */
 export async function loadDashboard(userId: string, period: Period, meta: VaultMeta): Promise<LoadedDashboard> {
   const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
   const [banked, s] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
@@ -235,9 +213,7 @@ function applyChange<T extends { id: string }>(list: T[], change: Change<T>): T[
   return next
 }
 
-// Every change below goes through editSettings (./backup.ts): it opens the
-// latest copy, applies the change, and saves it to the account's backup and
-// then this device, taking turns with other tabs so no edit overwrites another.
+// Each change goes through editSettings: backup first, then this device, taking turns across tabs.
 
 export function changeBudgetList(userId: string, change: Change<Budget>) {
   return editSettings(userId, ['budgets'], ({ budgets }) => {
@@ -262,22 +238,17 @@ export function changeGoalList(userId: string, change: Change<Goal>) {
   })
 }
 
-/**
- * Count a transaction that's already here (from the bank, a statement, or
- * added earlier) towards a goal, instead of adding the money again. Refused
- * (GoalLinkError) when it already counts towards another goal, also when
- * another device linked it first. Rules: ./goal-links.ts.
- */
+/** GoalLinkError when it already counts towards another goal, even one another device linked. */
 export function linkToGoal(userId: string, transactionId: string, goalId: string) {
   return editSettings(userId, ['goalLinks'], ({ goalLinks }) => ({ goalLinks: withLink(goalLinks, transactionId, goalId) }))
 }
 
-/** Stop counting a transaction towards its goal (also the undo for linking one). */
+/** Also the undo for linking. */
 export function unlinkFromGoal(userId: string, transactionId: string) {
   return editSettings(userId, ['goalLinks'], ({ goalLinks }) => ({ goalLinks: withoutLink(goalLinks, transactionId) }))
 }
 
-/** Move a purchase to another category, or back to the bank's category with `null`. */
+/** `null` puts it back in the bank's category. */
 export function recategorize(userId: string, transactionId: string, category: SpendingCategory | null) {
   return editSettings(userId, ['overrides'], ({ overrides }) => {
     const next = { ...overrides }
@@ -287,12 +258,10 @@ export function recategorize(userId: string, transactionId: string, category: Sp
   })
 }
 
-/** A fresh id for a hand-entered transaction. */
 export const newManualId = () => `man_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`
 
 const openOwn = (userId: string, envelope: Envelope | undefined) => openSetting(userId, 'manual', envelope, manualTransactionsSchema, [])
 
-/** Store a transaction the customer typed in, appended to their sealed list. */
 export function addTransaction(userId: string, transaction: Transaction) {
   return editSettings(userId, ['manual'], ({ manual }) => {
     const next = [...manual.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
@@ -301,15 +270,12 @@ export function addTransaction(userId: string, transaction: Transaction) {
   })
 }
 
-/** Delete a transaction the customer added (the undo for adding one). */
+/** The undo for adding one. */
 export function removeTransaction(userId: string, id: string) {
   return editSettings(userId, ['manual'], ({ manual }) => ({ manual: manual.filter((t) => t.id !== id) }))
 }
 
-/**
- * Remove transactions the customer added or imported. Statements are recounted
- * (one left with no rows goes too). Returns what was removed, for Undo.
- */
+/** Statements are recounted (an empty one goes too). Returns what was removed, for Undo. */
 export async function removeOwnTransactions(userId: string, ids: string[]): Promise<RemovedOwn> {
   let removed: RemovedOwn = { rows: [], statements: [] }
   await editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
@@ -321,7 +287,7 @@ export async function removeOwnTransactions(userId: string, ids: string[]): Prom
   return removed
 }
 
-/** Undo removeOwnTransactions: the rows come back as they were (manual stays manual, imported stays imported). */
+/** Undo for removeOwnTransactions: rows come back exactly as they were. */
 export function restoreOwnTransactions(userId: string, removed: RemovedOwn) {
   return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
     const next = withOwnRestored(manual, statements, removed)
@@ -330,10 +296,7 @@ export function restoreOwnTransactions(userId: string, removed: RemovedOwn) {
   })
 }
 
-/**
- * Remove bank transactions from ORORA. The bank still has them, so they're
- * kept out by id rather than deleted, which survives every sync.
- */
+/** The bank still has them, so they're kept out by id, which survives every sync. */
 export function hideTransactions(userId: string, rows: Pick<Transaction, 'id' | 'accountId' | 'date'>[]) {
   const hiddenAt = new Date().toISOString()
   return editSettings(userId, ['hidden'], ({ hidden }) => ({ hidden: withHidden(hidden, rows, hiddenAt, historyStart(todayIso())) }))
@@ -344,10 +307,7 @@ export function unhideTransactions(userId: string, ids: string[]) {
   return editSettings(userId, ['hidden'], ({ hidden }) => ({ hidden: withoutHidden(hidden, ids) }))
 }
 
-/**
- * Forget the removals on accounts that stopped syncing (unticked, or their
- * bank removed): connecting them again brings everything back fresh.
- */
+/** For accounts that stopped syncing, so connecting them again brings everything back fresh. */
 export function forgetHiddenAccounts(userId: string, accountIds: string[]) {
   return editSettings(userId, ['hidden'], ({ hidden }) => ({ hidden: withoutHiddenFor(hidden, accountIds) }))
 }
@@ -362,11 +322,7 @@ export function importStatement(userId: string, statement: Statement, transactio
   })
 }
 
-/**
- * Remove a statement and everything imported from it (also the undo for an
- * import). Returns what was removed, so importStatement can put it back; null
- * if it was already gone.
- */
+/** Also the undo for an import. Returns what was removed, to put back; null if already gone. */
 export async function removeStatement(userId: string, statementId: string): Promise<RemovedStatement | null> {
   let removed: RemovedStatement | null = null
   await editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
@@ -395,7 +351,7 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
   const accountName = new Map<string, string>(
     [...s.accounts, ...s.statements.map((st) => st.account)].map((a) => [
       a.id,
-      `${a.name.startsWith(a.institution) ? a.name : `${a.institution} ${a.name}`} ··${a.mask}`,
+      `${a.name.startsWith(a.institution) ? a.name : `${a.institution} ${a.name}`} ·· ${a.mask}`,
     ]),
   )
   const rows = [...visibleBank(banked, s.hidden), ...s.manual]
@@ -417,11 +373,7 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
   return { csv: [header, ...rows].join('\r\n'), count: rows.length }
 }
 
-/**
- * Indexes of statement rows that look like transactions already on the device
- * (same day, same amount), so the review step can leave them unticked. Each
- * existing transaction matches at most one row.
- */
+/** Rows matching a transaction already here (same day and amount); each existing one matches once. */
 export async function checkDuplicates(userId: string, rows: { date: string; amount: number }[]): Promise<Set<number>> {
   if (!rows.length) return new Set()
   const dates = rows.map((r) => r.date).sort()

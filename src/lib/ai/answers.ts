@@ -5,14 +5,9 @@ import type { BudgetStatus, Dashboard, DashboardTransaction, Delta, GoalRow, Goa
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import type { Account } from '~/lib/spending/schema'
 
-/*
- * What Ask ORORA's read tools hand back to the model (see ./tools.ts): small,
- * plain summaries of the dashboard the browser has already worked out. Amounts
- * are rand (the app keeps cents), percentages are whole-ish numbers, and labels
- * are the ones on screen, so the model's answer matches what the customer sees.
- */
+// Amounts are rand and labels the on-screen ones, so the model's answers match what people see.
 
-/** Cents to rand, rounded to the cent the bank way first (lib/money: half away from zero). */
+/** Cents to rand, rounded half away from zero first. */
 const rand = (cents: number) => roundCents(cents) / 100
 const randOrNull = (cents: number | null) => (cents === null ? null : rand(cents))
 const percent = (ratio: number | null) => (ratio === null ? null : Math.round(ratio * 1000) / 10)
@@ -54,11 +49,7 @@ export function spendingSummary(d: Dashboard) {
 const BUDGET_STATUS: Record<BudgetStatus, string> = { ok: 'on track', near: 'close to the limit', over: 'over the limit' }
 const GOAL_STATUS: Record<GoalStatus, string> = { done: 'reached', 'on-track': 'on track', behind: 'behind', open: 'no due date' }
 
-/**
- * When a goal gets there at the pace of the last three months, in the words the
- * Budgets & goals page uses (src/lib/spending/plan-words.ts): "Mar 2027", or
- * more than ten years away. Null when it's done, or not moving forward yet.
- */
+/** In Budgets & goals' words ("Mar 2027", or more than ten years away); null when done or stalled. */
 function around(g: GoalRow): string | null {
   if (g.projectedDate) return formatMonthYearShort(monthKey(g.projectedDate))
   return g.remaining > 0 && g.pace !== null && g.pace > 0 ? 'more than ten years away' : null
@@ -79,11 +70,11 @@ export function budgetsAndGoals(d: Dashboard) {
       left: rand(r.remaining),
       projectedByTheEnd: rand(r.projected),
       daysLeft: r.daysLeft,
-      /** What can go each day from today to the end, today included; null when it isn't running or nothing is left. */
+      /** Per day from today to the end, today included; null when not running or nothing's left. */
       perDayFromToday: randOrNull(r.perDay),
-      /** The regular payments (debit orders, subscriptions) already in `spent`; the rest is day-to-day spending. */
+      /** Debit orders and subscriptions already in `spent`; the rest is day-to-day spending. */
       regularPaymentsInSpent: rand(r.fixed),
-      /** Monthly budgets: what counted towards it over the whole month before; null for dated budgets or without that history. */
+      /** Monthly budgets only: the whole month before; null without that history. */
       spentLastMonth: randOrNull(r.lastMonth),
       status: BUDGET_STATUS[r.status],
     })),
@@ -97,7 +88,7 @@ export function budgetsAndGoals(d: Dashboard) {
       thisMonth: rand(g.thisMonth),
       dueDate: g.goal.dueDate ?? null,
       neededPerMonth: randOrNull(g.monthlyNeeded),
-      /** Progress a month lately (the last three months' average); negative when it went backwards, null with under two weeks to go on. */
+      /** The last three months' average; negative when it went backwards, null under two weeks in. */
       pacePerMonthLately: randOrNull(g.pace),
       [g.goal.kind === 'save' ? 'readyAround' : 'paidOffAround']: around(g),
       status: GOAL_STATUS[g.status],
@@ -142,7 +133,7 @@ export type TransactionQuery = {
   limit?: number
 }
 
-/** Search the given transactions (any order, duplicates allowed) the way the model asked. */
+/** `all` may be in any order and hold duplicates. */
 export function findTransactions(all: DashboardTransaction[], accounts: Account[], query: TransactionQuery) {
   const direction = query.direction ?? 'out'
   const text = query.text?.trim().toLowerCase()

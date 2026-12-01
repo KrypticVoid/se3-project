@@ -2,19 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { OroraMark } from '~/components/brand/OroraMark'
 import { Icon } from '~/components/ui/Icon'
 
-/**
- * The quiet line at the foot of every page: who we are, the two promises
- * about the customer's data (both true of how the app works: banks connect
- * read-only, and the vault is sealed with AES-256-GCM), and, when signed in,
- * the way to their data and settings. One hairline, small type, no colour.
- */
+/** The quiet line at the foot of every page, with the two promises about the customer's data. */
 export function SiteFooter({
   signedIn = false,
   frame = 'max-w-[1500px] px-5 sm:px-7 lg:px-10',
   className = '',
 }: {
   signedIn?: boolean
-  /** Width and side padding, matching the header above (the app's masthead by default). */
+  /** Width and side padding, matching the header above. */
   frame?: string
   className?: string
 }) {
@@ -32,7 +27,7 @@ export function SiteFooter({
 
           <p className="hidden min-w-0 items-center gap-1.5 truncate md:flex">
             <Icon name="shield" className="size-3.5 shrink-0 text-success" />
-            <span className="truncate">Read-only bank access · your data sealed with AES-256-GCM</span>
+            <span className="truncate">Read-only bank access · encrypted on your device, only you hold the key</span>
           </p>
 
           {signedIn ? (

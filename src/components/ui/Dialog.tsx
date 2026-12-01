@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useKeyboardInset } from '~/hooks/useKeyboardInset'
+import { useSheetDrag } from '~/hooks/useSheetDrag'
 import { Icon } from './Icon'
+import { resetSheet } from './reset-sheet'
 
 type DialogProps = {
   open: boolean
@@ -8,36 +10,20 @@ type DialogProps = {
   title: string
   description?: string
   children: ReactNode
-  /** Panel width. */
   size?: 'md' | 'wide'
-  /** When true, Escape, the backdrop and × ask before throwing the input away. */
+  /** Escape, the backdrop and × ask before throwing the input away. */
   dirty?: boolean
-  /**
-   * The phone sheet's height: 'fit' grows with its content (the default);
-   * 'full' fills the screen and stays clear of the on-screen keyboard, so a
-   * flow that changes height step by step keeps its footer in one place.
-   */
+  /** The phone sheet's height: 'fit' grows with its content; 'full' fills the screen, clear of the keyboard. */
   sheet?: 'fit' | 'full'
-  /**
-   * False for a dialog the person has to answer (a recovery code to confirm):
-   * no ×, and Escape and the backdrop do nothing. `open` alone closes it.
-   */
+  /** False for a dialog that must be answered: no ×, and Escape and the backdrop do nothing. */
   dismissible?: boolean
-  /**
-   * A guided flow whose question is the heading (the add flow): the title
-   * shrinks to a small context line beside ×, with no rule under it, and the
-   * panel opens a little above the middle and grows downwards (on screens
-   * 640px and wider), so the question stays put while the height changes.
-   */
+  /** A guided flow: the title shrinks to a context line, and the panel grows downwards from above centre. */
   quiet?: boolean
-  /** With `quiet`: what the context line shows instead of the title (the title still names the dialog). */
+  /** With `quiet`: what the context line shows instead of the title. */
   context?: ReactNode
 }
 
-/**
- * Phone sheet sizing (below 640px). `--vvh` and `--kb` come from useKeyboardInset. A sheet stops
- * short of the top, and of the status bar when the app runs installed (viewport-fit=cover).
- */
+// --vvh and --kb come from useKeyboardInset; a sheet stops short of the status bar when installed.
 const SHEET = {
   fit: {
     panel: 'max-sm:mb-0 max-sm:max-h-[calc(100dvh-max(2.5rem,env(safe-area-inset-top)+0.75rem))]',
@@ -49,23 +35,12 @@ const SHEET = {
   },
 }
 
-/**
- * `quiet` panels on 640px and wider: the top edge sits where a 38rem panel
- * would be centred (never closer than 0.75rem to the top), and the panel may
- * grow down to 0.75rem above the bottom. `--dialog-top` is set on the dialog.
- */
+// Quiet panels on 640px and up: the top edge sits where a 38rem panel would be centred.
 const UPPER = 'sm:mt-[var(--dialog-top)] sm:mb-auto sm:max-h-[calc(100dvh_-_var(--dialog-top)_-_0.75rem)]'
 const UPPER_COLUMN = 'sm:max-h-[calc(100dvh_-_var(--dialog-top)_-_0.75rem)]'
 
-/**
- * Modal built on the native <dialog>: focus is trapped and restored by the
- * browser, Escape closes it, and a click that starts and ends on the backdrop
- * closes it too (dragging out of a field doesn't). The panel never outgrows the
- * viewport; its body scrolls inside it. On phones it's a sheet across the
- * bottom of the screen, where the thumb already is. Mark the field that should
- * take focus on open with `data-autofocus`.
- */
-export default function Dialog({
+/** A modal on the native <dialog>, a sheet on phones; `data-autofocus` marks the field to focus. */
+export function Dialog({
   open,
   onClose,
   title,
@@ -84,20 +59,23 @@ export default function Dialog({
   const titleId = useId()
   const descriptionId = useId()
   useKeyboardInset(ref, open && sheet === 'full')
+  // With input to keep, a drag settles back and asks first.
+  const drag = useSheetDrag(ref, { enabled: dismissible, leave: !dirty, onDismiss: () => requestClose() })
 
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
     if (open && !dialog.open) {
       setConfirming(false)
+      resetSheet(dialog)
       dialog.showModal()
-      // showModal() focuses the first focusable control (the close button); prefer the field marked for it.
+      // showModal() focuses the first control (the close button); prefer the field marked for it.
       dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
-  // Where focus was when "Discard what you've entered?" appeared, to go back to on "Keep editing".
+  // Where focus was when "Discard what you've entered?" appeared, for "Keep editing".
   const returnTo = useRef<HTMLElement | null>(null)
   const requestClose = () => {
     if (!dismissible) return
@@ -114,6 +92,7 @@ export default function Dialog({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- backdrop click; Escape is the dialog's own
     <dialog
       ref={ref}
       aria-labelledby={titleId}
@@ -123,6 +102,7 @@ export default function Dialog({
         requestClose()
       }}
       onClose={() => {
+        resetSheet(ref.current)
         if (dismissible) return onClose()
         // The browser can close a modal on a repeated Escape whatever the page says: open it again.
         if (open && ref.current && !ref.current.open) ref.current.showModal()
@@ -135,47 +115,51 @@ export default function Dialog({
         pressedBackdrop.current = false
       }}
       style={quiet ? ({ '--dialog-top': 'max(0.75rem, calc(50dvh - 19rem))' } as CSSProperties) : undefined}
-      className={`m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
+      className={`m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:transition-[height] max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:[interpolate-size:allow-keywords] motion-reduce:transition-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
         quiet ? `${UPPER} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'
       } ${SHEET[sheet].panel} ${size === 'wide' ? 'max-w-xl' : 'max-w-lg'}`}
     >
       {open && (
         <div className={`flex flex-col ${quiet ? `${UPPER_COLUMN} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'} ${SHEET[sheet].column}`}>
-          {quiet ? (
-            <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-3 sm:px-6 sm:pt-3.5">
-              <h2 id={titleId} className={context ? 'sr-only' : 'min-w-0 truncate text-sm font-normal text-foreground-muted'}>
-                {title}
-              </h2>
-              {context && (
-                <p aria-hidden="true" className="min-w-0 truncate text-sm text-foreground-muted">
-                  {context}
-                </p>
-              )}
-              {dismissible && (
-                <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 ml-auto size-9 min-h-9 shrink-0 p-0" aria-label="Close">
-                  <Icon name="close" className="size-[1.125rem]" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-light px-5 py-4">
-              <div className="min-w-0">
-                <h2 id={titleId} className="font-display text-lg font-medium text-ink">
+          {/* Phones drag the sheet down by its handle and heading. */}
+          <div {...(dismissible ? drag : {})} className="shrink-0 max-sm:touch-none">
+            {dismissible && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-border sm:hidden" />}
+            {quiet ? (
+              <div className={`flex shrink-0 items-center justify-between gap-3 px-5 pt-3 sm:px-6 sm:pt-3.5 ${dismissible ? 'max-sm:pt-1.5' : ''}`}>
+                <h2 id={titleId} className={context ? 'sr-only' : 'min-w-0 truncate text-sm font-normal text-foreground-muted'}>
                   {title}
                 </h2>
-                {description && (
-                  <p id={descriptionId} className="mt-0.5 text-sm text-foreground-secondary">
-                    {description}
+                {context && (
+                  <p aria-hidden="true" className="min-w-0 truncate text-sm text-foreground-muted">
+                    {context}
                   </p>
                 )}
+                {dismissible && (
+                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 ml-auto size-9 min-h-9 shrink-0 p-0" aria-label="Close">
+                    <Icon name="close" className="size-[1.125rem]" />
+                  </button>
+                )}
               </div>
-              {dismissible && (
-                <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 size-9 min-h-9 p-0" aria-label="Close">
-                  <Icon name="close" className="size-5" />
-                </button>
-              )}
-            </div>
-          )}
+            ) : (
+              <div className={`flex shrink-0 items-start justify-between gap-3 border-b border-border-light px-5 py-4 ${dismissible ? 'max-sm:pt-2.5' : ''}`}>
+                <div className="min-w-0">
+                  <h2 id={titleId} className="font-display text-lg font-medium text-ink">
+                    {title}
+                  </h2>
+                  {description && (
+                    <p id={descriptionId} className="mt-0.5 text-sm text-foreground-secondary">
+                      {description}
+                    </p>
+                  )}
+                </div>
+                {dismissible && (
+                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 size-9 min-h-9 p-0" aria-label="Close">
+                    <Icon name="close" className="size-5" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           {confirming && (
             <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warning/40 bg-warning-soft px-5 py-2.5 text-sm text-warning-text">
               <span className={`mr-auto ${quiet ? 'font-medium' : 'font-semibold'}`}>Discard what you’ve entered?</span>
@@ -191,18 +175,5 @@ export default function Dialog({
         </div>
       )}
     </dialog>
-  )
-}
-
-/** Scrolling body + fixed footer for forms inside a Dialog. */
-export function DialogBody({ children }: { children: ReactNode }) {
-  return <div className="scroll-area min-h-0 flex-1 px-5 py-4">{children}</div>
-}
-
-export function DialogFooter({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border-light bg-card px-5 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      {children}
-    </div>
   )
 }

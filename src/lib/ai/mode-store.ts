@@ -1,29 +1,17 @@
-import { useCallback, useSyncExternalStore } from 'react'
 import { forgetReads, stopAi } from './client'
 import { AI_DEFAULTS, changeAi, parseAiChoices, sameAi, type AiChoices } from './mode'
 
-/*
- * This device's copy of each account's AI choices (./mode.ts), in
- * localStorage under 'orora.ai.<userId>'. One key per account, so one
- * account's yes never answers for another account signed in on the same
- * browser. Tabs follow each other at once through the 'storage' event; other
- * devices follow through the account's sealed backup (./mode-sync.ts).
- *
- * Whenever AI goes from on to off, whatever the source (Profile, the Ask
- * page, another tab, the backup), what's in flight stops and the reads are
- * forgotten, here in one place.
- */
-
-const PREFIX = 'orora.ai.'
+// One key per account, so one account's yes never answers for another signed in on this browser.
+const KEY_PREFIX = 'orora.ai.'
 /** Where the choices lived before AI mode: device-wide, in the preferences. */
 const LEGACY_KEY = 'orora.prefs'
 
 const cache = new Map<string, AiChoices>()
 const listeners = new Set<() => void>()
 
-const keyFor = (userId: string) => `${PREFIX}${userId}`
+const keyFor = (userId: string) => `${KEY_PREFIX}${userId}`
 
-/** Move 'orora.prefs' aiRead/aiSort over to this account, once, and take them out so no other account inherits them. */
+/** Moves the old device-wide aiRead/aiSort to this account once, so no other account inherits them. */
 function migrate(userId: string): AiChoices {
   let legacy: Record<string, unknown> = {}
   try {
@@ -61,8 +49,8 @@ function load(userId: string): AiChoices {
   return choices
 }
 
-/** Take new choices into memory: stop AI if they turn it off, and tell whoever is showing them. */
-function take(userId: string, next: AiChoices) {
+/** Whatever the source (here, another tab, the backup), turning AI off stops what's in flight. */
+function applyChoices(userId: string, next: AiChoices) {
   const before = cache.get(userId)
   cache.set(userId, next)
   if (before?.on && !next.on) stopAi()
@@ -71,7 +59,7 @@ function take(userId: string, next: AiChoices) {
 }
 
 function save(userId: string, next: AiChoices) {
-  take(userId, next)
+  applyChoices(userId, next)
   try {
     localStorage.setItem(keyFor(userId), JSON.stringify(next))
   } catch {
@@ -83,11 +71,11 @@ function save(userId: string, next: AiChoices) {
 function onStorage(event: StorageEvent) {
   if (event.storageArea !== localStorage) return
   if (event.key === null) {
-    for (const userId of [...cache.keys()]) take(userId, AI_DEFAULTS)
+    for (const userId of [...cache.keys()]) applyChoices(userId, AI_DEFAULTS)
     return
   }
-  if (!event.key.startsWith(PREFIX)) return
-  const userId = event.key.slice(PREFIX.length)
+  if (!event.key.startsWith(KEY_PREFIX)) return
+  const userId = event.key.slice(KEY_PREFIX.length)
   if (!cache.has(userId)) return
   let next: AiChoices = AI_DEFAULTS
   try {
@@ -95,10 +83,10 @@ function onStorage(event: StorageEvent) {
   } catch {
     // Garbled: the defaults.
   }
-  take(userId, next)
+  applyChoices(userId, next)
 }
 
-function subscribe(listener: () => void) {
+export function subscribeToAiChoices(listener: () => void) {
   if (listeners.size === 0) window.addEventListener('storage', onStorage)
   listeners.add(listener)
   return () => {
@@ -109,7 +97,7 @@ function subscribe(listener: () => void) {
 
 export const getAiChoices = (userId: string): AiChoices => load(userId)
 
-/** A change the customer made here: stamped with the time, so it wins over older copies elsewhere. */
+/** Stamped with the time, so it wins over older copies elsewhere. */
 export function setAiChoices(userId: string, change: Partial<Omit<AiChoices, 'changedAt'>>) {
   save(userId, changeAi(load(userId), change, Date.now()))
 }
@@ -117,10 +105,4 @@ export function setAiChoices(userId: string, change: Partial<Omit<AiChoices, 'ch
 /** Take a copy from elsewhere (the backup) as it is, when it differs. */
 export function replaceAiChoices(userId: string, next: AiChoices) {
   if (!sameAi(load(userId), next)) save(userId, next)
-}
-
-/** This account's AI choices, kept live (other tabs included). */
-export function useAiChoices(userId: string): AiChoices {
-  const snapshot = useCallback(() => load(userId), [userId])
-  return useSyncExternalStore(subscribe, snapshot, () => AI_DEFAULTS)
 }

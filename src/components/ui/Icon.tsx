@@ -1,8 +1,3 @@
-import { CATEGORY_TINT, type Category, type CategoryTint } from '~/lib/spending/categories'
-
-// One stroke icon set on a 24px grid, drawn for this app. Icons inherit
-// currentColor, so they follow text tokens in both themes.
-
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`
 
 const PATHS = {
@@ -32,7 +27,6 @@ const PATHS = {
   repeat: 'M17 3l3 3-3 3M4 12v-2a4 4 0 0 1 4-4h12M7 21l-3-3 3-3M20 12v2a4 4 0 0 1-4 4H4',
   calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
   wallet: 'M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7zM4 7l12-3v3M16 13.5h1',
-  // Categories
   groceries: 'M3 10h18l-1.8 9.2a1 1 0 0 1-1 .8H5.8a1 1 0 0 1-1-.8L3 10zM8 10l3-6M16 10l-3-6M9 14v2.5M15 14v2.5',
   dining: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 7v3H17',
   transport:
@@ -40,7 +34,7 @@ const PATHS = {
   shopping: 'M5 8h14l-1 13H6L5 8zM9 8V6.5a3 3 0 0 1 6 0V8',
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
   bills: 'M13 2.5L5 13h6l-1 8.5L18 11h-6l1-8.5z',
-  // A play button inside a renewing loop: media that bills again. Not 'repeat', so the two stay apart in a list.
+  // A play button in a renewing loop; not 'repeat', so the two stay apart in a list.
   subscriptions: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16M10.5 9.5v5l4-2.5-4-2.5z',
   health: 'M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z',
   entertainment:
@@ -76,10 +70,11 @@ export type IconName = keyof typeof PATHS
 type IconProps = {
   name: IconName
   className?: string
-  /** Give the icon a name for screen readers; omit for decorative icons. */
+  /** A name for screen readers; omit for decorative icons. */
   title?: string
 }
 
+/** A stroke icon on a 24px grid, in currentColor. */
 export function Icon({ name, className = 'size-5', title }: IconProps) {
   return (
     <svg
@@ -97,32 +92,5 @@ export function Icon({ name, className = 'size-5', title }: IconProps) {
       {title && <title>{title}</title>}
       <path d={PATHS[name]} />
     </svg>
-  )
-}
-
-/** Chip backgrounds per tint, written out whole so Tailwind finds every class. */
-const TINT_BG: Record<CategoryTint, string> = {
-  peach: 'bg-tint-peach',
-  powder: 'bg-tint-powder',
-  cream: 'bg-tint-cream',
-  mint: 'bg-tint-mint',
-  periwinkle: 'bg-tint-periwinkle',
-  pistachio: 'bg-tint-pistachio',
-  neutral: 'bg-surface',
-}
-
-/**
- * A category's icon on a soft pastel chip, used in lists and tables. Ink
- * strokes keep the icon legible on every tint. The label beside the chip
- * always names the category, so the tint only groups; it never informs alone.
- */
-export function CategoryIcon({ category, className = 'size-9' }: { category: Category; className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-control text-ink ${TINT_BG[CATEGORY_TINT[category]]} ${className}`}
-    >
-      <Icon name={category} className="size-[55%]" />
-    </span>
   )
 }

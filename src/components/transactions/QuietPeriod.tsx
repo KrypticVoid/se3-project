@@ -1,0 +1,40 @@
+import { useNavigate } from '@tanstack/react-router'
+import { EmptyState } from '~/components/ui/EmptyState'
+import { useDashboard } from '~/hooks/useDashboard'
+import { useSpending } from '~/hooks/useSpending'
+import { usePreferences } from '~/hooks/usePreferences'
+
+/** Transactions exist, just none in the period on screen. */
+export function QuietPeriod() {
+  const d = useDashboard()
+  const { period } = useSpending()
+  const { defaultPeriod } = usePreferences()
+  const navigate = useNavigate()
+  return (
+    <EmptyState
+      illustration="magnifier"
+      title={`Nothing in ${d.window.label}`}
+      action={
+        period !== '12m' && (
+          <button
+            type="button"
+            onClick={() =>
+              void navigate({
+                to: '.',
+                search: (prev: Record<string, unknown>) => ({
+                  ...prev,
+                  period: defaultPeriod === '12m' ? undefined : ('12m' as const),
+                  page: undefined,
+                }),
+                replace: true,
+              })
+            }
+            className="btn btn-secondary px-4 text-sm"
+          >
+            Show the last 12 months
+          </button>
+        )
+      }
+    />
+  )
+}

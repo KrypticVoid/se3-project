@@ -2,7 +2,6 @@ import { addDays, addMonths, daysBetween, formatDay, formatDayYear, formatMonthY
 import { formatMoneyWhole } from '~/lib/money'
 import type { GoalRow } from '~/lib/spending/insights'
 
-/** The marks a goal's course can draw. */
 export type CourseMarkId = 'since' | 'today' | 'pace' | 'due' | 'late' | 'finish'
 
 export type CourseMark = {
@@ -41,14 +40,7 @@ export function lateBy(due: IsoDate, finish: IsoDate): string {
   return months === 1 ? '1 month' : `${months} months`
 }
 
-/**
- * A goal's course in time: from when tracking began to the further of its due
- * date and where the pace of the last three months gets it (at least a month
- * past today, and never under two months in all). The time already gone is
- * solid; from today the pace runs dashed to the finish, and any stretch past
- * the due date is a warning. A goal that has only just started, or isn't
- * moving, is never called late before its date: it simply has no finish yet.
- */
+/** From tracking's start to the later of the due date and the pace's finish; never late before due. */
 export function goalCourse(row: GoalRow, asOf: IsoDate): Course {
   const saving = row.goal.kind === 'save'
   const done = row.remaining <= 0
@@ -120,14 +112,10 @@ export function finishLabel(course: Course): string | null {
 /** A mark where it's drawn, in pixels along the line; a point has x1 === x2. */
 export type Spot = { id: CourseMarkId; x1: number; x2: number }
 
-/** A point wins anywhere within this many pixels of it: easier to land on than the line between. */
+/** A point wins within this many pixels: easier to land on than the line between. */
 export const POINT_REACH = 10
 
-/**
- * The mark under the pointer at `px`: the closest point within reach, else the
- * stretch it's over, else the nearest mark if that's within `reach` (a mouse
- * gets a few pixels; a finger tapping the course always gets the nearest one).
- */
+/** The mark under `px`: a point in reach, else the stretch it's over, else the nearest within `reach`. */
 export function pickSpot(spots: Spot[], px: number, reach = Number.POSITIVE_INFINITY): CourseMarkId | null {
   const distance = (s: Spot) => (px < s.x1 ? s.x1 - px : px > s.x2 ? px - s.x2 : 0)
   let best: Spot | null = null
@@ -143,7 +131,7 @@ export function pickSpot(spots: Spot[], px: number, reach = Number.POSITIVE_INFI
   return best && distance(best) <= reach ? best.id : null
 }
 
-/** Where a mark's tooltip points: a point's spot; on a stretch, the pointer (kept on it) or else its middle. */
+/** Where a mark's tooltip points: a point's spot; on a stretch, the pointer (kept on it) or its middle. */
 export function anchorOf(spot: Spot, px?: number): number {
   if (px === undefined) return (spot.x1 + spot.x2) / 2
   return Math.min(spot.x2, Math.max(spot.x1, px))

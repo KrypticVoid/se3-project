@@ -49,7 +49,6 @@ describe('what the flag and the switch add up to', () => {
     assert.deepEqual(effectiveAi(true, off), { available: true, on: false, read: false, sort: false })
     assert.equal(off.read, true)
     assert.equal(off.sort, true)
-    // Back on: the read and sorting are as they were.
     const on = changeAi(off, { on: true }, 2000)
     assert.deepEqual(effectiveAi(true, on), { available: true, on: true, read: true, sort: true })
   })

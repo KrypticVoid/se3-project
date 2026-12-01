@@ -10,10 +10,9 @@ import { handleAuth, store } from './auth-api.server'
 import { handleClassify, handleRead } from './ai-tasks.server'
 import { configureFlags } from './flags.server'
 
-// ORORA's read and statement sorting, with a scripted model: the same gate as
-// the chat, what the model is given, and that only a tidy answer comes back.
 const dir = mkdtempSync(join(tmpdir(), 'orora-ai-'))
 process.env.ORORA_DATA_DIR = dir
+process.env.ORORA_TRUST_PROXY = 'true'
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 delete process.env.ANTHROPIC_API_KEY
 process.env.ORORA_FLAGS = 'ask-orora=on'
@@ -114,7 +113,6 @@ describe('ORORA’s read endpoint', () => {
         reason: 'signed_out',
       })
     }
-    // No session at all: nothing to explain.
     const anonymous = await handleRead(post('/api/ai/read', readInput, { signedIn: false }), { adapter: () => fake })
     assert.equal(((await anonymous.json()) as { error: { reason?: string } }).error.reason, undefined)
     assert.equal(fake.state.callCount, 0)

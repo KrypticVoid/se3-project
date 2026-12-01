@@ -4,9 +4,6 @@ import { describe, it } from 'node:test'
 import { BRAND_COPPER, DARK, LIGHT, toDark } from '../../../scripts/illustration-palette.mjs'
 import { DECORATIONS, ILLUSTRATIONS } from './illustration-names'
 
-// Guards the illustration pipeline: the art stays in the flat pastel style, on
-// palette, and every dark twin is regenerated after its light source changes.
-
 const dir = new URL('../../../public/illustrations/', import.meta.url)
 const read = (file: string) => readFileSync(new URL(file, dir), 'utf8')
 const files = readdirSync(dir).filter((f) => f.endsWith('.svg'))

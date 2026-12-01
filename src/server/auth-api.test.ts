@@ -9,10 +9,9 @@ import { handleAuth, store } from './auth-api.server'
 import { closeAllStreams } from './session-events.server'
 import { readStream } from './session-stream.testing'
 
-// The whole sign-in flow against a throwaway SQLite database, the way a browser
-// drives it: keys derived here, only keys and wrapped keys sent.
 const dir = mkdtempSync(join(tmpdir(), 'orora-auth-'))
 process.env.ORORA_DATA_DIR = dir
+process.env.ORORA_TRUST_PROXY = 'true'
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 after(async () => {
   // Open streams would keep the process (and node --test) running.
@@ -188,15 +187,72 @@ describe('auth API', () => {
     assert.deepEqual(await unwrapKey(login.body.passwordKey, keys.wrapKey, 'password'), raw, 'same data key, so the data survives')
   })
 
-  it('stops guessing at one account after ten wrong tries, from any address', async () => {
+  it('stops one address guessing at an account, without locking the owner out elsewhere', async () => {
     const { keys } = await newAccount(newAddress(), 'target@example.test', 'right password')
     const wrong = Buffer.alloc(32, 1).toString('base64')
+    const attacker = newAddress()
     for (let i = 0; i < 10; i++) {
-      assert.equal((await call(newAddress(), 'POST', 'login', { email: 'target@example.test', authKey: wrong })).status, 401)
+      assert.equal((await call(attacker, 'POST', 'login', { email: 'target@example.test', authKey: wrong })).status, 401)
     }
-    const blocked = await call(newAddress(), 'POST', 'login', { email: 'target@example.test', authKey: keys.authKey })
+    const blocked = await call(attacker, 'POST', 'login', { email: 'target@example.test', authKey: keys.authKey })
     assert.equal(blocked.status, 429)
     assert.equal(blocked.body.error.code, 'rate_limited')
+    assert.equal((await call(newAddress(), 'POST', 'login', { email: 'target@example.test', authKey: keys.authKey })).status, 200, 'the owner still signs in')
+  })
+
+  it('stops guessing at one account spread over many addresses', async () => {
+    const { keys } = await newAccount(newAddress(), 'spread@example.test', 'right password')
+    const wrong = Buffer.alloc(32, 2).toString('base64')
+    for (let i = 0; i < 100; i++) {
+      assert.equal((await call(newAddress(), 'POST', 'login', { email: 'spread@example.test', authKey: wrong })).status, 401)
+    }
+    assert.equal((await call(newAddress(), 'POST', 'login', { email: 'spread@example.test', authKey: keys.authKey })).status, 429)
+  })
+
+  it('answers an email without an account the same way, limits included', async () => {
+    const wrong = Buffer.alloc(32, 3).toString('base64')
+    const ip = newAddress()
+    for (let i = 0; i < 10; i++) {
+      const reply = await call(ip, 'POST', 'login', { email: 'nobody@example.test', authKey: wrong })
+      assert.equal(reply.status, 401)
+      assert.equal(reply.body.error.code, 'invalid_credentials')
+    }
+    assert.equal((await call(ip, 'POST', 'login', { email: 'nobody@example.test', authKey: wrong })).status, 429)
+  })
+
+  it('never locks the shared demo account, whose password is public', async () => {
+    const ip = newAddress()
+    const { kdf } = (await call(ip, 'POST', 'prelogin', { email: DEMO_CREDENTIALS.email })).body
+    const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
+    const wrong = Buffer.alloc(32, 4).toString('base64')
+    for (let i = 0; i < 12; i++) await call(ip, 'POST', 'login', { email: DEMO_CREDENTIALS.email, authKey: wrong })
+    assert.equal((await call(ip, 'POST', 'login', { email: DEMO_CREDENTIALS.email, authKey: keys.authKey })).status, 200)
+  })
+
+  it('reads no more than its limit of a body sent without a length', async () => {
+    let sent = 0
+    const chunk = new Uint8Array(4096).fill(0x20)
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk.byteLength
+        // Endless unless the server stops reading.
+        if (sent > 1024 * 1024) controller.close()
+        else controller.enqueue(chunk)
+      },
+    })
+    const headers = new Headers({ 'cf-connecting-ip': newAddress(), 'content-type': 'application/json' })
+    const request = new Request('http://localhost/api/auth/login', { method: 'POST', headers, body, duplex: 'half' } as RequestInit)
+    assert.equal(request.headers.get('content-length'), null)
+    const response = await handleAuth(request, 'login')
+    assert.equal(response.status, 413)
+    assert.ok(sent < 64 * 1024, `stopped reading early (read ${sent} bytes)`)
+  })
+
+  it('only takes JSON, which a form on another site can’t send', async () => {
+    const headers = new Headers({ 'cf-connecting-ip': newAddress(), 'content-type': 'text/plain' })
+    const body = JSON.stringify({ email: 'target@example.test', authKey: Buffer.alloc(32).toString('base64') })
+    const response = await handleAuth(new Request('http://localhost/api/auth/login', { method: 'POST', headers, body }), 'login')
+    assert.equal(response.status, 415)
   })
 
   it('keeps the demo account from being changed or closed', async () => {
@@ -362,7 +418,7 @@ describe('auth API', () => {
     assert.equal(early.status, 409)
     assert.equal(early.body.error.code, 'recovery_unsaved', 'the welcome can’t end before the code is kept')
 
-    // A code that isn't the account's current one (replaced elsewhere) is refused, and isn't counted as a guess.
+    // A code replaced elsewhere is refused, and isn't counted as a guess.
     const stale = await recoveryKeys(newRecoveryCode())
     for (let i = 0; i < 11; i++) {
       const refused = await call(ip, 'POST', 'setup', { step: 'recovery-saved', recoveryAuthKey: stale.authKey }, reply.cookie!)

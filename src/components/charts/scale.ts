@@ -1,5 +1,3 @@
-// Value axes for the charts, in cents. Pure, so the rules can be tested.
-
 export type Scale = {
   /** The lowest tick: 0, a negative step for totals that dip below zero, or a raised floor for balances. */
   bottom: number
@@ -20,11 +18,7 @@ function ticksBetween(bottom: number, top: number, step: number) {
   return Array.from({ length: count + 1 }, (_, i) => bottom + i * step)
 }
 
-/**
- * A clean axis that always includes 0, in about three steps. Running totals
- * start at 0; one that dips below it ("left over" before payday) gets as many
- * negative steps as it needs, so the line never runs over the dates.
- */
+/** A clean cents axis that includes 0, in about three steps; a dip gets the negative steps it needs. */
 export function niceScale(min: number, max: number): Scale {
   const low = Math.min(0, min)
   const high = Math.max(0, max)
@@ -34,14 +28,7 @@ export function niceScale(min: number, max: number): Scale {
   return { bottom, top, step, ticks: ticksBetween(bottom, top, step) }
 }
 
-/**
- * An axis for balances (what's owed, what's saved). Starting a R 85 000 debt at
- * zero would hide a month of paying it down in a sliver, so the floor may rise,
- * but only so far: the axis always spans at least a fifth of the top value, so
- * a 1% wiggle can never fill the chart, and a floor that would land between
- * zero and that span drops to zero instead. A raised floor is drawn as a grid
- * line with its value, never as the zero line.
- */
+/** A balance axis whose floor may rise, but which spans at least a fifth of the top value. */
 export function balanceScale(min: number, max: number): Scale {
   const low = Math.max(0, min)
   const high = Math.max(0, max)

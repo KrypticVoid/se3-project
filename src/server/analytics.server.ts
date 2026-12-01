@@ -1,21 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 
-/*
- * Product analytics with PostHog (src/lib/analytics.ts): only for visitors who
- * say yes, and only named events (which features get used), never what's in
- * them. The browser asks /api/analytics where to send them, so the same
- * POSTHOG_KEY and POSTHOG_HOST as the feature flags (src/server/flags.server.ts)
- * switch it on, at run time, with nothing baked into the build. The project
- * key is PostHog's public one (phc_…), meant to be seen by browsers.
- *
- * ORORA_ANALYTICS=off keeps PostHog for flags but leaves analytics (and its
- * consent banner) out.
- */
+// POSTHOG_KEY is PostHog's public project key (phc_…), meant to be seen by browsers.
 
 export type AnalyticsSetup = { token: string; host: string }
 
-/** Where the browser sends events, or null when analytics is off. */
 export function analyticsSetup(env: Record<string, string | undefined> = process.env): AnalyticsSetup | null {
   if (/^(off|false|0)$/i.test(env.ORORA_ANALYTICS?.trim() ?? '')) return null
   const token = env.POSTHOG_KEY?.trim()

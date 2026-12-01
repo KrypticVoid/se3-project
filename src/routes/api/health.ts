@@ -1,10 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-// Liveness and readiness in one: 200 when the server secret is usable and the
-// accounts database answers, 503 with the reason (never a secret) when not.
-// Also says whether Ask ORORA has a model (never which key), and where feature
-// flags come from (PostHog, and whether its rules have arrived; or ORORA_FLAGS),
-// and whether analytics is on (it still waits for each visitor's yes).
+// 200 when the server secret and the accounts database are ready; 503 with the reason (never a secret).
 export const Route = createFileRoute('/api/health')({
   server: {
     handlers: {

@@ -1,28 +1,7 @@
 import { fromBase64, randomBytes, toBase64, utf8 } from './bytes'
 
-/*
- * Account keys. Everything here runs in the browser (and in Node for tests and
- * the demo account); the server never sees a password, a recovery code or a
- * data key.
- *
- *  - Each account has a random 256-bit data key that encrypts everything on
- *    the device (./envelope.ts).
- *  - The password is stretched with PBKDF2-SHA256 (600 000 rounds, a random
- *    salt per account) and split with HKDF into two unrelated keys:
- *      auth key: sent to the server to sign in. The server stores only a slow
- *        hash of it, so its database can't be used to sign in or to recover
- *        the password without a full brute-force attack.
- *      wrap key: never leaves the browser. It encrypts the data key; that
- *        wrapped copy is what the server keeps, and it's useless without the
- *        password.
- *  - A recovery code (120 random bits) does the same job as the password, so a
- *    forgotten password doesn't lose the data. It's random enough to need no
- *    stretching.
- *  - Each signed-in device also keeps the data key wrapped by a per-session
- *    device key that only the server holds, so reloading the page doesn't ask
- *    for the password again, and signing out (or the session ending) leaves
- *    that copy unreadable.
- */
+// The password is stretched (PBKDF2) and split (HKDF) into an auth key, which the server stores
+// only as a slow hash, and a wrap key that never leaves the browser and encrypts the data key.
 
 /** OWASP's 2023 recommendation for PBKDF2-HMAC-SHA256. */
 export const PBKDF2_ITERATIONS = 600_000
@@ -73,8 +52,6 @@ export async function passwordKeys(password: string, kdf: KdfParams): Promise<Ac
   )
   return split(master, 'password')
 }
-
-/* ------------------------------------------------------------ recovery codes */
 
 // Crockford's base32: no I, L, O or U, so a code read aloud or retyped can't be misread.
 const BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -127,9 +104,6 @@ export async function recoveryKeys(code: string): Promise<AccountKeys> {
   return split(bytes, 'recovery')
 }
 
-/* ------------------------------------------------------------- the data key */
-
-/** A fresh data key for a new account. */
 export const newDataKey = () => randomBytes(32)
 
 export async function wrapKey(raw: Uint8Array<ArrayBuffer>, key: CryptoKey, purpose: WrapPurpose): Promise<WrappedKey> {

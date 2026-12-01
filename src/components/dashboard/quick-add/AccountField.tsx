@@ -1,0 +1,64 @@
+import { FieldError } from '~/components/ui/FieldError'
+import { Icon } from '~/components/ui/Icon'
+import { Segmented } from '~/components/ui/Segmented'
+import { MANUAL_ACCOUNT_LABEL } from '~/lib/spending/accounts'
+import { accountLabel } from './quick-add-flow'
+import { STEP_LABEL } from './step-classes'
+import type { StepProps } from './step-props'
+
+/** Paid with / into: a pill for two accounts, a list for more, a quiet line when there's no choice. */
+export function AccountField({
+  draft,
+  ctx,
+  update,
+  ids,
+  error,
+}: Pick<StepProps, 'draft' | 'ctx' | 'update' | 'ids'> & { error?: string }) {
+  const label = draft.kind === 'received' ? 'Into' : 'Paid with'
+  if (ctx.payable.length <= 1) {
+    const name = ctx.payable.length ? accountLabel(draft.accountId, ctx) : MANUAL_ACCOUNT_LABEL.toLowerCase()
+    return (
+      <p className="text-sm text-foreground-muted">
+        {label} {name}
+      </p>
+    )
+  }
+  if (ctx.payable.length === 2) {
+    return (
+      <div data-focus-key="account">
+        <Segmented
+          label={label}
+          value={draft.accountId}
+          onChange={(accountId) => update({ accountId })}
+          options={ctx.payable.map((a) => ({ value: a.id, label: a.name, detail: `·· ${a.mask}` }))}
+        />
+        <FieldError id={`${ids}-account-error`} message={error} />
+      </div>
+    )
+  }
+  return (
+    <fieldset data-focus-key="account">
+      <legend className={STEP_LABEL}>{label}</legend>
+      <div className="mt-1.5 flex flex-col gap-1.5">
+        {ctx.payable.map((a) => (
+          <label
+            key={a.id}
+            className="flex cursor-pointer items-center gap-3 rounded-control border border-border-light px-3.5 py-2 transition-colors hover:border-border-control has-[:checked]:border-accent has-[:checked]:bg-accent-bg has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus"
+          >
+            <input
+              type="radio"
+              name={`${ids}-account`}
+              className="sr-only"
+              checked={draft.accountId === a.id}
+              onChange={() => update({ accountId: a.id })}
+            />
+            <Icon name={a.kind === 'credit' ? 'debt' : 'bank'} className="size-4 shrink-0 text-foreground-secondary" />
+            <span className="min-w-0 flex-1 truncate text-md text-ink">{a.name}</span>
+            <span className="num shrink-0 text-sm text-foreground-muted">·· {a.mask}</span>
+          </label>
+        ))}
+      </div>
+      <FieldError id={`${ids}-account-error`} message={error} />
+    </fieldset>
+  )
+}

@@ -5,21 +5,11 @@ import { vaultDb } from '~/lib/vault-db'
 import { AI_DEFAULTS, newerAi, sameAi } from './mode'
 import { getAiChoices, replaceAiChoices } from './mode-store'
 
-/*
- * AI mode follows the account: the choices ride in the account's sealed
- * backup as the 'preferences' setting (src/lib/spending/backup.ts), so the
- * server keeps them without ever reading them. This device's copy
- * (./mode-store.ts) changes first and at once; the backup follows, and other
- * devices take it at their next catch-up with the backup (on opening the app,
- * on coming back to it, on "Sync now"). The demo account's stays on the device.
- *
- * Neither function ever rejects: the choice has already taken effect here,
- * so turning AI off never fails because the server can't be reached.
- */
+// Neither function rejects: the choice already took effect here, so turning AI off can't fail offline.
 
 const warn = (what: string, error: unknown) => console.warn(`[ai] ${what} the AI choice with the backup failed; this device’s stands`, error)
 
-/** Save this device's choices to the backup, unless the backup has newer ones, which are then taken here instead. */
+/** Unless the backup has newer choices, which are then taken here instead. */
 export async function pushAiChoices(userId: string): Promise<void> {
   try {
     let saved = getAiChoices(userId)
@@ -33,18 +23,13 @@ export async function pushAiChoices(userId: string): Promise<void> {
   }
 }
 
-/**
- * After a catch-up with the backup: take its choices if they're newer than
- * this device's (turning AI off here if they say so), or save this device's
- * if they're newer than the backup's (made while it was out of reach).
- */
+/** After a backup catch-up: take its choices if newer, or save this device's if they're newer. */
 export async function adoptAiChoices(userId: string): Promise<void> {
   try {
     const stored = (await vaultDb.getStoredSettings(userId)).preferences
     const mine = getAiChoices(userId)
     if (!stored) {
-      // Nothing in the backup yet. Choices carried over from before AI mode
-      // (never changed since, so changedAt 0) stay on this device only.
+      // Nothing backed up yet; carried-over choices (changedAt 0) stay on this device only.
       if (mine.changedAt > 0) await pushAiChoices(userId)
       return
     }

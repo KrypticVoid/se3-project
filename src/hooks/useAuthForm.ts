@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { z } from 'zod'
-import type { FieldErrors } from '~/lib/auth'
 import { ApiError } from '~/lib/api'
+import type { FieldErrors } from '~/lib/auth'
 
 type Options = {
-  /**
-   * Fields to check again when another one changes, once they've been filled
-   * in: `{ password: ['confirmPassword'] }`, so fixing the first password
-   * tells the person at once whether the retyped one still matches.
-   */
+  /** Fields re-checked when another changes, once filled in: `{ password: ['confirmPassword'] }`. */
   linked?: Record<string, string[]>
 }
 
@@ -16,34 +12,20 @@ type Values = Record<string, FormDataEntryValue>
 
 const valuesOf = (form: HTMLFormElement): Values => Object.fromEntries(new FormData(form))
 
-/**
- * Form state for the account forms (sign-in, sign-up, reset, profile).
- *
- * Errors come at a calm pace: a field is checked when the person leaves it
- * having typed something (tabbing past an empty one says nothing yet), and,
- * once it shows an error, again as they type, so the message goes the moment
- * it's fixed. Submitting checks everything and moves focus to the first field
- * that needs attention. The server's field errors go under their inputs while
- * the value they were about is still there; anything the form can't point at
- * becomes one form-level message. A second submit while one is under way is
- * ignored.
- *
- * Spread `formProps` on the <form>. Wrap the inputs in
- * `<fieldset disabled={pending}>` so nothing changes mid-request.
- */
+/** Account form state: a field is checked when left, then as it's fixed. Spread `formProps` on the <form>. */
 export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Promise<unknown>, { linked = {} }: Options = {}) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
-  /** The last failure's code ('email_taken', 'network_error'…), for a form that offers a way forward. */
+  // The last failure's code ('email_taken'…), for a form that offers a way forward.
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const formRef = useRef<HTMLFormElement | null>(null)
   const inFlight = useRef(false)
-  /** Fields the person has left with something in them: checked on every change from then on. */
+  // Fields left with something in them, checked on every change from then on.
   const touched = useRef(new Set<string>())
-  /** The server's word on a field, and the value it was about. It stands until that value changes. */
+  // The server's word on a field stands until the value it was about changes.
   const serverErrors = useRef(new Map<string, { value: FormDataEntryValue | undefined; messages: string[] }>())
-  /** A field to focus once the errors have rendered (and the fieldset is enabled again). */
+  // Focused once the errors have rendered and the fieldset is enabled again.
   const [focusRequest, setFocusRequest] = useState<{ name: string } | null>(null)
 
   useEffect(() => {
@@ -52,7 +34,6 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     if (control instanceof HTMLElement) control.focus()
   }, [focusRequest])
 
-  /** Every problem with the form as it is now: the schema's, then the server's that still apply. */
   function problems(form: HTMLFormElement): FieldErrors {
     const values = valuesOf(form)
     const parsed = schema.safeParse(values)
@@ -64,7 +45,6 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     return errors
   }
 
-  /** Re-check `names`, leaving every other field's message as it is. `keep` decides which are due. */
   function recheck(form: HTMLFormElement, names: string[], due: (name: string, current: FieldErrors) => boolean) {
     const now = problems(form)
     setFieldErrors((current) => {
@@ -87,7 +67,7 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
   function onBlur(event: FocusEvent<HTMLFormElement>) {
     const field = nameOf(event.target)
     if (!field || inFlight.current) return
-    // Leaving an empty field the person hasn't filled in yet: nothing to say until they submit.
+    // An empty field not yet filled in: nothing to say until they submit.
     if (!field.value && !touched.current.has(field.name)) return
     touched.current.add(field.name)
     const others = (linked[field.name] ?? []).filter((n) => touched.current.has(n))
@@ -104,7 +84,6 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     )
   }
 
-  /** Focus the first field (in the form's order) with something to fix. */
   function focusFirst(form: HTMLFormElement, errors: FieldErrors) {
     const first = Array.from(form.elements).find((el) => {
       const name = (el as HTMLInputElement).name
@@ -155,7 +134,7 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
         setFieldErrors(errors)
         focusFirst(form, errors)
       } else if (error instanceof ApiError && error.code === 'validation_error') {
-        // The server disliked something the form doesn't show (a key it made): nothing for the person to fix.
+        // The server disliked something the form doesn't show: nothing for the person to fix.
         setFormError('Something didn’t go through as expected. Please try again.')
       } else {
         setFormError(error instanceof Error && error.message ? error.message : 'Something went wrong. Please try again.')
@@ -166,7 +145,6 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     }
   }
 
-  /** First error for a field, for display under its input. */
   const errorFor = (field: string) => fieldErrors[field]?.[0]
 
   const formProps = {

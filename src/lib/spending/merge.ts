@@ -24,22 +24,16 @@ export type SettingValues = {
   goalLinks: GoalLinks
 }
 
-/** The most each list may hold (what its schema accepts), so a merge never makes a copy that won't open. */
-const MOST = { budgets: 60, goals: 30, manual: 20_000, statements: 500, hidden: 5000 } as const
+/** What each list's schema accepts, so a merge never makes a copy that won't open. */
+const LIST_LIMITS = { budgets: 60, goals: 30, manual: 20_000, statements: 500, hidden: 5000 } as const
 
-function byId<T extends { id: string }>(backup: T[], mine: T[], most: number): T[] {
+function mergeById<T extends { id: string }>(backup: T[], mine: T[], most: number): T[] {
   const ids = new Set(backup.map((x) => x.id))
   return [...backup, ...mine.filter((x) => !ids.has(x.id))].slice(0, most)
 }
 
-/**
- * Goal links carry no time, so "the newest wins" can't be told apart. The
- * backup's link wins for a transaction both copies link (each transaction
- * still points at one goal, so nothing counts twice), and links only one copy
- * has are kept, the backup's first, up to the limit. A link to a goal the
- * other device removed counts for nothing (buildDashboard skips links to goals
- * that don't exist) and is dropped the next time goals are removed.
- */
+// Links carry no time: the backup's wins for a transaction both copies link, and links only one
+// copy has are kept, the backup's first. A link to a removed goal counts for nothing.
 export function mergeGoalLinks(backup: GoalLinks, mine: GoalLinks): GoalLinks {
   const merged: GoalLinks = {}
   let count = 0
@@ -52,16 +46,8 @@ export function mergeGoalLinks(backup: GoalLinks, mine: GoalLinks): GoalLinks {
   return merged
 }
 
-/**
- * Join a copy changed on this device, which never reached the backup (saved
- * before backups existed, or while the backup had lost it), with the backup's:
- * everything in either, and the backup's version of anything both have.
- * Preferences are choices rather than lists: the one made last wins (off wins
- * a tie, see src/lib/ai/mode.ts). Goal links: see mergeGoalLinks.
- *
- * Ordinary changes never need this: they're saved from the version they were
- * made on, and made again on top of a newer one (./backup.ts).
- */
+// For a local copy that never reached the backup: keeps everything in either, and the backup's
+// version of anything both have. Preferences go to the choice made last (off wins a tie).
 export function mergeSetting<N extends BackedUpSetting>(name: N, backup: SettingValues[N], mine: SettingValues[N]): SettingValues[N] {
   if (name === 'overrides') return { ...(mine as Overrides), ...(backup as Overrides) } as SettingValues[N]
   if (name === 'goalLinks') return mergeGoalLinks(backup as GoalLinks, mine as GoalLinks) as SettingValues[N]
@@ -69,6 +55,6 @@ export function mergeSetting<N extends BackedUpSetting>(name: N, backup: Setting
     const [theirs, ours] = [backup as AccountPreferences, mine as AccountPreferences]
     return { ...ours, ...theirs, ai: newerAi(theirs.ai, ours.ai) } as SettingValues[N]
   }
-  const most = MOST[name as keyof typeof MOST]
-  return byId(backup as { id: string }[], mine as { id: string }[], most) as SettingValues[N]
+  const most = LIST_LIMITS[name as keyof typeof LIST_LIMITS]
+  return mergeById(backup as { id: string }[], mine as { id: string }[], most) as SettingValues[N]
 }

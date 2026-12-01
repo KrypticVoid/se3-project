@@ -1,5 +1,5 @@
-/** Form-level error message, announced to screen readers when it appears. */
-export default function FormAlert({ message }: { message: string | null }) {
+/** A form-level error, announced when it appears. */
+export function FormAlert({ message }: { message: string | null }) {
   return (
     <div role="alert" aria-live="assertive">
       {message && (

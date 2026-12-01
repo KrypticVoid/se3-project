@@ -1,9 +1,5 @@
 import { toIso } from '~/lib/dates'
 
-// Bank statement readers. CSV and OFX/QFX are parsed for real; they are the
-// formats South African banks export. Pure functions, shared by the mock
-// statement service and the tests.
-
 export type StatementRow = { date: string; description: string; amount: number }
 export type ParseResult = { rows: StatementRow[]; warnings: string[] }
 
@@ -38,10 +34,7 @@ export function parseStatementDate(raw: string): string | null {
   return toIso(date)
 }
 
-/**
- * Amounts as banks write them: "-1234.56", "1 234,56", "R1,234.56", "(250.00)",
- * "250.00 Dr", "250.00 CR". Returns cents, or null if it isn't a number.
- */
+/** Cents from "-1234.56", "1 234,56", "R1,234.56", "(250.00)" or "250.00 Dr"; null if not a number. */
 export function parseStatementAmount(raw: string): number | null {
   let text = raw.trim().replace(/^"|"$/g, '').replace(/ /g, ' ')
   if (!text) return null
@@ -179,7 +172,6 @@ export function parseOfxStatement(text: string): ParseResult {
   return { rows, warnings: warnings.slice(0, 10) }
 }
 
-/** Cleans a bank's description into something closer to a merchant name. */
 export function merchantFromDescription(description: string): string {
   const cleaned = description
     .replace(/\b(pos|card|purchase|debit order|eft|pmt|payment|tap to pay|online)\b/gi, ' ')

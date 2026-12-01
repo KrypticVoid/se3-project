@@ -35,7 +35,7 @@ menu), which turns all of them off at once:
 
 - **Ask ORORA** (`chat.server.ts`), the Ask page. The model gets tool definitions only
   (`src/lib/ai/tools.ts`); when it calls one, the browser answers from the data it has decrypted
-  (`src/components/ai/chat-tools.ts`), and that one short answer (totals, a category list, a few matching
+  (`src/hooks/useChatTools.ts`), and that one short answer (totals, a category list, a few matching
   transactions) goes to Anthropic. The conversation lives in the page's memory and ends on reload. The page
   says so under the composer.
 - **ORORA's read** (`ai-tasks.server.ts`, `/api/ai/read`), on the overview, only after the customer says yes
@@ -56,7 +56,8 @@ menu), which turns all of them off at once:
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. Columns added since the first release (`recovery_saved_at`, `started_at`) are added on start, once, with existing rows backfilled. The SQLite half is tested in `auth.test.ts`; the Postgres half in `store.postgres.test.ts`, which runs only with `ORORA_TEST_DATABASE_URL` set. |
-| `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account per 15 minutes (from any address), 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. |
+| `rate-limit.server.ts` | In-memory limits: 10 wrong passwords or recovery codes per account and address per 15 minutes (so one address can't lock anyone out elsewhere), 100 per account an hour from all addresses together, 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. An email without an account gets the same answers and limits; the shared demo account, whose password is public, is never locked. |
+| `body.server.ts` | Reads request bodies up to a byte limit, counting while reading, so a body sent without a length can't make the server hold more; API writes must say `application/json`. |
 | `keep-awake.server.ts` | On Render, visits the site's own public `/api/health` every 10 minutes so the free plan never puts it to sleep (about 730 of the 750 free hours a month). Started by the first request; `ORORA_KEEP_AWAKE=false` turns it off. |
 | `ai.server.ts` | What every AI request shares, with [TanStack AI](https://tanstack.com/ai) and its Anthropic adapter: a session, the `ask-orora` flag on for that account (403 otherwise) and `ANTHROPIC_API_KEY` (503 without); the model is `ORORA_AI_MODEL` (default `claude-opus-5-5`, low effort, Anthropic's refusal fallbacks on). Limits a day, counted per request to the model across all three features: 80 per account, 120 per address, and `ORORA_AI_DAILY_LIMIT` (600) for the whole server. |
 | `chat.server.ts` | `/api/chat` (served by `src/routes/api/chat.ts`), Ask ORORA. GET says whether a model is set up; POST runs one turn (at most 4 096 output tokens) and streams it as server-sent events. Conversations over 60 messages or 200 kB are turned away. Provider errors are logged here and reach the browser as a plain "failed". |
@@ -72,7 +73,7 @@ menu), which turns all of them off at once:
 
 Features can be switched on and off without a code change, for everyone or for some accounts. The flags and
 their defaults are in `src/lib/flags.ts`; the server decides with OpenFeature (`flags.server.ts`) and enforces
-the answer, and the browser asks `/api/flags` what to show (`src/hooks/useFlags.tsx`).
+the answer, and the browser asks `/api/flags` what to show (`src/components/app/FlagsProvider.tsx`).
 
 The rules live in [PostHog](https://posthog.com) (feature flags are free up to a million requests a month).
 In its dashboard a flag can be switched on for everyone, rolled out to a percentage of accounts (a steady share,
@@ -145,7 +146,7 @@ and could change, every other visitor's budgets). It can't be renamed, re-passwo
 
 ## Setting up a new account
 
-A new account goes through a short welcome once (`src/routes/dashboard/welcome.tsx`, steps chosen by
+A new account goes through a short welcome once (`src/components/onboarding/WelcomePage.tsx`, steps chosen by
 `src/lib/onboarding.ts`). Its progress is account metadata on the `users` row, never anything about money, and
 `publicUser` reports it as `user.setup = { recoverySaved, started }` (both always true for the demo account):
 
@@ -158,6 +159,13 @@ A new account goes through a short welcome once (`src/routes/dashboard/welcome.t
   transaction; Postgres holds a table lock so two instances can't both backfill), so nobody who signed up
   earlier is sent through the welcome. `store.postgres.test.ts` checks this against a real Postgres when
   `ORORA_TEST_DATABASE_URL` is set (it works in throwaway schemas of its own); `npm test` skips it otherwise.
+  Never point it at the live database. A throwaway local one:
+
+  ```sh
+  initdb -D /tmp/orora-pg -U orora --auth=trust
+  pg_ctl -D /tmp/orora-pg -o "-p 55432 -k ''" -l /tmp/orora-pg.log start
+  ORORA_TEST_DATABASE_URL=postgres://orora@127.0.0.1:55432/postgres npm test
+  ```
 - **Which way the person started** (a bank, a statement or nothing yet) never reaches this server. With analytics
   consent, PostHog hears that choice and nothing more (`onboarding_started`), and that the code was kept
   (`onboarding_recovery_saved`).
@@ -215,8 +223,9 @@ buffers the stream, the page checks once a minute instead, and on every return t
   decrypted while it's open. The CSP and React's escaping make injection hard; nothing can make it harmless.
 - Someone with this device's files **and** a session that hasn't ended can unlock it, like any signed-in web app.
 - Rate limits live in this process's memory: right for one server (the free plan), but several servers would
-  need shared limits (Redis, or the proxy). Per-address limits trust the proxy's `CF-Connecting-IP` /
-  `X-Forwarded-For`.
+  need shared limits (Redis, or the proxy). Per-address limits read the proxy's `CF-Connecting-IP` /
+  `X-Forwarded-For` only on Render or with `ORORA_TRUST_PROXY=true`; elsewhere they use the connection's address.
+  Each account's backup is capped at 8 MB, and each address may save 64 MB of backups a day.
 - The session hub is in this process's memory too. With several servers, a device connected to another one would
   only hear that its session ended at its stream's next database check (within 2 minutes) or its next request;
   Postgres `LISTEN/NOTIFY` would make it instant. A restart forgets the reasons, so a device that was away then

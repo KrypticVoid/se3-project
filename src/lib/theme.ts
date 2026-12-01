@@ -1,7 +1,3 @@
-// Light / dark theme. The preference ('light', 'dark' or 'system') is kept in
-// localStorage; the resolved theme is stamped on <html data-theme> by an inline
-// script before first paint, so there's no flash of the wrong theme.
-
 export type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'system'
 
@@ -9,7 +5,7 @@ export const THEME_KEY = 'orora.theme'
 
 const THEME_COLORS: Record<Theme, string> = { light: '#ffffff', dark: '#131a30' }
 
-/** Runs in <head> before the body paints. Keep it tiny and dependency-free. */
+/** Runs in <head> before first paint, so the wrong theme never flashes. Keep it tiny. */
 export const themeInitScript = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var t=d?'dark':'light';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name=theme-color]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}m.setAttribute('content',t==='dark'?'${THEME_COLORS.dark}':'${THEME_COLORS.light}')}catch(e){document.documentElement.dataset.theme='light'}})()`
 
 const listeners = new Set<() => void>()
@@ -54,7 +50,6 @@ export function getThemePreference(): ThemePreference {
   return readPreference()
 }
 
-/** Pick light, dark, or follow the OS. */
 export function setThemePreference(preference: ThemePreference) {
   try {
     if (preference === 'system') localStorage.removeItem(THEME_KEY)

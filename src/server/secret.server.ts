@@ -1,22 +1,12 @@
 import '@tanstack/react-start/server-only'
 import { createHash, createHmac } from 'node:crypto'
 
-/*
- * The server secret: a pepper for the stored password and recovery-code hashes,
- * so a copy of the accounts database alone can't be used to test guesses.
- * It never touches customer data, which the server can't read at all.
- *
- *  - ORORA_VAULT_SECRET is the current secret; ORORA_VAULT_PREVIOUS_SECRETS
- *    (comma-separated) still verify hashes made with older ones, and those are
- *    re-made with the current secret at the next sign-in. Each hash names the
- *    secret it used (a short fingerprint).
- *  - Changing ORORA_VAULT_SECRET in place, without listing the old one as a
- *    previous secret, makes every existing password stop working.
- */
+// A pepper for the stored password and recovery-code hashes, so a stolen accounts database alone
+// can't test guesses. ORORA_VAULT_PREVIOUS_SECRETS still verify, and are rehashed at sign-in.
 
 const MIN_SECRET_LENGTH = 32
 
-/** Development fallback so `pnpm dev` works without setup. Never used in production builds. */
+/** Lets `pnpm dev` run without setup; never used in production. */
 const DEV_SECRET = 'orora-dev-vault-secret-not-for-production-use-0001'
 
 export class SecretConfigError extends Error {
@@ -41,11 +31,11 @@ function validSecret(value: string | undefined, name: string): string {
 }
 
 let warned = false
-let keyring: { current: Secret; all: Secret[] } | null = null
+let cachedSecrets: { current: Secret; all: Secret[] } | null = null
 
-/** Reads and checks the secrets once. Throws SecretConfigError when they're missing or unsafe. */
+/** Read once; throws SecretConfigError when missing or unsafe. */
 export function secrets() {
-  if (keyring) return keyring
+  if (cachedSecrets) return cachedSecrets
   let current: string
   const configured = process.env.ORORA_VAULT_SECRET
   if (!configured && process.env.NODE_ENV !== 'production') {
@@ -63,11 +53,11 @@ export function secrets() {
     .filter(Boolean)
     .map((s) => validSecret(s, 'ORORA_VAULT_PREVIOUS_SECRETS'))
   const all = [current, ...previous].map((value) => ({ id: fingerprint(value), value: Buffer.from(value, 'utf8') }))
-  keyring = { current: all[0]!, all }
-  return keyring
+  cachedSecrets = { current: all[0]!, all }
+  return cachedSecrets
 }
 
-/** For the health check: is the secret usable, and if not, why not (never the secret itself). */
+/** For the health check; the reason never includes the secret. */
 export function secretStatus(): { ok: true } | { ok: false; reason: string } {
   try {
     secrets()
@@ -77,10 +67,9 @@ export function secretStatus(): { ok: true } | { ok: false; reason: string } {
   }
 }
 
-/** A keyed hash of `value` under the current secret, for values that must look random but stay stable. */
+/** Under the current secret, for values that must look random but stay stable. */
 export const keyedHash = (value: string) => createHmac('sha256', secrets().current.value).update(value).digest()
 
-/** Tests only: forget the cached secrets so changed environment variables are read again. */
 export function resetSecretsForTests() {
-  keyring = null
+  cachedSecrets = null
 }

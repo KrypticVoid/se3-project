@@ -1,21 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 
-/**
- * Keeps a full-height phone sheet above the on-screen keyboard.
- *
- * iOS Safari doesn't shrink the layout (or `100dvh`) when the keyboard opens:
- * it overlays the page and may pan the visual viewport instead, so a sheet's
- * footer (Back / Next) ends up behind the keys, and the iOS decimal pad has no
- * return key to fall back on. This mirrors the visible area onto the element
- * as two CSS variables, updated as the keyboard comes and goes:
- *
- * - `--vvh`  the visible height, to size the sheet;
- * - `--kb`   how much of the layout viewport's bottom is hidden (keyboard plus
- *            any pan), to lift the sheet clear of it.
- *
- * Android Chrome resizes the page itself (the viewport meta asks for
- * `interactive-widget=resizes-content`), and there `--kb` stays 0.
- */
+/** Sets --vvh and --kb on a full-height sheet, as iOS overlays the keyboard without shrinking 100dvh. */
 export function useKeyboardInset(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const element = ref.current

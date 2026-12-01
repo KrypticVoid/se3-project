@@ -30,16 +30,11 @@ import {
   verifyKey,
   type ActiveSession,
 } from './auth.server'
-import { clientIp, limiter, RULES } from './rate-limit.server'
+import { readBody, saysJson } from './body.server'
+import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
 import { keyedHash } from './secret.server'
 import { announceEnded, endedMessage, endedReason, openSessionStream } from './session-events.server'
 import { accountStore, type AccountStore, type UserRecord } from './store.server'
-
-/*
- * /api/auth/*: accounts and sessions. The browser proves passwords and
- * recovery codes with keys derived from them (src/lib/crypto/keys.ts); this
- * side never sees either, nor the data key, only copies of it wrapped by them.
- */
 
 const MAX_BODY_BYTES = 16 * 1024
 
@@ -75,12 +70,11 @@ function tooMany(seconds: number) {
   )
 }
 
-/** Parse and validate a JSON body, or the response to send instead. */
+/** The parsed body, or the response to send instead. */
 async function read<T>(request: Request, schema: z.ZodType<T>): Promise<{ data: T } | { response: Response }> {
-  const length = Number(request.headers.get('content-length') ?? 0)
-  if (length > MAX_BODY_BYTES) return { response: fail(413, 'too_large', 'That request is too large.') }
-  const text = await request.text()
-  if (text.length > MAX_BODY_BYTES) return { response: fail(413, 'too_large', 'That request is too large.') }
+  if (!saysJson(request)) return { response: fail(415, 'unsupported_type', 'That request wasn’t valid.') }
+  const text = await readBody(request, MAX_BODY_BYTES)
+  if (text === null) return { response: fail(413, 'too_large', 'That request is too large.') }
   let body: unknown
   try {
     body = JSON.parse(text)
@@ -108,10 +102,7 @@ const publicUser = (u: UserRecord): User => ({
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
-/**
- * Made-up PBKDF2 settings for an email with no account: the same every time and
- * shaped like real ones, so asking doesn't reveal which emails have accounts.
- */
+/** For an email with no account: stable and real-looking, so asking reveals nothing. */
 const fakeKdf = (email: string) => ({
   salt: keyedHash(`kdf-salt|${email}`).subarray(0, 16).toString('base64'),
   iterations: PBKDF2_ITERATIONS,
@@ -121,7 +112,7 @@ const fakeKdf = (email: string) => ({
 
 let ready: Promise<AccountStore> | null = null
 
-/** The accounts database, with the demo account created on first use (unless ORORA_DEMO_ACCOUNT=false). */
+/** Creates the demo account on first use, unless ORORA_DEMO_ACCOUNT=false. */
 export function store(): Promise<AccountStore> {
   ready ??= accountStore()
     .then(async (s) => {
@@ -135,12 +126,8 @@ export function store(): Promise<AccountStore> {
   return ready
 }
 
-/**
- * The demo account is made like any other, from its public password. Nobody is
- * given its recovery code. If the server secret was replaced (not rotated), its
- * hash can never match again, so it's made afresh; demo data on devices then
- * syncs again from the mock bank.
- */
+// Made from its public password; nobody gets its recovery code. If the server secret was replaced
+// (not rotated) its hash can never match again, so it's made afresh.
 async function ensureDemoAccount(s: AccountStore) {
   const existing = await s.userByEmail(DEMO_CREDENTIALS.email)
   if (existing && knowsSecretOf(existing.authHash)) return
@@ -177,20 +164,43 @@ function sweepExpired(s: AccountStore, now: number) {
 
 type Context = { request: Request; s: AccountStore; ip: string }
 
-/**
- * Checks a key against a stored hash, counting failures against the account.
- * Returns null when it matches, or the response to send.
- */
+// Failures count per account and address, and per account from every address (a higher limit).
+const failureLimits = (ctx: Context, account: string): [string, Rule][] => [
+  [`fail|${account}|${ctx.ip}`, RULES.accountAddressFailures],
+  [`fail|${account}`, RULES.accountFailures],
+]
+
+const blockedBy = (limits: [string, Rule][]) => {
+  for (const [name, rule] of limits) {
+    const wait = limiter.blocked(name, rule)
+    if (wait) return wait
+  }
+  return null
+}
+
+/** Answered exactly as a wrong key would be, same time and limits, so replies reveal no emails. */
+async function noSuchAccount(ctx: Context, email: string, wrong: () => Response) {
+  const limits = failureLimits(ctx, email)
+  const wait = blockedBy(limits)
+  if (wait) return tooMany(wait)
+  await burn()
+  for (const [name, rule] of limits) limiter.fail(name, rule)
+  return wrong()
+}
+
+/** Null when the key matches, else the response to send. Failures count against the account. */
 async function prove(ctx: Context, user: UserRecord, key: string, stored: string, wrong: () => Response) {
-  const accountKey = `fail|${user.id}`
-  const wait = limiter.blocked(accountKey, RULES.accountFailures)
+  // The demo's password is public: nothing to guess, and a lock would shut every visitor out.
+  const limits = user.demo ? [] : failureLimits(ctx, user.id)
+  const wait = blockedBy(limits)
   if (wait) return tooMany(wait)
   const { ok, stale } = await verifyKey(key, stored)
   if (!ok) {
-    limiter.fail(accountKey, RULES.accountFailures)
+    for (const [name, rule] of limits) limiter.fail(name, rule)
     return wrong()
   }
-  limiter.clear(accountKey)
+  // Only this address's count: clearing the account's would give spread-out guessing a fresh start.
+  if (limits[0]) limiter.clear(limits[0][0])
   // Made with a previous server secret: re-make it with the current one while we have the key.
   if (stale) await ctx.s.updateUser(user.id, stored === user.authHash ? { authHash: await hashKey(key) } : { recoveryHash: await hashKey(key) })
   return null
@@ -254,11 +264,9 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, loginRequestSchema)
     if ('response' in input) return input.response
-    const user = await ctx.s.userByEmail(normalizeEmail(input.data.email))
-    if (!user) {
-      await burn()
-      return invalidCredentials()
-    }
+    const email = normalizeEmail(input.data.email)
+    const user = await ctx.s.userByEmail(email)
+    if (!user) return noSuchAccount(ctx, email, invalidCredentials)
     const refused = await prove(ctx, user, input.data.authKey, user.authHash, invalidCredentials)
     if (refused) return refused
     return signedIn(ctx, user, 200, { passwordKey: user.passwordKey })
@@ -266,9 +274,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
 
   async 'POST logout'(ctx) {
     const active = await currentSession(ctx.s, ctx.request)
-    // ?ended=1: a tab letting go of a cookie whose session already ended. If the
-    // cookie now belongs to a live session (another tab just signed in, or reset
-    // the password), it isn't this tab's to end: leave it alone.
+    // ?ended=1 drops a dead cookie, but never ends a session another tab has since started.
     if (new URL(ctx.request.url).searchParams.get('ended') === '1') return active ? empty() : empty(clearedCookie(ctx.request))
     if (active) {
       await ctx.s.deleteSession(active.session.tokenHash)
@@ -283,11 +289,9 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     if (wait) return tooMany(wait)
     const input = await read(ctx.request, recoveryStartSchema)
     if ('response' in input) return input.response
-    const user = await ctx.s.userByEmail(normalizeEmail(input.data.email))
-    if (!user) {
-      await burn()
-      return wrongCode()
-    }
+    const email = normalizeEmail(input.data.email)
+    const user = await ctx.s.userByEmail(email)
+    if (!user) return noSuchAccount(ctx, email, wrongCode)
     const refused = await prove(ctx, user, input.data.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
     return json({ recoveryKey: user.recoveryKey })
@@ -299,11 +303,9 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     const input = await read(ctx.request, recoveryFinishSchema)
     if ('response' in input) return input.response
     const d = input.data
-    const user = await ctx.s.userByEmail(normalizeEmail(d.email))
-    if (!user) {
-      await burn()
-      return wrongCode()
-    }
+    const email = normalizeEmail(d.email)
+    const user = await ctx.s.userByEmail(email)
+    if (!user) return noSuchAccount(ctx, email, wrongCode)
     const refused = await prove(ctx, user, d.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
     // A used recovery code is replaced, and every device has to sign in again.
@@ -324,22 +326,17 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
   },
 }
 
-/** Routes that need a signed-in session. */
 const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Promise<Response>> = {
   async 'GET me'(_ctx, { user, session }) {
     return json({ user: publicUser(user), deviceKey: session.deviceKey })
   },
 
-  /** A cheap "am I still signed in?" for a device coming back to the app; unlike /me it hands out no device key. */
+  /** A cheap check for a returning device; unlike /me it hands out no device key. */
   async 'GET session'() {
     return json({ ok: true })
   },
 
-  /**
-   * The browser's one quiet stream that says when this session ends
-   * (src/server/session-events.server.ts). The shared demo account can never
-   * be signed out from elsewhere, so it gets no stream (204).
-   */
+  /** The tab's quiet session-ended stream. The demo can't be signed out elsewhere, so it gets 204. */
   async 'GET events'(ctx, active) {
     if (active.user.demo) return empty()
     return openSessionStream(ctx.s, active, ctx.request)
@@ -404,11 +401,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     return json({ user: publicUser({ ...user, ...changes }) })
   },
 
-  /**
-   * One step of setting up (src/lib/auth.ts setupRequestSchema). Only account
-   * metadata changes here: when the code was confirmed, when the welcome ended.
-   * The demo account is always set up, so it's answered as it is.
-   */
+  /** Only account metadata changes here. The demo account is always set up, so it's answered as is. */
   async 'POST setup'(ctx, { user }) {
     const input = await read(ctx.request, setupRequestSchema)
     if ('response' in input) return input.response
@@ -446,11 +439,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
   },
 }
 
-/** Entry point for the /api/auth/$ server route. */
-/**
- * What an open tab asks by itself to learn it's still signed in: the stream and
- * the quick check. They have their own rate budget and never slide the session.
- */
+/** A tab's own background checks: their own rate budget, and they never slide the session. */
 const WATCH_ROUTES = new Set(['GET events', 'GET session'])
 
 export async function handleAuth(request: Request, path: string): Promise<Response> {

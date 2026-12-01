@@ -10,11 +10,9 @@ import { DEFAULT_FLAGS } from '~/lib/flags'
 import { handleAuth, store } from './auth-api.server'
 import { closeFlags, configureFlags, evaluateFlags, flagStatus, handleFlags, parseFlagRules } from './flags.server'
 
-// Feature flags through OpenFeature: PostHog's rules (served here by a stand-in
-// for PostHog that records every request), the ORORA_FLAGS fallback, and what
-// /api/flags tells a browser.
 const dir = mkdtempSync(join(tmpdir(), 'orora-flags-'))
 process.env.ORORA_DATA_DIR = dir
+process.env.ORORA_TRUST_PROXY = 'true'
 process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 
 /** What the stand-in PostHog serves at /flags/definitions, and every request it got. */

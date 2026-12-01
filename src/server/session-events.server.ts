@@ -3,22 +3,8 @@ import type { SignOutReason } from '~/lib/auth'
 import type { ActiveSession } from './auth.server'
 import type { AccountStore } from './store.server'
 
-/*
- * Telling a device at once that its session ended.
- *
- * Every guarded request already re-checks the database, so a revoked session
- * can't do anything new. But a device that's open keeps its unlocked key and
- * decrypted dashboard until it next asks. So each signed-in browser holds one
- * quiet stream open (GET /api/auth/events, server-sent events; one tab per
- * browser leads, src/lib/session-watch.ts), and the handlers that delete
- * sessions announce exactly which ones ended, and why. The browser then drops
- * its keys and lands on the sign-in page.
- *
- * The hub lives in this process's memory: right for one server (the free plan
- * runs one). With several, a device on another instance would still learn
- * within RECHECK_MS, when its stream checks the database; Postgres
- * LISTEN/NOTIFY would make that instant.
- */
+// An open device keeps its unlocked key until it next asks, so each browser holds one quiet stream
+// and handlers that delete sessions announce which ended. In memory: right for one server.
 
 type Watcher = {
   userId: string
@@ -37,7 +23,6 @@ const MAX_REMEMBERED = 20_000
 const byToken = new Map<string, Watcher[]>()
 const recentlyEnded = new Map<string, { reason: SignOutReason; at: number }>()
 
-/** Follow one session. Returns the way to stop following it. */
 export function watch(tokenHash: string, watcher: Watcher): () => void {
   const list = byToken.get(tokenHash) ?? []
   list.push(watcher)
@@ -65,7 +50,7 @@ function remember(tokenHash: string, reason: SignOutReason, now: number) {
   }
 }
 
-/** These sessions just ended: tell the devices holding them, and remember why for their next request. */
+/** Tells the devices holding them, and remembers why for their next request. */
 export function announceEnded(tokenHashes: readonly string[], reason: SignOutReason, now = Date.now()) {
   for (const hash of tokenHashes) {
     remember(hash, reason, now)
@@ -73,7 +58,7 @@ export function announceEnded(tokenHashes: readonly string[], reason: SignOutRea
   }
 }
 
-/** Why a session ended, if it did in the last day (and this process saw it). */
+/** If it ended in the last day and this process saw it. */
 export function endedReason(tokenHash: string | null, now = Date.now()): SignOutReason | null {
   if (!tokenHash) return null
   const entry = recentlyEnded.get(tokenHash)
@@ -115,7 +100,6 @@ export function closeAllStreams() {
   for (const list of [...byToken.values()]) for (const watcher of [...list]) watcher.end()
 }
 
-/** Tests only: forget every remembered reason. */
 export function resetSessionEventsForTests() {
   closeAllStreams()
   recentlyEnded.clear()
@@ -126,7 +110,7 @@ export function resetSessionEventsForTests() {
 export type StreamTiming = {
   /** A comment line this often, so proxies (Cloudflare drops idle ones at ~100 s) keep it open. */
   heartbeatMs: number
-  /** Check the database this often, in case an ending wasn't announced here (expiry, another instance). */
+  /** In case an ending wasn't announced here (expiry, another instance). */
   recheckMs: number
   /** Close after this long without a reason; the browser reconnects. Bounds forgotten connections. */
   maxAgeMs: number
@@ -135,12 +119,8 @@ export type StreamTiming = {
 export const STREAM_TIMING: StreamTiming = { heartbeatMs: 25_000, recheckMs: 120_000, maxAgeMs: 30 * 60_000 }
 
 let closesOnShutdown = false
-/**
- * The production server (srvx) closes gracefully on SIGTERM, waiting up to 5 s
- * for open responses. Closing the streams at once lets a deploy go through
- * without that wait. Only added when something else already handles the
- * signal, so this never changes whether the process exits.
- */
+// srvx waits up to 5 s for open responses on SIGTERM; closing streams at once spares a deploy that
+// wait. Only added when something else handles the signal, so it never changes whether we exit.
 function closeOnShutdown() {
   if (closesOnShutdown || typeof process === 'undefined' || !process.listenerCount) return
   closesOnShutdown = true
@@ -158,16 +138,7 @@ function busy() {
   )
 }
 
-/**
- * The text/event-stream for one signed-in browser:
- *
- *   retry: 5000 / event: ready / data: {}     at once (flushes headers; proves nothing buffers it)
- *   : ping                                    every heartbeatMs
- *   event: ended / data: {"reason":"…"}       when the session ends, then the server closes
- *
- * It closes without a reason after maxAgeMs, on server shutdown, or when the
- * browser goes away.
- */
+/** Closes without a reason after maxAgeMs, on shutdown, or when the browser goes away. */
 export function openSessionStream(s: AccountStore, active: ActiveSession, request: Request, timing: Partial<StreamTiming> = {}): Response {
   const { heartbeatMs, recheckMs, maxAgeMs } = { ...STREAM_TIMING, ...timing }
   if (watcherCount() >= MAX_STREAMS) return busy()
@@ -219,6 +190,7 @@ export function openSessionStream(s: AccountStore, active: ActiveSession, reques
         timers.push(timer)
       }
 
+      // At once: flushes the headers and proves nothing buffers the stream.
       send('retry: 5000\nevent: ready\ndata: {}\n\n')
       unwatch = watch(hash, { userId: active.user.id, end: finish })
       request.signal.addEventListener('abort', stop, { once: true })

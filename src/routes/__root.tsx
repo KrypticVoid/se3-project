@@ -1,29 +1,16 @@
 /// <reference types="vite/client" />
-import type { ReactNode } from 'react'
-import {
-  createRootRoute,
-  HeadContent,
-  Link,
-  Outlet,
-  Scripts,
-  useLocation,
-  useRouter,
-  type ErrorComponentProps,
-} from '@tanstack/react-router'
+import { createRootRoute } from '@tanstack/react-router'
+import { NotFound } from '~/components/app/NotFound'
+import { RootDocument } from '~/components/app/RootDocument'
+import { RootError } from '~/components/app/RootError'
+import { RootLayout } from '~/components/app/RootLayout'
 import appCss from '~/styles/app.css?url'
-import Header from '~/components/ui/Header'
-import { AnalyticsConsent } from '~/components/app/AnalyticsConsent'
-import { SiteFooter } from '~/components/app/SiteFooter'
-import Illustration from '~/components/ui/Illustration'
-import { themeInitScript } from '~/lib/theme'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      // resizes-content: Android Chrome shrinks the page for the on-screen keyboard, so sheets keep their footer in view.
-      // viewport-fit=cover: the frame reaches under the notch and the home indicator, and pads itself clear of them
-      // with env(safe-area-inset-*) (the masthead, the bottom bar, sheets, toasts).
+      // resizes-content keeps sheet footers above Android's keyboard; viewport-fit=cover reaches the notch.
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
       { name: 'color-scheme', content: 'light dark' },
       { title: 'ORORA Bank — Spending insights' },
@@ -33,7 +20,7 @@ export const Route = createRootRoute({
       },
     ],
     links: [
-      // Preload the latin DM Sans subset: it renders the header wordmark and most UI text.
+      // The latin DM Sans subset renders the header wordmark and most UI text.
       { rel: 'preload', href: '/fonts/dm-sans-normal-latin.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: appCss },
       // sizes="32x32" on the PNG lets browsers that support SVG favicons prefer the SVG.
@@ -43,84 +30,8 @@ export const Route = createRootRoute({
       { rel: 'manifest', href: '/site.webmanifest' },
     ],
   }),
-
   shellComponent: RootDocument,
   component: RootLayout,
   notFoundComponent: NotFound,
   errorComponent: RootError,
 })
-
-function RootError({ reset }: ErrorComponentProps) {
-  const router = useRouter()
-  return (
-    <div role="alert" className="mx-auto flex h-dvh w-full max-w-6xl flex-col justify-center px-4 sm:px-6">
-      <Illustration name="compass" className="mb-2 -ml-4 w-36" />
-      <h1 className="font-display text-3xl font-bold text-ink">Something went wrong</h1>
-      <p className="mt-2 text-foreground-secondary">This page hit an error. Please try again.</p>
-      <button
-        type="button"
-        className="btn btn-primary mt-6 self-start px-5"
-        onClick={() => {
-          reset()
-          void router.invalidate()
-        }}
-      >
-        Try again
-      </button>
-    </div>
-  )
-}
-
-function RootLayout() {
-  const { pathname } = useLocation()
-  // The signed-in app brings its own shell (masthead and, on phones, a bottom bar).
-  if (pathname.startsWith('/dashboard')) return <Outlet />
-  return (
-    // Exactly one viewport tall: pages fit inside <main>, and only inner panels scroll. The aurora
-    // reaches under the notch and the home indicator (viewport-fit=cover); the content stays clear of them.
-    <div className="aurora safe-x grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <a href="#main" className="skip-link">
-        Skip to main content
-      </a>
-      <Header />
-      {/* relative: absolutely positioned descendants stay inside the clipped area, so the document can't grow. */}
-      <main id="main" className="relative min-h-0 min-w-0 overflow-hidden">
-        <Outlet />
-      </main>
-      {/* Same width as the public header, so the two line up. */}
-      <SiteFooter frame="max-w-7xl px-3 sm:px-5 lg:px-6" />
-    </div>
-  )
-}
-
-function NotFound() {
-  return (
-    <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center px-4 sm:px-6">
-      <Illustration name="compass" className="mb-2 -ml-4 w-36" />
-      <h1 className="font-display text-3xl font-bold text-ink">Page not found</h1>
-      <p className="mt-2 text-foreground-secondary">The page you're looking for doesn't exist or has moved.</p>
-      <Link to="/" className="btn btn-primary mt-6 self-start px-5">
-        Back to home
-      </Link>
-    </div>
-  )
-}
-
-function RootDocument({ children }: { children: ReactNode }) {
-  const nonce = useRouter().options.ssr?.nonce
-  return (
-    // The theme script sets data-theme before React hydrates, so the attribute differs by design.
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        {/* The theme script also adds the theme-color meta, so it matches the chosen theme from the first paint. */}
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <AnalyticsConsent />
-        <Scripts />
-      </body>
-    </html>
-  )
-}

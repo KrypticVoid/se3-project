@@ -14,10 +14,6 @@ import {
 import { formatMoney, formatMoneyWholeOrCents, roundCents, roundDownCents } from '~/lib/money'
 import type { BudgetRow, Dashboard, GoalRow } from './insights'
 
-// Budgets and goals in plain words, for the Budgets & goals page and the
-// overview. Pure, so every state can be tested. No percentages anywhere: the
-// owner asked for words and amounts, not meters.
-
 /** Only "over" and "warn" are coloured; everything else reads quietly. */
 export type Tone = 'over' | 'warn' | 'quiet'
 
@@ -56,14 +52,10 @@ function perDayLine(row: BudgetRow) {
   return `About ${perDay(row.perDay ?? 0)} a day for ${plural(days, 'day')}.`
 }
 
-/** "R 4 764,32 of R 4 900,00 spent", to the cent like a bank, so the amounts are always on screen, touch included. */
+/** "R 4 764,32 of R 4 900,00 spent": to the cent, like a bank. */
 export const budgetAmounts = (row: BudgetRow) => `${formatMoney(row.spent)} of ${formatMoney(row.limit)} spent`
 
-/**
- * How a budget is going, in words. The states, first match wins: not started,
- * over, ended, heading over at this pace, tight, regular payments only,
- * untouched, and fine.
- */
+/** First match wins: not started, over, ended, heading over, tight, regular only, untouched, fine. */
 export function budgetWords(row: BudgetRow): Words {
   const left = money(Math.max(0, row.remaining))
   const monthly = row.budget.period.kind === 'monthly'
@@ -141,10 +133,7 @@ export function budgetWords(row: BudgetRow): Words {
   return { word: `${left} left`, tone: 'quiet', hero: `${left} left`, line: perDayLine(row) }
 }
 
-/**
- * Where a budget's window sits: "November, 11 days left", "20 Nov – 10 Dec 2026".
- * Days left count today, as the per-day amount does, so the two always agree.
- */
+/** "November, 11 days left". Days left include today, as the per-day amount does, so the two agree. */
 export function budgetPeriod(row: BudgetRow) {
   const range = `${formatDay(row.window.from)} – ${formatDayYear(row.window.to)}`
   if (row.phase !== 'active') return range
@@ -160,12 +149,8 @@ export function budgetPlaces(row: BudgetRow) {
 /** The month's budgets as one sentence, with at most one quieter line under it. */
 export type Sentence = { text: string; note: string | null }
 
-/**
- * The page's verdict in one sentence. Its totals cover the monthly category
- * budgets only: a budget without a category (say, Date nights) counts
- * purchases that are also in a category budget, and adding both would count
- * that money twice.
- */
+// Totals cover the monthly category budgets only: an uncategorised budget's purchases are also in
+// a category budget, so adding both would count that money twice.
 export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence {
   const b = d.budgets
   const month = formatMonthName(b.month)
@@ -258,18 +243,14 @@ export function goalHero(row: GoalRow) {
   return saving ? `${money(row.remaining)} to go` : `${money(row.current)} still owed`
 }
 
-/** "R 8 000,00 of R 30 000,00 saved", "R 4 000,00 of R 18 000,00 paid off": to the cent, like a bank. */
+/** "R 8 000,00 of R 30 000,00 saved": to the cent, like a bank. */
 export function goalAmounts(row: GoalRow) {
   return row.goal.kind === 'save'
     ? `${formatMoney(row.current)} of ${formatMoney(row.goal.target)} saved`
     : `${formatMoney(Math.max(0, row.goal.target - row.current))} of ${formatMoney(row.goal.target)} paid off`
 }
 
-/**
- * How a goal is going, in words: reached, early, on time, late at this pace,
- * past its date, just started, or not moving, with when it gets there at the
- * pace of the last three months.
- */
+/** Reached, early, on time, late at this pace, past its date, just started or not moving. */
 export function goalWords(row: GoalRow, asOf: IsoDate): Words {
   const { goal } = row
   const saving = goal.kind === 'save'
@@ -371,11 +352,7 @@ export type PlanGroup<T> = { id: 'look' | 'track' | 'dated' | 'saving' | 'paying
 
 const ATTENTION = { over: 0, near: 1, ok: 2 } as const
 
-/**
- * Budgets in the order a person would look at them: those that need a look
- * (over, heading over, tight), the monthly ones on track, trips and one-offs
- * (dated, still to come or running fine), and finished ones, folded away.
- */
+/** Needs a look (over, heading over, tight), then monthly on track, then dated ones, then finished. */
 export function budgetGroups(rows: BudgetRow[]): PlanGroup<BudgetRow>[] {
   const active = rows.filter((r) => r.phase === 'active')
   const look = active
@@ -426,23 +403,16 @@ export type BudgetSeries = {
   /** What each step added, and how many purchases made it. */
   added: number[]
   counts: number[]
-  /** An even pace from nothing to the limit across the window: where spending "should" be by each step. */
+  /** An even pace from nothing to the limit: where spending "should" be by each step. */
   even: number[]
-  /**
-   * Where the day-to-day pace leads: null before today's step, today's total at
-   * it, then onwards to the window's end. Null when there's nothing to project
-   * (not running, the last day, under three days in, or only regular payments).
-   */
+  /** Null before today's step, today's total at it, then onwards; all null with nothing to project. */
   projection: (number | null)[] | null
 }
 
 /** Windows longer than this are drawn a week at a time, so their date labels have room. */
 const DAILY_UP_TO = 35
 
-/**
- * A budget's window step by step for its pace chart: what's been spent so far,
- * an even pace to the limit to measure it against, and where it's heading.
- */
+/** A budget's window step by step, for its pace chart. */
 export function budgetSeries(row: BudgetRow): BudgetSeries {
   const { from, to } = row.window
   const n = row.windowDays
@@ -486,7 +456,17 @@ export function budgetSeries(row: BudgetRow): BudgetSeries {
     values.push(lastKnown !== null && step.from <= lastKnown ? running : null)
   }
 
-  const even = steps.map((step) => roundCents((row.limit * daysBetween(from, step.to)) / n))
+  // Regular payments count on the day they went through and only the rest of the limit is spread
+  // evenly, so rent paid on the 1st sits on the line instead of towering over it.
+  let fixedSoFar = 0
+  const fixedBy = steps.map((step) => {
+    const first = daysBetween(from, step.from) - 1
+    const last = daysBetween(from, step.to) - 1
+    for (let i = first; i <= last && i < known; i++) fixedSoFar += row.days[i]!.fixed
+    return fixedSoFar
+  })
+  const spread = Math.max(0, row.limit - fixedSoFar)
+  const even = steps.map((step, i) => roundCents(fixedBy[i]! + (spread * daysBetween(from, step.to)) / n))
 
   let projection: (number | null)[] | null = null
   const variable = row.spent - row.fixed

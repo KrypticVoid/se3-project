@@ -1,7 +1,7 @@
+import { FieldError } from './FieldError'
 import { Select } from './Select'
 
-/** A labelled dropdown for forms, with its error line under it. */
-export function SelectField({
+export function SelectField<T extends string>({
   id,
   label,
   value,
@@ -14,15 +14,14 @@ export function SelectField({
 }: {
   id: string
   label: string
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
+  value: T
+  onChange: (value: T) => void
+  options: readonly { value: T; label: string }[]
   error?: string
-  /** Spacing around the field; forms stack these with a small top margin by default. */
   className?: string
-  /** Lets a flow focus this control by name (see QuickAdd's review sentence). */
+  /** Lets a flow focus this control by name (the add flow's review sentence). */
   focusKey?: string
-  /** Ids of text outside the field that describes it (a note shown beside it), read out with the control. */
+  /** Ids of text outside the field that describes it. */
   describedBy?: string
 }) {
   const description = [describedBy, error ? `${id}-error` : undefined].filter(Boolean).join(' ') || undefined
@@ -42,11 +41,7 @@ export function SelectField({
           aria-describedby={description}
         />
       </div>
-      {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs font-medium text-danger-text">
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   )
 }

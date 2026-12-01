@@ -1,5 +1,4 @@
-// Types for illustration-palette.mjs, so the TypeScript guard test
-// (src/components/ui/illustrations.test.ts) can import it under `strict`.
+// Types for illustration-palette.mjs, so the strict TypeScript guard test can import it.
 
 export type IllustrationRole =
   | 'ink'

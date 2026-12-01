@@ -8,31 +8,17 @@ import {
 } from '~/lib/spending/schema'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
+import { readBody, saysJson } from './body.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 import { endedMessage, endedReason } from './session-events.server'
 import type { AccountStore, BackupRecord } from './store.server'
 
-/*
- * /api/backup: each account's own settings (budgets, goals, category changes,
- * transactions added by hand or imported, statements), so they follow the
- * customer to every device they sign in on.
- *
- * Only sealed envelopes come here, made in the browser with the account's data
- * key (src/lib/crypto/envelope.ts). This server never has that key, so it can't
- * open them, and each is bound to its account and setting, so it can't move one
- * to another account or setting unnoticed. Bank data isn't kept: the bank is its
- * source, and each device fetches it again.
- *
- * Every setting has a version. A save names the version it was made from; when
- * another device saved first, it's refused (409, with the current copies) and
- * the browser makes its change again on top of them instead of overwriting.
- *
- * The shared demo account has no backup: anyone can sign in to it, so its
- * changes stay on each device.
- */
+// Only sealed envelopes, bound to their account and setting, come here. A save names the version
+// it was made from; when another device saved first, it gets a 409 with the current copies.
 
 /** Two full envelopes: an import saves its transactions and the statement list together. */
 const MAX_BODY_BYTES = 3_200_000
+const MAX_ACCOUNT_BYTES = 8 * 1024 * 1024
 
 function json(body: unknown, status = 200, retryAfter?: number) {
   const headers = new Headers({ 'Cache-Control': 'no-store' })
@@ -109,10 +95,9 @@ export async function handleBackup(request: Request): Promise<Response> {
 
     if (request.method === 'PUT') {
       if (user.demo) return fail(403, 'demo_locked', 'The demo account isn’t backed up; changes stay on this device.')
-      const length = Number(request.headers.get('content-length') ?? 0)
-      if (length > MAX_BODY_BYTES) return fail(413, 'too_large', 'That’s too much to save at once.')
-      const text = await request.text()
-      if (text.length > MAX_BODY_BYTES) return fail(413, 'too_large', 'That’s too much to save at once.')
+      if (!saysJson(request)) return fail(415, 'unsupported_type', 'That request wasn’t valid.')
+      const text = await readBody(request, MAX_BODY_BYTES)
+      if (text === null) return fail(413, 'too_large', 'That’s too much to save at once.')
       let body: unknown
       try {
         body = JSON.parse(text)
@@ -123,9 +108,17 @@ export async function handleBackup(request: Request): Promise<Response> {
       if (!parsed.success) return fail(400, 'validation_error', 'That request wasn’t valid.')
 
       const items = parsed.data.items
+      const envelopes = items.map((i) => JSON.stringify(i.envelope))
+      const incoming = envelopes.reduce((total, e) => total + e.length, 0)
+      const kept = (await s.backups(user.id)).filter((r) => !items.some((i) => i.name === r.name))
+      if (kept.reduce((total, r) => total + r.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
+        return fail(413, 'backup_full', 'Your backup is full. Remove some statements or transactions you added and try again.')
+      }
+      const byteWait = limiter.take(`backup|bytes|${clientIp(request)}`, RULES.backupAddressBytes, Date.now(), incoming)
+      if (byteWait) return tooMany(byteWait)
       const versions = await s.saveBackups(
         user.id,
-        items.map((i) => ({ name: i.name, baseVersion: i.baseVersion, envelope: JSON.stringify(i.envelope) })),
+        items.map((i, n) => ({ name: i.name, baseVersion: i.baseVersion, envelope: envelopes[n]! })),
         Date.now(),
       )
       if (!versions) {

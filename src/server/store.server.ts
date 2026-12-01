@@ -3,19 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { WrappedKey } from '~/lib/crypto/keys'
 
-/*
- * Where accounts, sessions and backups live. Customer data is only ever here
- * sealed: each account's backup is ciphertext made in the browser with a key
- * the server can't open (src/server/backup-api.server.ts).
- *
- *  - Postgres when DATABASE_URL is set (the live site).
- *  - Otherwise a SQLite file (node:sqlite, built into Node), at
- *    ORORA_DATA_DIR/accounts.db (default .data/). Good for development and for
- *    Docker with a volume; on a host whose disk is wiped on restart (Render's
- *    free plan) every account would be lost, so production warns about it.
- *
- * Both speak the same SQL, behind one small interface.
- */
+// Postgres when DATABASE_URL is set, else SQLite (node:sqlite) at ORORA_DATA_DIR/accounts.db.
+// Customer data only ever arrives here sealed in the browser.
 
 export type UserRecord = {
   id: string
@@ -33,12 +22,9 @@ export type UserRecord = {
   /** The data key, wrapped by the recovery code's wrap key. */
   recoveryKey: WrappedKey
   demo: boolean
-  /**
-   * When the person confirmed they kept the current recovery code; null until
-   * they do, and again whenever a new code replaces it. Setup metadata only.
-   */
+  /** When the current recovery code was confirmed kept; null until then and after each new code. */
   recoverySavedAt: number | null
-  /** When they finished the welcome (src/routes/dashboard/welcome.tsx); null until then. */
+  /** When they finished the welcome; null until then. */
   startedAt: number | null
 }
 
@@ -80,19 +66,12 @@ export interface AccountStore {
   session(tokenHash: string): Promise<SessionRecord | null>
   extendSession(tokenHash: string, expiresAt: number): Promise<void>
   deleteSession(tokenHash: string): Promise<void>
-  /**
-   * Ends every session the user has, except `keep`. Returns the token hashes
-   * that ended, so exactly those devices can be told (src/server/session-events.server.ts).
-   */
+  /** Ends every session but `keep`; returns their token hashes so exactly those devices are told. */
   deleteSessions(userId: string, keep?: string): Promise<string[]>
   countSessions(userId: string, now: number): Promise<number>
   deleteExpiredSessions(now: number): Promise<void>
   backups(userId: string): Promise<BackupRecord[]>
-  /**
-   * Saves every item or none. Each names the version it replaces (0 for a first
-   * save); when one doesn't match, because another device saved first, nothing
-   * is saved and the result is null. Otherwise the new version of each.
-   */
+  /** All or nothing: each item names the version it replaces (0 at first); on a mismatch, null. */
   saveBackups(userId: string, items: BackupSave[], now: number): Promise<Record<string, number> | null>
   close(): Promise<void>
 }
@@ -134,12 +113,8 @@ const SCHEMA = `
 type Row = Record<string, unknown>
 type Value = string | number | null
 
-/**
- * Columns added after the first release, with the value existing rows get the
- * moment the column arrives. People who signed up before onboarding existed
- * already set up their way, so they count as having saved their code and
- * started: nobody is sent through the welcome twice.
- */
+// Columns added after the first release, with the value existing rows get. Earlier sign-ups count
+// as set up, so nobody is sent through the welcome twice.
 const ADDED_USER_COLUMNS = [
   { name: 'recovery_saved_at', type: 'BIGINT', backfill: 'created_at' },
   { name: 'started_at', type: 'BIGINT', backfill: 'created_at' },
@@ -158,7 +133,7 @@ const COLUMNS: Record<keyof UserChanges, string> = {
   startedAt: 'started_at',
 }
 
-/** Column values for a change: wrapped keys are stored as JSON text, and null stays SQL NULL (not the text "null"). */
+/** Wrapped keys become JSON text, and null stays SQL NULL (not the text "null"). */
 function columnsFor(changes: UserChanges): Record<string, Value> {
   const out: Record<string, Value> = {}
   for (const [key, value] of Object.entries(changes) as [keyof UserChanges, unknown][]) {
@@ -336,11 +311,7 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
   }
 }
 
-/**
- * Adds the columns a database made by an older release lacks, and gives the
- * rows already there their starting values, in one transaction. Runs on every
- * start, but only does anything the first time.
- */
+/** One-time migration in one transaction; runs on every start but only acts the first time. */
 function migrateSqlite(db: import('node:sqlite').DatabaseSync) {
   const have = new Set((db.prepare('PRAGMA table_info(users)').all() as Row[]).map((row) => String(row.name)))
   const missing = ADDED_USER_COLUMNS.filter((c) => !have.has(c.name))

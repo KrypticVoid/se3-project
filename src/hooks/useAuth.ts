@@ -1,10 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { authStore, ensureSession, login, logout, register } from '~/lib/auth-client'
 
-/**
- * Current session plus auth actions. During SSR and the first client render the
- * status is 'unknown'; the effect then resolves it from the stored token.
- */
+/** The session and auth actions; 'unknown' until the stored token is checked after the first render. */
 export function useAuth() {
   const state = useSyncExternalStore(authStore.subscribe, authStore.getSnapshot, authStore.getServerSnapshot)
 

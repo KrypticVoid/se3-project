@@ -1,23 +1,13 @@
 import '@tanstack/react-start/server-only'
 
-/*
- * Render's free plan puts a web service to sleep after 15 minutes without a
- * visitor, and the next one waits about a minute for it to wake. On Render
- * (which sets RENDER_EXTERNAL_URL), the server visits its own public address
- * every 10 minutes, so it never sleeps. Requests going out and back in through
- * Render's edge count as visits; requests to localhost wouldn't.
- *
- * Awake around the clock, one service uses about 730 of the 750 free instance
- * hours Render gives a workspace each month. Set ORORA_KEEP_AWAKE=false to let
- * it sleep again.
- */
-
-const EVERY_MS = 10 * 60 * 1000
+// Render's free plan sleeps after 15 idle minutes. Visiting the public address (localhost doesn't
+// count) every 10 minutes keeps it awake; ORORA_KEEP_AWAKE=false lets it sleep.
+const VISIT_EVERY_MS = 10 * 60 * 1000
 
 let timer: ReturnType<typeof setInterval> | null = null
 
-/** Starts the visits once (later calls do nothing). Returns a way to stop them, for tests. */
-export function keepAwake(everyMs = EVERY_MS): () => void {
+/** Starts once; later calls do nothing. Returns a stop function, for tests. */
+export function keepAwake(everyMs = VISIT_EVERY_MS): () => void {
   const stop = () => {
     if (timer) clearInterval(timer)
     timer = null

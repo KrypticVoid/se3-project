@@ -10,6 +10,7 @@
     "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
     "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\"",
     "test:components": "vitest run",
+    "test:e2e": "playwright test",
     "lint": "eslint . --max-warnings=0",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:components"
   },
@@ -30,7 +31,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

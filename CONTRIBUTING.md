@@ -35,10 +35,16 @@ restructure itself is one PR per folder it moves.
 | Unit (pure logic, server handlers) | `src/**/*.test.ts`, with `node:test` | `pnpm test` |
 | Postgres store | `src/server/store.postgres.test.ts` | `ORORA_TEST_DATABASE_URL=… pnpm test` (CI always runs it) |
 | Components (rendering, keyboard, ARIA wiring) | `src/**/*.test.tsx`, with Vitest, jsdom and Testing Library | `pnpm test:components` |
+| End to end, with an axe accessibility scan of every page | `e2e/*.spec.ts`, with Playwright on desktop and a phone, light and dark | `pnpm build && pnpm test:e2e` |
 
 Component tests use the page the way a person does: find controls by role and accessible name
 (`getByRole('combobox', { name: 'Period' })`) and drive them with `user-event`. Mock only the edges: the
 network (`~/lib/auth-client`, `~/lib/api`) and analytics.
+
+End-to-end tests run the production build with a throwaway accounts file (`.data/e2e`). They sign in with
+the demo account, or register a fresh address from `uniqueEmail()`, and assert only what doesn't change
+from day to day (the mock bank's history moves with the date). An axe violation fails the run: fix it, don't
+exclude the rule.
 
 Expected values in tests are written out as literals (`'R 1 235'`), not built with the function being
 tested, so a bug in that function can't make the test agree with it.

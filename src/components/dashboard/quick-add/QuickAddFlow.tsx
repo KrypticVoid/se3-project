@@ -118,6 +118,8 @@ export function QuickAddFlow({
   const ids = useId()
   const formRef = useRef<HTMLFormElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  // Eases the dialog between questions of different heights on wider screens. Not on phones: there the
+  // keyboard moves the sheet at the same moment, and two motions at once read as a wobble.
   const wide = useMediaQuery('(min-width: 640px)')
   const { box, content } = useAutoHeight(wide)
 
@@ -326,7 +328,8 @@ export function QuickAddFlow({
 
       {/* Not on the first question: picking an answer moves on, and ×, Escape or a swipe down closes it. */}
       {step !== 'kind' && (
-        <div className="flex shrink-0 items-center gap-3 px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+        // With the keyboard up, the home indicator's inset is under it: no gap above the keyboard.
+        <div className="flex shrink-0 items-center gap-3 px-5 pt-2 pb-[max(1rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))] sm:px-6 sm:pb-5">
           <button type="button" onMouseDown={keepFocus} onClick={back} className="btn btn-ghost mr-auto -ml-2.5 gap-1 pr-3.5 pl-2.5 font-normal">
             {stepBefore(step, path, draft.kind) === null ? (
               'Cancel'

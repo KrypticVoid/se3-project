@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 
-/** Sets --vvh and --kb on a full-height sheet, as iOS overlays the keyboard without shrinking 100dvh. */
+/** Sets --vvh (the visible height) and --kb (what the keyboard covers) on a sheet, as iOS overlays the keyboard without shrinking 100dvh. */
 export function useKeyboardInset(ref: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const element = ref.current

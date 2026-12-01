@@ -13,8 +13,6 @@ type DialogProps = {
   size?: 'md' | 'wide'
   /** Escape, the backdrop and × ask before throwing the input away. */
   dirty?: boolean
-  /** The phone sheet's height: 'fit' grows with its content; 'full' fills the screen, clear of the keyboard. */
-  sheet?: 'fit' | 'full'
   /** False for a dialog that must be answered: no ×, and Escape and the backdrop do nothing. */
   dismissible?: boolean
   /** A guided flow: the title shrinks to a context line, and the panel grows downwards from above centre. */
@@ -23,17 +21,10 @@ type DialogProps = {
   context?: ReactNode
 }
 
-// --vvh and --kb come from useKeyboardInset; a sheet stops short of the status bar when installed.
-const SHEET = {
-  fit: {
-    panel: 'max-sm:mb-0 max-sm:max-h-[calc(100dvh-max(2.5rem,env(safe-area-inset-top)+0.75rem))]',
-    column: 'max-sm:max-h-[calc(100dvh-max(2.5rem,env(safe-area-inset-top)+0.75rem))]',
-  },
-  full: {
-    panel: 'max-sm:mb-[var(--kb,0px)] max-sm:h-[calc(var(--vvh,100dvh)-env(safe-area-inset-top)-0.75rem)] max-sm:max-h-none',
-    column: 'max-sm:h-full max-sm:max-h-none',
-  },
-}
+// Phones: a sheet as tall as its content, sitting on the keyboard when one is up (--kb and --vvh come
+// from useKeyboardInset), and never taller than the space above it, short of the status bar.
+const SHEET_PANEL = 'max-sm:mb-[var(--kb,0px)] max-sm:max-h-[calc(var(--vvh,100dvh)-max(2.5rem,env(safe-area-inset-top)+0.75rem))]'
+const SHEET_COLUMN = 'max-sm:max-h-[calc(var(--vvh,100dvh)-max(2.5rem,env(safe-area-inset-top)+0.75rem))]'
 
 // Quiet panels on 640px and up: the top edge sits where a 38rem panel would be centred.
 const UPPER = 'sm:mt-[var(--dialog-top)] sm:mb-auto sm:max-h-[calc(100dvh_-_var(--dialog-top)_-_0.75rem)]'
@@ -48,7 +39,6 @@ export function Dialog({
   children,
   size = 'md',
   dirty = false,
-  sheet = 'fit',
   dismissible = true,
   quiet = false,
   context,
@@ -58,7 +48,7 @@ export function Dialog({
   const [confirming, setConfirming] = useState(false)
   const titleId = useId()
   const descriptionId = useId()
-  useKeyboardInset(ref, open && sheet === 'full')
+  useKeyboardInset(ref, open)
   // With input to keep, a drag settles back and asks first.
   const drag = useSheetDrag(ref, { enabled: dismissible, leave: !dirty, onDismiss: () => requestClose() })
 
@@ -115,12 +105,14 @@ export function Dialog({
         pressedBackdrop.current = false
       }}
       style={quiet ? ({ '--dialog-top': 'max(0.75rem, calc(50dvh - 19rem))' } as CSSProperties) : undefined}
-      className={`m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:transition-[height] max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:[interpolate-size:allow-keywords] motion-reduce:transition-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
+      // No height transition on phones: the keyboard resizes the sheet in steps, and easing each one made
+      // it bounce. A flow that wants to ease between steps does so inside (useAutoHeight).
+      className={`m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
         quiet ? `${UPPER} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'
-      } ${SHEET[sheet].panel} ${size === 'wide' ? 'max-w-xl' : 'max-w-lg'}`}
+      } ${SHEET_PANEL} ${size === 'wide' ? 'max-w-xl' : 'max-w-lg'}`}
     >
       {open && (
-        <div className={`flex flex-col ${quiet ? `${UPPER_COLUMN} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'} ${SHEET[sheet].column}`}>
+        <div className={`flex flex-col ${quiet ? `${UPPER_COLUMN} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'} ${SHEET_COLUMN}`}>
           {/* Phones drag the sheet down by its handle and heading. */}
           <div {...(dismissible ? drag : {})} className="shrink-0 max-sm:touch-none">
             {dismissible && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-border sm:hidden" />}

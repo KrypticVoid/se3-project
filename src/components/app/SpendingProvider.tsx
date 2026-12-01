@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { adoptAiChoices } from '~/lib/ai/mode-sync'
 import type { User } from '~/lib/auth'
 import { syncBackup } from '~/lib/spending/backup'
+import { syncMessage } from '~/lib/spending/sync-message'
 import {
   addTransaction as addManualTransaction,
   changeBudgetList,
@@ -33,7 +34,6 @@ const BACKUP_CHECK_MS = 60_000
 const messageFor = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'
 
-const SYNC_FAILED = 'Couldn’t reach your bank just now. Showing what’s on this device.'
 
 /** Owns the decrypted dashboard, in memory only; the last one stays on screen while the next loads. */
 export function SpendingProvider({ user, period, children }: { user: User; period: Period; children: ReactNode }) {
@@ -84,7 +84,7 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       const caughtUp = due ? checkBackup() : backupCheck.current?.changed
       const vault = await ensureVault(user.id, force)
       let meta = vault.meta
-      let syncError = vault.syncError ? SYNC_FAILED : null
+      let syncError = vault.syncError ? syncMessage(vault.syncError) : null
       await caughtUp
       if (cancelled) return
       setState((s) => ({ ...s, meta, activity: 'building' }))

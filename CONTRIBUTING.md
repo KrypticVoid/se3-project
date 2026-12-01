@@ -43,7 +43,8 @@ network (`~/lib/auth-client`, `~/lib/api`) and analytics.
 
 End-to-end tests run the production build with a throwaway accounts file (`.data/e2e`). They sign in with
 the demo account, or register a fresh address from `uniqueEmail()`, and assert only what doesn't change
-from day to day (the mock bank's history moves with the date). An axe violation fails the run: fix it, don't
+from day to day (the mock bank's history moves with the date). The `live-bank` project runs a second copy of
+the same build with the `live-bank` flag on, against a stand-in bank API (`e2e/fake-bank-api.mjs`). An axe violation fails the run: fix it, don't
 exclude the rule.
 
 Expected values in tests are written out as literals (`'R 1 235'`), not built with the function being

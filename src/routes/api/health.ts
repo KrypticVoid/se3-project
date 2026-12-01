@@ -5,13 +5,14 @@ export const Route = createFileRoute('/api/health')({
   server: {
     handlers: {
       GET: async () => {
-        const [{ secretStatus }, { store }, { storeDescription }, { chatStatus }, { flagStatus }, { analyticsSetup }] = await Promise.all([
+        const [{ secretStatus }, { store }, { storeDescription }, { chatStatus }, { flagStatus }, { analyticsSetup }, { liveBankStatus }] = await Promise.all([
           import('~/server/secret.server'),
           import('~/server/auth-api.server'),
           import('~/server/store.server'),
           import('~/server/chat.server'),
           import('~/server/flags.server'),
           import('~/server/analytics.server'),
+          import('~/server/bank.server'),
         ])
         const secret = secretStatus()
         let accounts = 'ready'
@@ -33,6 +34,8 @@ export const Route = createFileRoute('/api/health')({
             ai: chatStatus().available ? 'ready' : 'off',
             flags: flagStatus(),
             analytics: analyticsSetup() ? 'on' : 'off',
+            // Whether accounts with the live-bank flag can reach a real bank; the simulated one always works.
+            liveBank: liveBankStatus(),
           },
           { status: ok ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
         )

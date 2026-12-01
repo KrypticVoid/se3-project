@@ -8,6 +8,12 @@ export const FLAGS = {
     /** Off by default: every answer costs money on the operator's Anthropic key. */
     default: false,
   },
+  'live-bank': {
+    description:
+      'Where an account’s bank data comes from. Off: the simulated bank, which answers inside the page (src/mocks). On: the live bank, through ORORA’s server at /api/bank/*, which passes each request to the bank API at BANK_API_URL (src/server/bank.server.ts). The demo account always uses the simulated bank.',
+    /** Off by default: there is no live bank API yet, and the simulated one is the product's demo. */
+    default: false,
+  },
 } as const satisfies Record<string, { description: string; default: boolean }>
 
 export type FlagKey = keyof typeof FLAGS

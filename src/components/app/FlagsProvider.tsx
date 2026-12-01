@@ -1,31 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { apiRequest } from '~/lib/api'
-import { DEFAULT_FLAGS, FLAG_KEYS, flagsResponseSchema, type Flags } from '~/lib/flags'
-import { registerSignOutCleanup } from '~/lib/session-reset'
+import { DEFAULT_FLAGS, type Flags } from '~/lib/flags'
+import { loadFlags } from '~/lib/flags-client'
 import { FlagsContext, FlagsReadyContext } from './flags-context'
-
-// Asked once per account per page load, and again after signing in again.
-const answers = new Map<string, Promise<Flags>>()
-registerSignOutCleanup(() => answers.clear())
-
-function loadFlags(userId: string): Promise<Flags> {
-  let pending = answers.get(userId)
-  if (!pending) {
-    pending = apiRequest('/api/flags')
-      .then((body) => {
-        const { flags } = flagsResponseSchema.parse(body)
-        return Object.fromEntries(FLAG_KEYS.map((key) => [key, flags[key] ?? DEFAULT_FLAGS[key]])) as Flags
-      })
-      .catch((error: unknown) => {
-        // Gated features stay hidden; ask again next time.
-        console.warn('[flags] couldn’t load feature flags; using the defaults', error)
-        answers.delete(userId)
-        return DEFAULT_FLAGS
-      })
-    answers.set(userId, pending)
-  }
-  return pending
-}
 
 export function FlagsProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [flags, setFlags] = useState<Flags>(DEFAULT_FLAGS)

@@ -52,10 +52,11 @@ export function Field({
             type="button"
             onClick={() => setRevealed((shown) => !shown)}
             aria-controls={id}
+            // Named in full: a space inside a hidden span is dropped by some name computations ("Showpassword").
+            aria-label={revealed ? 'Hide password' : 'Show password'}
             className="absolute inset-y-1 right-1 rounded-[calc(var(--radius-control)-3px)] px-3 text-sm text-foreground-secondary hover:bg-surface hover:text-ink disabled:opacity-55"
           >
             {revealed ? 'Hide' : 'Show'}
-            <span className="sr-only"> password</span>
           </button>
         )}
       </div>

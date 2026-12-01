@@ -5,7 +5,7 @@
 1. Branch from `dev`: `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`, `perf/…` or `refactor/…`.
 2. Make small commits in [Conventional Commits](https://www.conventionalcommits.org) style
    (`fix(money): …`). Each message says what changed and why.
-3. Run `pnpm check` (typecheck, lint, tests) and `pnpm build` before you push.
+3. Run `pnpm check` (typecheck, lint, unit and component tests) and `pnpm build` before you push.
 4. Open a pull request into `dev` and fill in the template. CI must be green before it merges.
 5. `dev` deploys to Render on every merge (`render.yaml`), so `dev` must always be releasable. `main` follows
    `dev` through a release PR.
@@ -34,6 +34,11 @@ restructure itself is one PR per folder it moves.
 | --- | --- | --- |
 | Unit (pure logic, server handlers) | `src/**/*.test.ts`, with `node:test` | `pnpm test` |
 | Postgres store | `src/server/store.postgres.test.ts` | `ORORA_TEST_DATABASE_URL=… pnpm test` (CI always runs it) |
+| Components (rendering, keyboard, ARIA wiring) | `src/**/*.test.tsx`, with Vitest, jsdom and Testing Library | `pnpm test:components` |
+
+Component tests use the page the way a person does: find controls by role and accessible name
+(`getByRole('combobox', { name: 'Period' })`) and drive them with `user-event`. Mock only the edges: the
+network (`~/lib/auth-client`, `~/lib/api`) and analytics.
 
 Expected values in tests are written out as literals (`'R 1 235'`), not built with the function being
 tested, so a bug in that function can't make the test agree with it.

@@ -16,7 +16,8 @@ test('a spend added by hand shows in Transactions and is still there after a rel
   // When and how it was paid: today, from the first account.
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByRole('heading', { name: 'Does this look right?' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Add R 123,45' }).click()
+  await expect(dialog.getByText(`Spent R 123,45 at ${merchant}`)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add transaction' }).click()
 
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('status').filter({ hasText: `Added R 123,45 at ${merchant}` })).toBeVisible()

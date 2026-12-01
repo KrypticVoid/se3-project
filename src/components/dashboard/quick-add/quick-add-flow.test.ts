@@ -19,7 +19,7 @@ import {
   pathFor,
   pickFromHistory,
   QUICK_ADD_KINDS,
-  reviewParts,
+  reviewSummary,
   startStep,
   stepAfter,
   stepBefore,
@@ -317,36 +317,44 @@ describe('summarize', () => {
   })
 })
 
-describe('reviewParts', () => {
+describe('reviewSummary', () => {
   const c = ctx({ savingsGoals: [holiday], debtGoals: [carLoan], customBudgets: [dateNights] })
-  const sentence = (d: QuickAddDraft) => plain(reviewParts(d, c).map((p) => p.text).join(''))
-  const steps = (d: QuickAddDraft) => Object.fromEntries(reviewParts(d, c).filter((p) => p.step).map((p) => [p.what, p.step]))
+  const read = (d: QuickAddDraft, at = c) => {
+    const { headline, details } = reviewSummary(d, at)
+    return [plain(headline.map((p) => p.text).join('')), plain(details.map((p) => p.text).join(' · '))]
+  }
+  const steps = (d: QuickAddDraft) => {
+    const { headline, details } = reviewSummary(d, c)
+    return Object.fromEntries([...headline, ...details].filter((p) => p.step).map((p) => [p.what, p.step]))
+  }
 
-  it('reads a spend back as a sentence whose answers open their steps', () => {
+  it('reads a spend back in a short headline and a row of details, each opening its step', () => {
     const d = draft(c, { amountText: '250', merchant: 'Woolworths', pickedCategory: 'groceries', budgetId: 'b_dates' })
-    assert.equal(sentence(d), 'You spent R 250,00 at Woolworths, filed under Groceries, also counted towards Date nights, paid with Everyday cheque ·· 2411, today.')
+    assert.deepEqual(read(d), ['Spent R 250,00 at Woolworths', 'Groceries · Date nights budget · Everyday cheque ·· 2411 · Today'])
     assert.deepEqual(steps(d), { type: 'kind', amount: 'amount', where: 'where', category: 'category', budget: 'details', account: 'details', date: 'details' })
   })
 
   it('leaves the account out when there was no choice, and dates older entries', () => {
     const single = ctx({ payable: [cheque] })
     const d = draft(single, { amountText: '80', pickedCategory: 'transport', date: '2026-11-03' })
-    assert.match(plain(reviewParts(d, single).map((p) => p.text).join('')) ?? '', /^You spent R 80,00, filed under Transport, on 0?3 Nov\.$/)
-    assert.equal(reviewParts({ ...d, date: '2026-11-19' }, single).at(-2)?.text, 'yesterday')
+    const [headline, details] = read(d, single)
+    assert.equal(headline, 'Spent R 80,00')
+    assert.match(details ?? '', /^Transport · 0?3 Nov$/)
+    assert.equal(reviewSummary({ ...d, date: '2026-11-19' }, single).details.at(-1)?.text, 'Yesterday')
   })
 
   it('reads money in, savings and debt', () => {
-    assert.equal(
-      sentence(draft(c, { kind: 'received', amountText: '5000', merchant: 'Salary', incomeGoalId: 'g_holiday' })),
-      'You received R 5 000,00 from Salary, into Everyday cheque ·· 2411, towards Holiday fund, today.',
-    )
+    assert.deepEqual(read(draft(c, { kind: 'received', amountText: '5000', merchant: 'Salary', incomeGoalId: 'g_holiday' })), [
+      'Received R 5 000,00 from Salary',
+      'Everyday cheque ·· 2411 · Towards Holiday fund · Today',
+    ])
     const saved = draft(c, { kind: 'saved', amountText: '500', goalId: 'g_holiday' })
-    assert.equal(sentence(saved), 'You put R 500,00 into Holiday fund, today.')
+    assert.deepEqual(read(saved), ['Put R 500,00 into Holiday fund', 'Today'])
     assert.equal(steps(saved).goal, 'goal')
-    assert.equal(sentence({ ...saved, direction: 'away' }), 'You took R 500,00 out of Holiday fund, today.')
+    assert.equal(read({ ...saved, direction: 'away' })[0], 'Took R 500,00 out of Holiday fund')
     const debt = draft(c, { kind: 'debt', amountText: '1000', goalId: 'g_car' })
-    assert.equal(sentence(debt), 'You paid R 1 000,00 off Car loan, today.')
-    assert.equal(sentence({ ...debt, direction: 'away' }), 'You borrowed R 1 000,00 more on Car loan, today.')
+    assert.equal(read(debt)[0], 'Paid R 1 000,00 off Car loan')
+    assert.equal(read({ ...debt, direction: 'away' })[0], 'Borrowed R 1 000,00 more on Car loan')
   })
 })
 
@@ -444,11 +452,18 @@ describe('counting a transaction that’s already here', () => {
     assert.equal(validateAll(picked, c), null)
     assert.equal(buildTransaction(picked, c), null)
     assert.equal(isDirty(picked), true)
-    assert.equal(plain(reviewParts(picked, c).map((p) => p.text).join('')), 'Count R 1 000,00 from Transfer to savings on 1 Nov towards New laptop.')
+    const summary = reviewSummary(picked, c)
+    assert.equal(plain(summary.headline.map((p) => p.text).join('')), 'Count Transfer to savings towards New laptop')
     // Only the choices made here are answers; the amount and day come with the transaction.
-    assert.equal(reviewParts(picked, c).find((p) => p.what === 'transaction')?.text, 'Transfer to savings')
     assert.deepEqual(
-      reviewParts(picked, c).filter((p) => p.step).map((p) => [p.what, p.step]),
+      summary.details.map((p) => [plain(p.text), p.step ?? null]),
+      [
+        ['R 1 000,00', null],
+        ['1 Nov', null],
+      ],
+    )
+    assert.deepEqual(
+      [...summary.headline, ...summary.details].filter((p) => p.step).map((p) => [p.what, p.step]),
       [
         ['transaction', 'link'],
         ['goal', 'goal'],

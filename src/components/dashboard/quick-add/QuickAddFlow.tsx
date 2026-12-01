@@ -21,7 +21,6 @@ import { useAutoHeight } from '~/hooks/useAutoHeight'
 import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { useSpending } from '~/hooks/useSpending'
 import { track } from '~/lib/analytics'
-import { formatMoney, parseRandsToCents } from '~/lib/money'
 import { usePreferences } from '~/hooks/usePreferences'
 import { newManualId } from '~/lib/spending/client'
 import { summarizeLink } from '~/lib/spending/goal-links'
@@ -284,7 +283,6 @@ export function QuickAddFlow({
   const announcement = `${position >= 0 ? `Step ${position + 1} of ${path.length}. ` : ''}${typed ? '' : question}`
 
   const link = step === 'review' ? buildLink(draft, ctx) : null
-  const amount = parseRandsToCents(draft.amountText)
   const noGoals = step === 'goal' && goalsFor(draft.kind, ctx).length === 0
   const waitsForChoice =
     step === 'kind' ||
@@ -353,7 +351,8 @@ export function QuickAddFlow({
               aria-keyshortcuts="Meta+Enter Control+Enter"
               className="btn btn-primary px-5"
             >
-              {saving ? (link ? 'Counting…' : 'Adding…') : link ? 'Count it' : amount ? `Add ${formatMoney(amount)}` : 'Add'}
+              {/* The amount is right above; the button only needs to say what it does. */}
+              {saving ? (link ? 'Counting…' : 'Adding…') : link ? 'Count it' : 'Add transaction'}
             </button>
           ) : noGoals ? (
             <button type="button" data-step-focus="" onClick={() => createGoal(draft.kind === 'debt' ? 'debt' : 'save')} className="btn btn-primary px-5">

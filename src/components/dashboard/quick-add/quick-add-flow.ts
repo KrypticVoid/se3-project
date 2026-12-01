@@ -506,11 +506,10 @@ export function linkEffects(link: NonNullable<ReturnType<typeof buildLink>>, d: 
 }
 
 /** The quiet line on the review when nothing the customer tracks changes. */
+/** What adding it changes when no budget or goal moves; the category is already in the details above. */
 export function noEffectLine(tx: Transaction): string {
-  if (tx.category === 'income') return 'Counts as money in for the month.'
-  if (tx.amount < 0 && tx.category !== 'savings' && tx.category !== 'debt') {
-    return `Counts as ${CATEGORY_LABELS[tx.category].toLowerCase()} spending. No budget covers it yet.`
-  }
+  if (tx.category === 'income') return 'Counts as money in this month.'
+  if (tx.amount < 0 && tx.category !== 'savings' && tx.category !== 'debt') return 'No budget covers this yet.'
   return 'No goal is affected.'
 }
 
@@ -530,73 +529,66 @@ export function dayLabel(date: IsoDate, today: IsoDate): string {
   return date.slice(0, 4) === today.slice(0, 4) ? formatDay(date) : formatDayYear(date)
 }
 
-/** The review sentence, e.g. "You spent R 250,00 at Woolworths, filed under Groceries, today." */
-export function reviewParts(draft: QuickAddDraft, ctx: FlowContext): ReviewPart[] {
+/** The review, kept short: what happened, then the other answers as a row of details. */
+export type ReviewSummary = {
+  /** "Spent R 250,00 at Woolworths" */
+  headline: ReviewPart[]
+  /** "Groceries · Everyday cheque ·· 2411 · Today" */
+  details: ReviewPart[]
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSummary {
   const amount = parseRandsToCents(draft.amountText)
   const money = amount ? formatMoney(amount) : 'an amount'
-  const parts: ReviewPart[] = []
-  const text = (t: string) => parts.push({ text: t })
-  const answer = (t: string, step: StepId, what: string, focus?: string) => parts.push({ text: t, step, what, ...(focus ? { focus } : {}) })
+  const headline: ReviewPart[] = []
+  const details: ReviewPart[] = []
+  const text = (t: string) => headline.push({ text: t })
+  const answer = (t: string, step: StepId, what: string, focus?: string) => headline.push({ text: t, step, what, ...(focus ? { focus } : {}) })
+  const detail = (t: string, step: StepId, what: string, focus?: string) => details.push({ text: t, step, what, ...(focus ? { focus } : {}) })
 
   // A linked transaction brings its amount and day: only the two choices made here are answers.
   const linked = linkOf(draft, ctx)
   if (linked) {
-    const day = dayLabel(linked.date, ctx.today)
-    const when = linked.date === ctx.today || linked.date === addDays(ctx.today, -1) ? ` ${day}` : ` on ${day}`
-    text(`Count ${formatMoney(Math.abs(linked.amount))} from `)
+    text('Count ')
     answer(linked.merchant, 'link', 'transaction')
-    text(`${when} towards `)
+    text(' towards ')
     answer(goalOf(draft, ctx)?.name ?? (draft.kind === 'saved' ? 'a goal' : 'a debt'), 'goal', draft.kind === 'saved' ? 'goal' : 'debt')
-    text('.')
-    return parts
+    details.push({ text: formatMoney(Math.abs(linked.amount)) }, { text: capitalize(dayLabel(linked.date, ctx.today)) })
+    return { headline, details }
   }
 
   const merchant = draft.merchant.trim()
   const choosesAccount = ctx.payable.length > 1
-  const day = draft.date === ctx.today || draft.date === addDays(ctx.today, -1) ? '' : 'on '
 
   switch (draft.kind) {
     case 'spent': {
       const { category } = categoryFor(draft, ctx)
-      text('You ')
-      answer('spent', 'kind', 'type')
+      answer('Spent', 'kind', 'type')
       text(' ')
       answer(money, 'amount', 'amount')
       if (merchant) {
         text(' at ')
         answer(merchant, 'where', 'where')
       }
-      text(', filed under ')
-      answer(category ? CATEGORY_LABELS[category] : 'a category', 'category', 'category')
+      detail(category ? CATEGORY_LABELS[category] : 'No category', 'category', 'category')
       const budget = ctx.customBudgets.find((b) => b.id === draft.budgetId)
-      if (budget) {
-        text(', also counted towards ')
-        answer(budget.name, 'details', 'budget', 'budget')
-      }
-      if (choosesAccount) {
-        text(', paid with ')
-        answer(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
-      }
+      if (budget) detail(`${budget.name} budget`, 'details', 'budget', 'budget')
+      if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
       break
     }
     case 'received': {
-      text('You ')
-      answer('received', 'kind', 'type')
+      answer('Received', 'kind', 'type')
       text(' ')
       answer(money, 'amount', 'amount')
       if (merchant) {
         text(' from ')
         answer(merchant, 'where', 'who paid')
       }
-      if (choosesAccount) {
-        text(', into ')
-        answer(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
-      }
+      if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
       const target = ctx.savingsGoals.find((g) => g.id === draft.incomeGoalId)
-      if (target) {
-        text(', towards ')
-        answer(target.name, 'details', 'goal', 'income-goal')
-      }
+      if (target) detail(`Towards ${target.name}`, 'details', 'goal', 'income-goal')
       break
     }
     case 'saved':
@@ -604,8 +596,7 @@ export function reviewParts(draft: QuickAddDraft, ctx: FlowContext): ReviewPart[
       const goal = goalOf(draft, ctx)?.name ?? (draft.kind === 'saved' ? 'a goal' : 'a debt')
       const toward = draft.direction === 'toward'
       const [verb, link] =
-        draft.kind === 'saved' ? (toward ? ['put', ' into '] : ['took', ' out of ']) : toward ? ['paid', ' off '] : ['borrowed', ' more on ']
-      text('You ')
+        draft.kind === 'saved' ? (toward ? ['Put', ' into '] : ['Took', ' out of ']) : toward ? ['Paid', ' off '] : ['Borrowed', ' more on ']
       answer(verb, 'kind', 'type')
       text(' ')
       answer(money, 'amount', 'amount')
@@ -614,10 +605,8 @@ export function reviewParts(draft: QuickAddDraft, ctx: FlowContext): ReviewPart[
       break
     }
   }
-  text(`, ${day}`)
-  answer(dayLabel(draft.date, ctx.today), 'details', 'date', 'date')
-  text('.')
-  return parts
+  detail(capitalize(dayLabel(draft.date, ctx.today)), 'details', 'date', 'date')
+  return { headline, details }
 }
 
 /** The answers before this step ("Spent · R 250,00 · Woolworths"), in place of a progress bar. */

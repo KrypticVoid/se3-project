@@ -1,7 +1,17 @@
 import { Fragment } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import type { Dashboard } from '~/lib/spending/insights'
-import { buildLink, buildTransaction, effectsOf, linkEffects, noEffectLine, reviewParts, type EffectTone, type StepId } from './quick-add-flow'
+import {
+  buildLink,
+  buildTransaction,
+  effectsOf,
+  linkEffects,
+  noEffectLine,
+  reviewSummary,
+  type EffectTone,
+  type ReviewPart,
+  type StepId,
+} from './quick-add-flow'
 import { Question } from './Question'
 import { ANSWERS } from './step-classes'
 import type { StepProps } from './step-props'
@@ -16,6 +26,8 @@ const EFFECT_TONE_TEXT: Record<EffectTone, string> = {
 /** The answers read back as quiet underlined words that open their step again. */
 const ANSWER =
   'rounded-sm text-ink underline decoration-border-control decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors hover:text-accent-text hover:decoration-accent'
+const DETAIL =
+  'rounded-sm underline decoration-border-control decoration-dotted decoration-[1.5px] underline-offset-4 transition-colors hover:text-accent-text hover:decoration-accent'
 
 export function ReviewStep({
   draft,
@@ -33,26 +45,34 @@ export function ReviewStep({
   const linked = link ? linkEffects(link, dashboard) : null
   const effects = linked ? linked.effects : tx ? effectsOf(tx, dashboard) : []
   const note = draft.note.trim()
+  const { headline, details } = reviewSummary(draft, ctx)
+  // An answer opens its step again; the rest is plain text.
+  const show = ({ step, ...part }: ReviewPart, className: string) =>
+    step ? (
+      <button type="button" onClick={() => onEdit(step, part.focus)} aria-label={`Change ${part.what}, ${part.text}`} className={className}>
+        {part.text}
+      </button>
+    ) : (
+      part.text
+    )
   return (
     <>
       <Question id={questionId}>{question}</Question>
-      <p className={`${ANSWERS} text-xl leading-[2.1] text-foreground-secondary sm:text-[1.3125rem] sm:leading-[1.8]`}>
-        {reviewParts(draft, ctx).map(({ step, ...part }, i) =>
-          step ? (
-            <button
-              key={i}
-              type="button"
-              onClick={() => onEdit(step, part.focus)}
-              aria-label={`Change ${part.what}, ${part.text}`}
-              className={ANSWER}
-            >
-              {part.text}
-            </button>
-          ) : (
-            <Fragment key={i}>{part.text}</Fragment>
-          ),
-        )}
+      <p className={`${ANSWERS} text-xl leading-[1.9] text-foreground-secondary sm:text-[1.3125rem]`}>
+        {headline.map((part, i) => (
+          <Fragment key={i}>{show(part, ANSWER)}</Fragment>
+        ))}
       </p>
+      {details.length > 0 && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-md text-foreground-secondary">
+          {details.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && <span aria-hidden="true">·</span>}
+              {show(part, DETAIL)}
+            </Fragment>
+          ))}
+        </p>
+      )}
       {/* A linked transaction keeps its own note; a new one can have one. */}
       {!link && (
         <div className="mt-2">

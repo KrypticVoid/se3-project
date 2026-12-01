@@ -7,7 +7,16 @@ import { pageFor } from './page-meta'
 import { PeriodPicker } from './PeriodPicker'
 import { SyncStatus } from './SyncStatus'
 
-/** The title in the same place on every page, then the page; phones scroll both as one column. */
+// How a page scrolls on phones (the classes are written out whole, so Tailwind finds them).
+const SCROLLS_AS_COLUMN = 'max-lg:block max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[overflow-anchor:none]'
+// The content scrolls inside the page's own area, unless the screen is too short to keep the title in view.
+const SCROLLS_WHEN_SHORT =
+  'max-lg:[@media(max-height:480px)]:block max-lg:[@media(max-height:480px)]:overflow-y-auto max-lg:[@media(max-height:480px)]:overscroll-contain max-lg:[@media(max-height:480px)]:[overflow-anchor:none]'
+
+/**
+ * The title in the same place on every page, then the page. On phones, pages with tabs keep the title and
+ * tabs in place and scroll only their content; others scroll as one column, or inside their own list.
+ */
 export function AppPage() {
   const { dashboard, activity, error, user, retry, lost, syncError, sync } = useSpending()
   const { pathname } = useLocation()
@@ -19,9 +28,7 @@ export function AppPage() {
     // The router resets this per page (scrollToTopSelectors); no overflow-anchor, so swaps never drag it.
     <div
       data-page-scroller
-      className={`flex h-full min-h-0 flex-col ${
-        page.fixedOnPhone ? '' : 'max-lg:block max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[overflow-anchor:none]'
-      }`}
+      className={`flex h-full min-h-0 flex-col ${page.fixedOnPhone ? '' : page.headerStaysOnPhone ? SCROLLS_WHEN_SHORT : SCROLLS_AS_COLUMN}`}
     >
       <header className="shrink-0">
         <div

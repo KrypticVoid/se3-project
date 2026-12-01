@@ -71,7 +71,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # The runner's apt mirrors fail now and then (that's what broke this step once); try a few times.
+      - name: Install Chromium and its system libraries
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning::Installing Chromium failed (attempt $attempt of 3); trying again"
+            sleep 20
+          done
+          exit 1
       - run: pnpm build
       # Desktop and phone (Pixel 7), with an axe scan of every page in both themes.
       - run: pnpm test:e2e

@@ -1,4 +1,4 @@
-import { delay, http, HttpResponse } from 'msw'
+import { delay, http, json } from './router'
 import { z } from 'zod'
 import {
   addDays,
@@ -341,7 +341,7 @@ export const bankHandlers = [
     const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
     const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((t) => ororaIds.has(t.accountId)) : []
     const connected = connectedTransactions(user.id, from, to)
-    return HttpResponse.json({
+    return json({
       transactions: [...orora, ...connected.transactions],
       accounts: [...accountsFor(user.id).filter((a) => ororaIds.has(a.id)), ...connected.accounts],
     })

@@ -1,4 +1,4 @@
-import { delay, http, HttpResponse } from 'msw'
+import { delay, http, json } from './router'
 import { z } from 'zod'
 import {
   CONSENT_DAYS,
@@ -109,7 +109,7 @@ export const bankingHandlers = [
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
     // ORORA Bank first, while there's something to connect.
-    return HttpResponse.json({ institutions: currentOroraLink(user).linked ? INSTITUTIONS : [ORORA_INSTITUTION, ...INSTITUTIONS] })
+    return json({ institutions: currentOroraLink(user).linked ? INSTITUTIONS : [ORORA_INSTITUTION, ...INSTITUTIONS] })
   }),
 
   http.get('/api/connections', async ({ request }) => {
@@ -117,7 +117,7 @@ export const bankingHandlers = [
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
     const own = orora(user)
-    return HttpResponse.json({ connections: [...(own ? [own] : []), ...mockDb.connections(user.id).map(withStatus)] })
+    return json({ connections: [...(own ? [own] : []), ...mockDb.connections(user.id).map(withStatus)] })
   }),
 
   /** Start a consent request. The customer then approves it at their bank. */
@@ -127,7 +127,7 @@ export const bankingHandlers = [
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
     const body = z.object({ institutionId: z.string() }).safeParse(await readJson(request))
     // Nothing is stored for ORORA Bank until the customer approves.
-    if (body.data?.institutionId === ORORA_INSTITUTION.id) return HttpResponse.json({ connection: ororaRequest() }, { status: 201 })
+    if (body.data?.institutionId === ORORA_INSTITUTION.id) return json({ connection: ororaRequest() }, { status: 201 })
     const institution = INSTITUTIONS.find((i) => i.id === body.data?.institutionId)
     if (!institution) return apiError(400, 'validation_error', 'Choose a bank to connect.')
     const now = new Date()
@@ -142,7 +142,7 @@ export const bankingHandlers = [
       available: [],
       linkedAccountIds: [],
     }
-    return HttpResponse.json({ connection: mockDb.saveConnection(user.id, connection) }, { status: 201 })
+    return json({ connection: mockDb.saveConnection(user.id, connection) }, { status: 201 })
   }),
 
   /** Simulates the customer approving access on the bank's side. */
@@ -155,12 +155,12 @@ export const bankingHandlers = [
       const link = currentOroraLink(user)
       const since = link.linked ? link.since : new Date().toISOString()
       mockDb.saveOroraLink(user.id, { linked: true, linkedAccountIds: [], since })
-      return HttpResponse.json({ connection: orora(user) })
+      return json({ connection: orora(user) })
     }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     const institution = INSTITUTIONS.find((i) => i.id === connection?.institutionId)
     if (!connection || !institution) return apiError(404, 'not_found', 'That connection request no longer exists.')
-    return HttpResponse.json({
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         status: 'active',
@@ -183,9 +183,9 @@ export const bankingHandlers = [
       const chosen = body.data.linkedAccountIds.filter((id) => offered.has(id))
       if (!chosen.length) return apiError(400, 'validation_error', 'Pick at least one account.')
       mockDb.saveOroraLink(user.id, { ...currentOroraLink(user), linked: true, linkedAccountIds: chosen })
-      return HttpResponse.json({ connection: orora(user) })
+      return json({ connection: orora(user) })
     }
-    return HttpResponse.json({
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         linkedAccountIds: body.data.linkedAccountIds.filter((id) => offered.has(id)),
@@ -202,11 +202,11 @@ export const bankingHandlers = [
     if (params.id === ORORA_CONNECTION_ID) {
       // Never expires, so there's nothing to renew.
       const own = orora(user)
-      return own ? HttpResponse.json({ connection: own }) : apiError(404, 'not_found', 'That connection no longer exists.')
+      return own ? json({ connection: own }) : apiError(404, 'not_found', 'That connection no longer exists.')
     }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
-    return HttpResponse.json({
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         status: 'active',
@@ -226,7 +226,7 @@ export const bankingHandlers = [
     } else {
       mockDb.deleteConnection(user.id, String(params.id))
     }
-    return new HttpResponse(null, { status: 204 })
+    return new Response(null, { status: 204 })
   }),
 
   /** CSV and OFX are parsed for real; a PDF's OCR is simulated with a believable month. */
@@ -290,7 +290,7 @@ export const bankingHandlers = [
       rows,
       warnings: warnings.slice(0, 10),
     }
-    return HttpResponse.json({ statement: parsed })
+    return json({ statement: parsed })
   }),
 ]
 

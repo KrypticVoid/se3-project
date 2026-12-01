@@ -3,7 +3,7 @@ import type { User } from '~/lib/auth'
 import type { Account } from '~/lib/spending/schema'
 import { mockDb, type OroraLink } from './db'
 
-// Free of msw, so bank.ts, banking.ts and node tests can all use it without importing each other.
+// Free of the router and the auth store, so bank.ts, banking.ts and node tests can all use it.
 
 // Accounts created before this start with ORORA Bank linked, as it always was; newer ones start
 // with no bank. It sits a little after the release that made the bank removable.

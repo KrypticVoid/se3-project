@@ -7,7 +7,10 @@ import type { Period } from '~/lib/spending/schema'
 import { AskOroraContext, type AskSource } from './ask-context'
 import { AskOpening } from './AskOpening'
 
-const loadConversation = () => import('./conversation/Conversation')
+// Never rendered on the server (it starts when someone asks), so the server bundle leaves the chat
+// client out: import.meta.env.SSR is a constant in each build.
+const loadConversation = () =>
+  import.meta.env.SSR ? Promise.reject(new Error('Ask ORORA renders in the browser only')) : import('./conversation/Conversation')
 const Conversation = lazy(() => loadConversation().then((module) => ({ default: module.Conversation })))
 
 /** Owns Ask ORORA above the pages, so an answer keeps streaming elsewhere; the Ask page lends it a place. */

@@ -1,5 +1,5 @@
 import { apiErrorSchema, type FieldErrors, type SignOutReason } from './auth'
-import { ensureMocking, isMocked } from './mocking'
+import { bankFetch, isMocked } from './mocking'
 
 // Plain fields, not parameter properties, so `node --test` can load this file as is.
 export class ApiError extends Error {
@@ -61,14 +61,15 @@ export async function apiRequest(path: string, init?: RequestInit): Promise<unkn
   const session = sessionAbort.signal
   const own = init?.signal ?? null
   if (own?.aborted) throw stopped()
-  if (isMocked(path)) await ensureMocking()
+  // The bank's routes are answered by the mock bank in the page, until a real one exists.
+  const send = isMocked(path) ? bankFetch : fetch
   const joined = own ? combineSignals(own, session) : { signal: session, release() {} }
   const abortError = () => (session.aborted ? signedOut() : own?.aborted ? stopped() : null)
 
   try {
     let response: Response
     try {
-      response = await fetch(path, {
+      response = await send(path, {
         ...init,
         signal: joined.signal,
         credentials: 'same-origin',

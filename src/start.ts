@@ -14,7 +14,8 @@ function contentSecurityPolicy(nonce: string, analyticsOrigin: string | null) {
     "font-src 'self'",
     // PostHog's scripts are bundled, so only its ingestion address is allowed (after consent).
     `connect-src 'self'${analyticsOrigin ? ` ${analyticsOrigin}` : ''}`,
-    "worker-src 'self'",
+    // Nothing registers a worker (the mock bank answers in the page).
+    "worker-src 'none'",
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

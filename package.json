@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
     "test": "node --import ./scripts/test-loader.mjs --test \"src/**/*.test.ts\"",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings=0",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {
     "@openfeature/core": "1.12.0",

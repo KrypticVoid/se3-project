@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import postgres from 'postgres'
 import { postgresLimiter } from './rate-limit.postgres.server'
+import { postgresSessionBus } from './session-bus.postgres.server'
 import { limiterContract } from './rate-limit.testing'
 import { postgresStore, type AccountStore, type UserRecord } from './store.server'
 
@@ -239,5 +240,29 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
         await Promise.all([first.end(), second.end()])
       }
     })
+  })
+
+  it('tells every instance when sessions end, in parts small enough for NOTIFY', async () => {
+    const target = await schema('bus')
+    const first = postgres(target.url, { max: 2, onnotice: () => {} })
+    const second = postgres(target.url, { max: 2, onnotice: () => {} })
+    try {
+      const heard: unknown[] = []
+      const stop = await postgresSessionBus(second).subscribe((payload) => heard.push(JSON.parse(payload)))
+      // 250 hashes: more than one NOTIFY payload holds (8000 bytes).
+      const hashes = Array.from({ length: 250 }, (_, i) => i.toString(16).padStart(64, '0'))
+      await postgresSessionBus(first).publish({ origin: 'instance-a', reason: 'password_changed', tokenHashes: hashes })
+      for (let tries = 0; heard.length < 3 && tries < 50; tries++) await new Promise((r) => setTimeout(r, 20))
+      const parts = heard as { origin: string; reason: string; tokenHashes: string[] }[]
+      assert.equal(parts.length, 3)
+      assert.ok(parts.every((p) => p.origin === 'instance-a' && p.reason === 'password_changed'))
+      assert.deepEqual(
+        parts.flatMap((p) => p.tokenHashes),
+        hashes,
+      )
+      await stop()
+    } finally {
+      await Promise.all([first.end(), second.end()])
+    }
   })
 })

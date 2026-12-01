@@ -52,7 +52,7 @@ menu), which turns all of them off at once:
 | File | Role |
 | --- | --- |
 | `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), session, events, password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate, setup. Creates the demo account on first use. |
-| `session-events.server.ts` | Telling a device at once that its session ended (see "Signing out other devices" below): the in-process hub the handlers announce ended sessions to, the reasons remembered for a day, and the `GET /api/auth/events` stream. |
+| `session-events.server.ts`, `session-bus.postgres.server.ts` | Telling a device at once that its session ended (see "Signing out other devices" below): the hub the handlers announce ended sessions to, the reasons remembered for a day, and the `GET /api/auth/events` stream. With Postgres, announcements also go to every other instance over `LISTEN/NOTIFY` (`docs/adr/0003-session-events-across-instances.md`). |
 | `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
 | `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. Columns added since the first release (`recovery_saved_at`, `started_at`) are added on start, once, with existing rows backfilled. The SQLite half is tested in `auth.test.ts`; the Postgres half in `store.postgres.test.ts`, which runs only with `ORORA_TEST_DATABASE_URL` set. |
@@ -227,10 +227,11 @@ buffers the stream, the page checks once a minute instead, and on every return t
   proxy's `CF-Connecting-IP` /
   `X-Forwarded-For` only on Render or with `ORORA_TRUST_PROXY=true`; elsewhere they use the connection's address.
   Each account's backup is capped at 8 MB, and each address may save 64 MB of backups a day.
-- The session hub is in this process's memory too. With several servers, a device connected to another one would
-  only hear that its session ended at its stream's next database check (within 2 minutes) or its next request;
-  Postgres `LISTEN/NOTIFY` would make it instant. A restart forgets the reasons, so a device that was away then
-  hears only that its session ended.
+- Each instance holds only its own streams. With Postgres, an ending announced on one instance reaches devices
+  connected to the others over `LISTEN/NOTIFY` within milliseconds; an instance that isn't listening at that
+  moment (restarting, reconnecting) misses it, and its devices hear at their stream's next database check (within
+  2 minutes) or their next request. The reasons are kept in each instance's memory, so a restart forgets them and
+  a device that was away then hears only that its session ended.
 - Emails aren't verified (nothing is ever sent), and registering an email that's taken says so.
 - The backup can't be read or altered unnoticed, but the server could hand a device an older copy of a setting
   than the latest (it can't be told apart from one the customer saved earlier), or withhold it. It also sees

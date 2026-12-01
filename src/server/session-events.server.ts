@@ -1,10 +1,13 @@
 import '@tanstack/react-start/server-only'
-import type { SignOutReason } from '~/lib/auth'
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { signOutReasonSchema, type SignOutReason } from '~/lib/auth'
 import type { ActiveSession } from './auth.server'
 import type { AccountStore } from './store.server'
 
 // An open device keeps its unlocked key until it next asks, so each browser holds one quiet stream
-// and handlers that delete sessions announce which ended. In memory: right for one server.
+// and handlers that delete sessions announce which ended. Each instance knows only its own streams;
+// with Postgres, announcements also go to every other instance (session-bus.postgres.server.ts).
 
 type Watcher = {
   userId: string
@@ -50,13 +53,89 @@ function remember(tokenHash: string, reason: SignOutReason, now: number) {
   }
 }
 
-/** Tells the devices holding them, and remembers why for their next request. */
-export function announceEnded(tokenHashes: readonly string[], reason: SignOutReason, now = Date.now()) {
+/** Tells the devices on this instance that hold them, and remembers why for their next request. */
+function deliver(tokenHashes: readonly string[], reason: SignOutReason, now: number) {
   for (const hash of tokenHashes) {
     remember(hash, reason, now)
     for (const watcher of [...(byToken.get(hash) ?? [])]) watcher.end(reason)
   }
 }
+
+/** Tells the devices holding them, on this instance and every other, and remembers why. */
+export function announceEnded(tokenHashes: readonly string[], reason: SignOutReason, now = Date.now()) {
+  deliver(tokenHashes, reason, now)
+  if (bus && tokenHashes.length) {
+    // Not awaited: this instance's devices are told already, and a lost message only means another
+    // instance's devices hear at their stream's next database check (within two minutes).
+    void bus
+      .publish({ origin: ORIGIN, reason, tokenHashes: [...tokenHashes] })
+      .catch((error: unknown) => console.error('[sessions] telling the other instances failed', error))
+  }
+}
+
+/* --------------------------------------------------------- other instances */
+
+/** What one instance tells the others when sessions end. */
+export type EndedMessage = { origin: string; reason: SignOutReason; tokenHashes: string[] }
+
+/** How instances tell each other; with one server (SQLite) there is none. */
+export interface SessionBus {
+  publish(message: EndedMessage): Promise<void>
+  /** Calls `onMessage` with each raw payload once listening; resolves to a function that stops. */
+  subscribe(onMessage: (payload: string) => void): Promise<() => Promise<void>>
+}
+
+/** This instance, so it skips its own announcements when they come back. */
+const ORIGIN = randomUUID()
+
+const endedMessageSchema = z.object({
+  origin: z.string().max(64),
+  reason: signOutReasonSchema,
+  tokenHashes: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(1000),
+})
+
+let bus: SessionBus | null = null
+let stopListening: (() => Promise<void>) | null = null
+let connecting: Promise<void> | null = null
+
+/** Another instance's announcement: told to the devices here. Anything malformed is ignored. */
+export function hearEnded(payload: string, now = Date.now()) {
+  let message: z.infer<typeof endedMessageSchema>
+  try {
+    message = endedMessageSchema.parse(JSON.parse(payload))
+  } catch {
+    console.warn('[sessions] ignored a malformed announcement')
+    return
+  }
+  if (message.origin !== ORIGIN) deliver(message.tokenHashes, message.reason, now)
+}
+
+/** Joins the other instances once: hears their announcements and tells them this one's. */
+export function connectSessionBus(next: SessionBus): Promise<void> {
+  connecting ??= next
+    .subscribe((payload) => hearEnded(payload))
+    .then((stop) => {
+      stopListening = stop
+      bus = next
+    })
+    .catch((error: unknown) => {
+      connecting = null
+      throw error
+    })
+  return connecting
+}
+
+export async function disconnectSessionBus() {
+  const stop = stopListening
+  bus = null
+  stopListening = null
+  connecting = null
+  await stop?.()
+}
+
+/** For tests: an announcement as this instance would send it. */
+export const announcementFrom = (origin: 'this' | 'another', reason: SignOutReason, tokenHashes: string[]) =>
+  JSON.stringify({ origin: origin === 'this' ? ORIGIN : 'another-instance', reason, tokenHashes } satisfies EndedMessage)
 
 /** If it ended in the last day and this process saw it. */
 export function endedReason(tokenHash: string | null, now = Date.now()): SignOutReason | null {
@@ -100,9 +179,10 @@ export function closeAllStreams() {
   for (const list of [...byToken.values()]) for (const watcher of [...list]) watcher.end()
 }
 
-export function resetSessionEventsForTests() {
+export async function resetSessionEventsForTests() {
   closeAllStreams()
   recentlyEnded.clear()
+  await disconnectSessionBus()
 }
 
 /* ------------------------------------------------------------------ stream */

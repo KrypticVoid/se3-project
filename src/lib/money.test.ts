@@ -255,4 +255,10 @@ describe('formatting', () => {
     assert.equal(plain(formatMoneyCompact(-1_290_000)), `${MINUS}R 12,9K`)
     assert.equal(plain(formatMoneyCompact(-20)), 'R 0')
   })
+  it('drops a trailing ,0 from compact labels on every engine', () => {
+    assert.equal(plain(formatMoneyCompact(1_300_000)), 'R 13K')
+    assert.equal(plain(formatMoneyCompact(0)), 'R 0')
+    assert.equal(plain(formatMoneyCompact(50_000)), 'R 500')
+    assert.equal(plain(formatMoneyCompact(125_000_000)), 'R 1,3M')
+  })
 })

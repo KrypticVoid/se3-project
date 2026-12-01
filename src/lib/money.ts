@@ -11,11 +11,14 @@ export const MINUS = '−'
 export const MAX_AMOUNT_CENTS = 100_000_000 * 100
 
 const exactFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY })
-const wholeFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 })
+// minimumFractionDigits is spelled out: engines disagree on its default once maximumFractionDigits
+// is set (older V8, as in Node 22 and Chrome before 2025, wrote "R 13,0K" and "R 0,0").
+const wholeFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const compactFmt = new Intl.NumberFormat(LOCALE, {
   style: 'currency',
   currency: CURRENCY,
   notation: 'compact',
+  minimumFractionDigits: 0,
   maximumFractionDigits: 1,
 })
 const percentFmt = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 })

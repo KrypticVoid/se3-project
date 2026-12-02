@@ -57,8 +57,10 @@ when two instances run it at the same moment. A test starts two instances at onc
 - Limits hold across instances and survive deploys and restarts.
 - Each limited request costs one more small query (about 1 ms on Render's private network). Auth, backup
   and AI requests already go to the database, so the extra load is small.
-- The time comes from the app servers' clocks, so clock skew between instances can stretch or shorten a
-  window by that skew. That's seconds against windows of minutes to a day.
+- Windows are measured by the database's clock (`now()` in the same statement), not each instance's, so
+  instances whose clocks disagree still agree on when a window starts and ends. A test runs one instance an
+  hour fast and checks the window is still 60 s by the database's time. (The first version used each
+  instance's own clock, which let skew stretch or shorten a window.)
 
 ## Alternatives considered
 

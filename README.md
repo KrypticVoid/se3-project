@@ -121,7 +121,8 @@ flowchart LR
 | End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
 
 **CI** (`.github/workflows/ci.yml`) runs all of it on every pull request, plus a Docker build that has to
-report healthy. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to write each kind.
+report healthy. Its actions are pinned to commit SHAs (a step fails the run otherwise), and Dependabot keeps
+them current. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to write each kind.
 
 ## Running in production
 

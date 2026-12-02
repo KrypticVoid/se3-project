@@ -133,6 +133,35 @@ describe('the live bank', () => {
     assert.equal(seen[0]?.body, 'date,amount\n2026-11-03,-123.45')
   })
 
+  it('stops reading an upload at 6 MB, even a chunked one that never says how big it is', async () => {
+    const MB = 1024 * 1024
+    let pulled = 0
+    // 20 MB on offer in 1 MB chunks, with no Content-Length.
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (pulled === 20) return controller.close()
+        pulled += 1
+        controller.enqueue(new Uint8Array(MB))
+      },
+    })
+    const headers = new Headers({ 'cf-connecting-ip': nextIp(), cookie, 'content-type': 'application/pdf' })
+    const chunked = await handleBank(new Request('http://localhost/api/bank/statements', { method: 'POST', headers, body: endless, duplex: 'half' } as RequestInit), 'statements')
+    assert.equal(chunked.status, 413)
+    assert.equal(await code(chunked), 'too_large')
+    assert.ok(pulled <= 8, `read ${pulled} MB of 20 before stopping`)
+    assert.equal(seen.length, 0, 'nothing reached the bank API')
+
+    const declared = await handleBank(
+      new Request('http://localhost/api/bank/statements', {
+        method: 'POST',
+        headers: { 'cf-connecting-ip': nextIp(), cookie, 'content-length': String(7 * MB) },
+        body: 'x',
+      }),
+      'statements',
+    )
+    assert.equal(declared.status, 413, 'a declared size over the cap is refused before reading')
+  })
+
   it('says plainly when no live bank is set up', async () => {
     delete process.env.BANK_API_URL
     const response = await bank('transactions')

@@ -11,11 +11,16 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  # Workflows pin actions to commit SHAs with the version in a comment; Dependabot updates both.
+  # All of a month's action updates arrive as one PR.
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
   - package-ecosystem: docker
     directory: /
     target-branch: dev

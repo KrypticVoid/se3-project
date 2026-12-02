@@ -240,6 +240,29 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
         await Promise.all([first.end(), second.end()])
       }
     })
+
+    it('measure windows by the database’s clock, so an instance whose clock is off can’t shift them', async (t) => {
+      const target = await schema('limits_clock')
+      await store(target.url)
+      const sql = postgres(target.url, { max: 2, onnotice: () => {} })
+      try {
+        const rule = { limit: 2, windowMs: 60_000 }
+        // One instance's clock runs an hour fast: its hits still open a 60 s window by the database's time.
+        const fast = t.mock.method(Date, 'now', () => Date.prototype.getTime.call(new Date()) + 3_600_000)
+        assert.equal(await postgresLimiter(sql).take('login|203.0.113.9', rule), null)
+        assert.equal(await postgresLimiter(sql).take('login|203.0.113.9', rule), null)
+        fast.mock.restore()
+        const [row] = await sql`SELECT reset_at - (EXTRACT(EPOCH FROM now()) * 1000)::bigint AS left FROM rate_limits`
+        assert.ok(row && Number(row.left) > 0 && Number(row.left) <= 60_000, `window ends in ${row?.left} ms`)
+        // Another instance, with the right time, is told to wait at most the window, not an hour more.
+        const wait = await postgresLimiter(sql).take('login|203.0.113.9', rule)
+        assert.ok(wait !== null && wait >= 1 && wait <= 60, `told to wait ${wait} s`)
+        const still = await postgresLimiter(sql).blocked('login|203.0.113.9', rule)
+        assert.ok(still !== null && still >= wait - 1 && still <= wait, `still blocked for ${still} s`)
+      } finally {
+        await sql.end()
+      }
+    })
   })
 
   it('tells every instance when sessions end, in parts small enough for NOTIFY', async () => {

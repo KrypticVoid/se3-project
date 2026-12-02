@@ -34,7 +34,10 @@ export const RULES = {
   backupAddressBytes: { limit: 64 * 1024 * 1024, windowMs: 24 * 60 * MINUTE },
 } satisfies Record<string, Rule>
 
-/** The same four operations whether the counts live in memory or in Postgres. */
+/**
+ * The same four operations whether the counts live in memory or in Postgres. `now` is for tests: without it,
+ * memory uses this server's clock (there's only one), and Postgres the database's (so instances agree).
+ */
 export interface Limiter {
   /** Counts `cost` against the limit, or returns the seconds to wait when it doesn't fit (counting nothing). */
   take(key: string, rule: Rule, now?: number, cost?: number): Promise<number | null>

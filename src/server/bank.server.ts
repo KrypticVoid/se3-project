@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
+import { readBodyBytes } from './body.server'
 import { flagOn } from './flags.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 import { endedMessage, endedReason } from './session-events.server'
@@ -47,12 +48,12 @@ export async function handleBank(request: Request, path: string): Promise<Respon
   if (!base) return fail(503, 'bank_unavailable', 'Live bank connections aren’t set up on this server yet.')
   if (!BANK_PATH.test(path)) return fail(404, 'not_found', 'Not found.')
 
-  let body: ArrayBuffer | undefined
+  let body: Uint8Array<ArrayBuffer> | undefined
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    const declared = request.headers.get('content-length')
-    if (declared !== null && !(Number(declared) <= MAX_BODY_BYTES)) return fail(413, 'too_large', 'That file is too large.')
-    body = await request.arrayBuffer()
-    if (body.byteLength > MAX_BODY_BYTES) return fail(413, 'too_large', 'That file is too large.')
+    // Counted as it's read, so a chunked upload with no Content-Length stops at the cap too.
+    const bytes = await readBodyBytes(request, MAX_BODY_BYTES)
+    if (!bytes) return fail(413, 'too_large', 'That file is too large.')
+    body = bytes
   }
 
   const target = new URL(path + new URL(request.url).search, base.endsWith('/') ? base : `${base}/`)

@@ -34,6 +34,21 @@ export default tseslint.config(
     },
   },
   {
+    // A request body is read with readBody or readBodyBytes (body.server.ts), which stop at a size limit.
+    // These read all of it first, however large, before anything can check.
+    files: ['src/server/**/*.ts', 'src/routes/api/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.object.name=/^(request|req)$/][callee.property.name=/^(arrayBuffer|blob|formData|json|text|bytes)$/]",
+          message: 'Read request bodies with readBody or readBodyBytes from body.server.ts, which stop at a size limit.',
+        },
+      ],
+    },
+  },
+  {
     // Tests read loosely shaped responses, and assert a value is there before using it (a wrong guess
     // fails the test, which is the point).
     files: ['**/*.test.ts', '**/*.test.tsx', 'src/server/*.testing.ts', 'e2e/**'],

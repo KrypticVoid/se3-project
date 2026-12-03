@@ -42,7 +42,7 @@ You need **Node 26** (see `.nvmrc`; `pnpm install` refuses any other major) and 
 ```sh
 nvm use                                  # or fnm use: both read .nvmrc
 npm install --global pnpm@10.33.2        # Node 25+ no longer ships corepack
-pnpm install
+pnpm ci
 pnpm dev                                 # http://localhost:3000
 ```
 

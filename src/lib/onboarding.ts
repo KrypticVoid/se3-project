@@ -43,7 +43,7 @@ export function afterWelcome(next: string | undefined): string {
 export function periodShowing(statementTo: IsoDate, today: IsoDate): Period {
   if (statementTo >= startOfMonth(today)) return 'this-month'
   if (statementTo >= startOfMonth(addMonths(today, -1))) return 'last-month'
-  if (statementTo >= startOfMonth(addMonths(today, -3))) return '3m'
-  if (statementTo >= startOfMonth(addMonths(today, -6))) return '6m'
+  if (statementTo >= startOfMonth(addMonths(today, -2))) return '3m'
+  if (statementTo >= startOfMonth(addMonths(today, -5))) return '6m'
   return '12m'
 }

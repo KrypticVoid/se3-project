@@ -10,7 +10,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const periodInput = z
   .enum(['this-month', 'last-month', '3m', '6m', '12m'])
   .describe(
-    'this-month: the 1st of this month to today, compared with the same days last month. last-month: the whole of last month. 3m, 6m, 12m: that many whole months up to the end of last month.',
+    'this-month: the 1st of this month to today, compared with the same days last month. last-month: the whole of last month. 3m, 6m, 12m: that many months counting this one, from the 1st of the earliest month to today, compared with the same days before.',
   )
 
 export const spendingSummaryTool = toolDefinition({

@@ -24,6 +24,7 @@ function goal(overrides: Omit<Partial<GoalRow>, 'goal'> & { goal?: Partial<Goal>
     pace: 99_300,
     projectedDate: '2029-03-01',
     reachedOn: null,
+    interest: null,
     ...rest,
   }
 }

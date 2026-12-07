@@ -12,6 +12,7 @@ import {
   type IsoDate,
 } from '~/lib/dates'
 import { formatMoney, formatMoneyWholeOrCents, roundCents, roundDownCents } from '~/lib/money'
+import { plural } from '~/lib/plural'
 import type { BudgetRow, Dashboard, GoalRow } from './insights'
 
 /** Only "over" and "warn" are coloured; everything else reads quietly. */
@@ -31,7 +32,6 @@ export type Words = {
 const money = formatMoneyWholeOrCents
 /** A daily allowance in whole rands, rounded down so following it never takes a budget over. */
 const perDay = (cents: number) => money(roundDownCents(cents, 100))
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** "Groceries", "Groceries and Transport", "Groceries, Transport and 2 more". */
 export function listNames(names: string[]) {

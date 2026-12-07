@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { aiChoicesSchema } from '~/lib/ai/mode'
 import { isoDateSchema, monthKeySchema } from '~/lib/dates'
 import { categorySchema, SPENDING_CATEGORIES, spendingCategorySchema } from './categories'
+import { MAX_INTEREST_RATE } from './interest'
 
 const cents = z.number().int()
 const positiveCents = cents.positive().max(100_000_000_00)
@@ -88,6 +89,10 @@ export const goalSchema = z.object({
   dueDate: isoDateSchema.optional(),
   /** Debt only: purchases on this account (from `createdAt`) add to the debt. */
   accountId: shortId.optional(),
+  /** Debt only: yearly, in percent. */
+  interestRate: z.number().min(0).max(MAX_INTEREST_RATE).optional(),
+  /** Debt only: the planned monthly payment. */
+  repayment: positiveCents.optional(),
   createdAt: isoDateSchema,
 })
 export type Goal = z.infer<typeof goalSchema>

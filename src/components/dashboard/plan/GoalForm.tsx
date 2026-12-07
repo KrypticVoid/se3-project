@@ -11,12 +11,13 @@ import { track } from '~/lib/analytics'
 import { addDays, addMonths, dateInputUnfinished, endOfMonth, formatMonthShort, monthKey, todayIso } from '~/lib/dates'
 import { errorText } from '~/lib/error-text'
 import type { Dashboard } from '~/lib/spending/insights'
+import { latestGoalDate, newId } from '~/lib/spending/plan-rules'
 import type { Goal } from '~/lib/spending/schema'
 import { DeleteButton } from './DeleteButton'
 import { DeleteFooter } from './DeleteFooter'
 import { focusFirstInvalid } from './focus-first-invalid'
 import { FIELD_LABEL } from './plan-classes'
-import { checkGoal, latestGoalDate, NAME_MAX, newId, removerFor, SAVE_FAILED, toRands, type GoalErrors } from './plan-forms'
+import { checkGoal, NAME_MAX, removerFor, SAVE_FAILED, tidyRate, toRands, type GoalErrors } from './plan-forms'
 
 export type GoalFormProps = {
   initial?: Goal
@@ -37,6 +38,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
   const [start, setStart] = useState(initial?.startAmount ? toRands(initial.startAmount) : '')
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '')
   const [accountId, setAccountId] = useState(initial?.accountId ?? '')
+  const [rate, setRate] = useState(initial?.interestRate !== undefined ? String(initial.interestRate) : '')
+  const [repayment, setRepayment] = useState(initial?.repayment ? toRands(initial.repayment) : '')
   const [errors, setErrors] = useState<GoalErrors>({})
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -51,7 +54,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
     event.preventDefault()
     const form = event.currentTarget
     const checked = checkGoal(
-      { kind, name, target, start, dueDate, accountId: linkTo },
+      { kind, name, target, start, dueDate, accountId: linkTo, rate, repayment },
       {
         today,
         otherNames: d.goals.filter((g) => g.goal.id !== initial?.id).map((g) => g.goal.name),
@@ -75,6 +78,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
         startAmount: kind === 'save' ? checked.start : 0,
         ...(dueDate && { dueDate }),
         ...(kind === 'debt' && linkTo && { accountId: linkTo }),
+        ...(kind === 'debt' && checked.rate !== undefined && { interestRate: checked.rate }),
+        ...(kind === 'debt' && checked.repayment !== undefined && { repayment: checked.repayment }),
         createdAt: initial?.createdAt ?? today,
       })
       track('goal_saved', { operation: initial ? 'updated' : 'created', goal_type: kind, has_due_date: Boolean(dueDate) })
@@ -118,7 +123,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
           }}
           error={errors.name}
         />
-        <div className={`mt-3 grid items-start gap-3 ${kind === 'save' ? 'sm:grid-cols-2' : ''}`}>
+        <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
           <MoneyField
             id={`${ids}-target`}
             labelClassName={FIELD_LABEL}
@@ -149,7 +154,47 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
               error={errors.start}
             />
           )}
+          {kind === 'debt' && (
+            <Field
+              id={`${ids}-rate`}
+              labelClassName={FIELD_LABEL}
+              label={
+                <>
+                  Interest rate <span className="font-normal text-foreground-muted">(optional)</span>
+                </>
+              }
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="e.g. 20.75"
+              hint="% a year, from your statement"
+              value={rate}
+              onChange={(e) => {
+                setRate(tidyRate(e.target.value))
+                clear('rate')
+              }}
+              error={errors.rate}
+            />
+          )}
         </div>
+        {kind === 'debt' && (
+          <MoneyField
+            id={`${ids}-repayment`}
+            className="mt-3"
+            labelClassName={FIELD_LABEL}
+            label={
+              <>
+                Paying each month <span className="font-normal text-foreground-muted">(optional)</span>
+              </>
+            }
+            hint="Left empty, ORORA goes by how fast you’ve been paying it off."
+            value={repayment}
+            onValueChange={(text, _cents, how) => {
+              setRepayment(text)
+              if (how === 'edited') clear('repayment')
+            }}
+            error={errors.repayment}
+          />
+        )}
         <div className="mt-3">
           <label htmlFor={`${ids}-due`} className={FIELD_LABEL}>
             {kind === 'save' ? 'Reach it by' : 'Pay it off by'} <span className="font-normal text-foreground-muted">(optional)</span>

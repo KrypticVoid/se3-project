@@ -9,6 +9,7 @@ import { goalAmounts, goalWords } from '~/lib/spending/plan-words'
 import { DetailHead } from './DetailHead'
 import { DetailHero } from './DetailHero'
 import { DetailLead } from './DetailLead'
+import { InterestPlan } from './InterestPlan'
 import { FOOT_LINK } from './plan-classes'
 import { PlanChip } from './PlanChip'
 
@@ -68,6 +69,8 @@ export function GoalDetail({
       <div className="pt-7 pb-6 lg:pt-9 lg:pb-8 lg:short:pt-6 lg:short:pb-5">
         <GoalCourse row={row} asOf={asOf} />
       </div>
+
+      {!saving && <InterestPlan row={row} asOf={asOf} onEdit={onEdit} />}
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {!done && (

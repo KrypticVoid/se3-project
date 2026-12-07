@@ -12,17 +12,16 @@ import { errorText } from '~/lib/error-text'
 import { formatMoneyWhole } from '~/lib/money'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
+import { budgetDateBounds, newId } from '~/lib/spending/plan-rules'
 import type { Budget } from '~/lib/spending/schema'
 import { DeleteButton } from './DeleteButton'
 import { DeleteFooter } from './DeleteFooter'
 import { focusFirstInvalid } from './focus-first-invalid'
 import { FIELD_LABEL } from './plan-classes'
 import {
-  budgetDateBounds,
   checkBudget,
   monthlyBudgetFor,
   NAME_MAX,
-  newId,
   removerFor,
   SAVE_FAILED,
   toRands,

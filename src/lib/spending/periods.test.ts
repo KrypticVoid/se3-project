@@ -11,11 +11,18 @@ describe('periodWindow', () => {
     assert.equal(w.chart.to, '2026-03-31')
     assert.equal(w.granularity, 'day')
   })
-  it('uses whole months for multi-month periods', () => {
+  it('counts this month in multi-month periods, compared with the same days before', () => {
     const w = periodWindow('3m', '2026-11-26')
-    assert.deepEqual(w.range, { from: '2026-08-01', to: '2026-10-31' })
-    assert.deepEqual(w.previous, { from: '2026-05-01', to: '2026-07-31' })
+    assert.deepEqual(w.range, { from: '2026-09-01', to: '2026-11-26' })
+    assert.deepEqual(w.previous, { from: '2026-06-01', to: '2026-08-26' })
+    assert.deepEqual(w.chart, { from: '2026-09-01', to: '2026-11-30' })
     assert.equal(w.granularity, 'week')
+  })
+  it('spans twelve months including this one', () => {
+    const w = periodWindow('12m', '2026-12-03')
+    assert.deepEqual(w.range, { from: '2026-01-01', to: '2026-12-03' })
+    assert.deepEqual(w.previous, { from: '2025-01-01', to: '2025-12-03' })
+    assert.equal(w.granularity, 'month')
   })
   it('crosses year boundaries', () => {
     const w = periodWindow('last-month', '2026-01-10')
@@ -27,8 +34,8 @@ describe('periodWindow', () => {
 describe('monthsNeeded', () => {
   it('covers the comparison period and the 12-month trend', () => {
     const months = monthsNeeded('12m', '2026-11-26')
-    assert.equal(months[0], '2024-11')
+    assert.equal(months[0], '2024-12')
     assert.equal(months.at(-1), '2026-11')
-    assert.equal(months.length, 25)
+    assert.equal(months.length, 24)
   })
 })

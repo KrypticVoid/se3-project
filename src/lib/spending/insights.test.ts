@@ -273,17 +273,18 @@ describe('chart lines', () => {
   it('lines up with week and month steps, reading balances at each step’s end', () => {
     const history = [
       ...base,
-      tx('aug-pay', '2026-08-20', -40_000, 'debt', { goalId: 'g_card', source: 'manual' }),
-      tx('sep-food', '2026-09-03', -3_000, 'groceries'),
+      tx('sep-pay', '2026-09-20', -40_000, 'debt', { goalId: 'g_card', source: 'manual' }),
+      tx('oct-food', '2026-10-03', -3_000, 'groceries'),
     ]
     const longer = { ...input(history), goals: [{ ...goals[1]!, createdAt: '2026-07-01' }] }
     for (const period of ['3m', '12m'] as const) {
       const view = buildDashboard({ ...longer, period })
       const { buckets, lines: viewLines } = view.series
       for (const line of Object.values(viewLines)) assert.equal(line?.values.length, buckets.length)
-      const august = buckets.findIndex((b) => b.from <= '2026-08-20' && b.to >= '2026-08-20')
-      assert.equal(viewLines.owed?.values[august], 160_000)
-      if (august > 0) assert.equal(viewLines.owed?.values[august - 1], 200_000)
+      const paid = buckets.findIndex((b) => b.from <= '2026-09-20' && b.to >= '2026-09-20')
+      assert.ok(paid > 0)
+      assert.equal(viewLines.owed?.values[paid], 160_000)
+      assert.equal(viewLines.owed?.values[paid - 1], 200_000)
     }
   })
 })

@@ -28,6 +28,7 @@ export function ConversationView({
   onDraftChange,
   onSend,
   stickToEnd,
+  compact,
 }: {
   chat: AskChat
   busy: boolean
@@ -36,6 +37,8 @@ export function ConversationView({
   onDraftChange: (text: string) => void
   onSend: (text: string) => void
   stickToEnd: RefObject<boolean>
+  /** In the small panel over a page, rather than on the Ask page. */
+  compact: boolean
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -58,9 +61,16 @@ export function ConversationView({
   }, [chat.messages, chat.interrupts, busy, stickToEnd])
 
   // Only where there's a keyboard: on phones it would throw the keyboard up.
-  useEffect(() => {
+  const focusInput = () => {
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true })
-  }, [])
+  }
+  useEffect(focusInput, [])
+
+  // The picked suggestion goes with the welcome, so focus stays for a follow-up.
+  function pick(question: string) {
+    onSend(question)
+    focusInput()
+  }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -84,16 +94,16 @@ export function ConversationView({
   const lengthId = `${inputId}-length`
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-chat-compact={compact ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       <div
         ref={listRef}
-        className="scroll-area flex min-h-0 flex-1 flex-col px-5 pb-6 sm:px-7 lg:px-10"
+        className={`scroll-area flex min-h-0 flex-1 flex-col ${compact ? 'px-4 pb-4' : 'px-5 pb-6 sm:px-7 lg:px-10'}`}
         aria-live="polite"
         aria-busy={busy}
       >
         <div className={`${column} flex flex-1 flex-col`}>
           {empty ? (
-            <Welcome available={available} onPick={onSend} />
+            <Welcome available={available} onPick={pick} />
           ) : (
             <ol className="flex flex-col gap-6 pt-2">
               {chat.messages.map((message) => (
@@ -117,6 +127,7 @@ export function ConversationView({
                 interrupt.kind === 'tool-approval' ? (
                   <li key={interrupt.id}>
                     <Approval
+                      toolCallId={interrupt.toolCallId}
                       toolName={interrupt.toolName}
                       args={interrupt.originalArgs}
                       disabled={!interrupt.canResolve || chat.resuming}
@@ -149,7 +160,7 @@ export function ConversationView({
       </div>
 
       {/* Phones' bottom bar below owns the home indicator's inset. */}
-      <form onSubmit={onSubmit} className="shrink-0 px-5 pt-2 pb-4 sm:px-7 lg:px-10 lg:pb-5">
+      <form onSubmit={onSubmit} className={`shrink-0 ${compact ? 'px-3 pt-2 pb-3' : 'px-5 pt-2 pb-4 sm:px-7 lg:px-10 lg:pb-5'}`}>
         <div className={column}>
           <label htmlFor={inputId} className="sr-only">
             Your question
@@ -165,7 +176,7 @@ export function ConversationView({
               disabled={available === false}
               onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={empty ? 'Ask about your spending, budgets or goals…' : 'Ask a follow-up…'}
+              placeholder={empty ? (compact ? 'Ask about this page, or anything else…' : 'Ask about your money, or ask me to do something…') : 'Ask a follow-up…'}
               className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2 text-md text-ink outline-none [field-sizing:content] placeholder:text-foreground-muted disabled:cursor-not-allowed"
             />
             {busy ? (
@@ -184,7 +195,7 @@ export function ConversationView({
             )}
           </div>
           {/* Phones keep the disclaimer on one line; "New chat" wraps under it when they can't share a row. */}
-          <div className="mt-2 flex items-start gap-x-3 gap-y-1 px-1 max-lg:flex-wrap">
+          <div className="mt-2 flex items-start gap-x-3 gap-y-1 px-1 chat-compact:flex-wrap">
             {nearLimit ? (
               <p id={lengthId} className="mr-auto min-w-0 text-xs leading-snug text-foreground-secondary">
                 {charactersLeft > 0

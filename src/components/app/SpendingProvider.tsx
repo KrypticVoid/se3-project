@@ -14,9 +14,11 @@ import {
   linkToGoal,
   loadDashboard,
   recategorize as recategorizeTransaction,
+  recategorizeMany,
   removeOwnTransactions,
   removeStatement as removeStatementTransactions,
   removeTransaction as removeManualTransaction,
+  restoreGoal,
   restoreOwnTransactions,
   syncVault,
   unhideTransactions,
@@ -33,7 +35,6 @@ const BACKUP_CHECK_MS = 60_000
 
 const messageFor = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'
-
 
 /** Owns the decrypted dashboard, in memory only; the last one stays on screen while the next loads. */
 export function SpendingProvider({ user, period, children }: { user: User; period: Period; children: ReactNode }) {
@@ -148,7 +149,9 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       retry: reload,
       changeBudgets: thenReload(changeBudgetList),
       changeGoals: thenReload(changeGoalList),
+      restoreGoal: thenReload(restoreGoal),
       recategorize: thenReload(recategorizeTransaction),
+      recategorizeMany: thenReload(recategorizeMany),
       addTransaction: thenReload(addManualTransaction),
       removeTransaction: thenReload(removeManualTransaction),
       importStatement: thenReload(importStatementTransactions),

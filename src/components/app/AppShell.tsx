@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AskWidget } from '~/components/ai/AskWidget'
 import type { User } from '~/lib/auth'
 import { BottomNav } from './shell/BottomNav'
 import { Masthead } from './shell/Masthead'
@@ -16,6 +17,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
       {/* safe-x keeps clear of the notch in landscape (viewport-fit=cover). */}
       <main id="main" tabIndex={-1} className="safe-x relative flex min-h-0 flex-1 flex-col overflow-clip outline-none">
         {children}
+        <AskWidget />
       </main>
       {/* Large screens with height to spare; phones have the bottom bar there instead. */}
       <SiteFooter signedIn className="hidden lg:tall:block" />

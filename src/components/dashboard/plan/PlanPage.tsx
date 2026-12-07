@@ -32,7 +32,7 @@ const QUIET_BUTTON = 'btn btn-ghost min-h-8 px-2 text-sm whitespace-nowrap'
 /** Large screens: the list beside the picked one's detail. Phones open a detail as its own page. */
 export function PlanPage() {
   const d = useDashboard()
-  const { changeBudgets, changeGoals } = useSpending()
+  const { changeBudgets, changeGoals, restoreGoal } = useSpending()
   const { openQuickAdd } = useQuickAdd()
   const { notify } = useToast()
   const safely = useSafeAction()
@@ -108,10 +108,12 @@ export function PlanPage() {
   }
 
   async function deleteGoal(goal: Goal) {
+    // Deleting drops the goal's links too, so Undo needs them.
+    const links = d.goalLinks
     await changeGoals({ op: 'remove', ids: [goal.id] })
     notify({
       message: `Deleted the ${goal.name} goal`,
-      action: { label: 'Undo', onClick: () => void safely(() => changeGoals({ op: 'upsert', items: [goal] })) },
+      action: { label: 'Undo', onClick: () => void safely(() => restoreGoal(goal, links)) },
     })
   }
 

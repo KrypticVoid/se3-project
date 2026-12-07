@@ -54,6 +54,8 @@ export function roundUpCents(value: number, step = 1): number {
 /** Cents rounded to whole rands (still in cents), half away from zero. */
 export const roundToRand = (cents: number) => roundCents(cents / 100) * 100
 
+export const randsToCents = (rands: number) => roundCents(rands * 100)
+
 /* ------------------------------------------------------------- formatting */
 
 /** Puts the sign in front of the currency with a true minus: −R 720,82. */

@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '~/components/ui/EmptyState'
+import { useAskOrora } from '~/hooks/useAskOrora'
 import { useCompact } from '~/hooks/useCompact'
 import { useRowsThatFit } from '~/hooks/useRowsThatFit'
 import { useDashboard } from '~/hooks/useDashboard'
@@ -29,6 +30,7 @@ export function TransactionsPage() {
   const navigate = routeApi.useNavigate()
   // Phones fit as many one-tap rows as the screen holds, so nothing scrolls; the pager turns pages.
   const compact = useCompact()
+  const { enabled: askShown } = useAskOrora()
   const wide = !compact
   const { rowsPerPage } = usePreferences()
   const { q = '', category, flow, account, source, sort = 'date', dir = 'desc', page = 1 } = search
@@ -195,8 +197,8 @@ export function TransactionsPage() {
             </span>
           )}
         </p>
-        {/* Phones keep the pager's height even with one page, so the rows' room (and the fit) holds still. */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 max-lg:min-h-11">
+        {/* Phones keep the pager's height even with one page, so the rows' room (and the fit) holds still; Ask ORORA's launcher has the corner. */}
+        <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 max-lg:min-h-11 ${askShown ? 'lg:pr-7' : ''}`}>
           {!compact && (
             <RowsPerPageSelect
               value={rowsPerPage}

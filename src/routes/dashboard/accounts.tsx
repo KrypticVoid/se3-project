@@ -9,6 +9,8 @@ export const Route = createFileRoute('/dashboard/accounts')({
     account: z.string().max(64).optional().catch(undefined),
     // Opens Connect a bank straight away.
     connect: z.literal(1).optional().catch(undefined),
+    // Opens Upload a statement straight away.
+    upload: z.literal(1).optional().catch(undefined),
   }),
   component: AccountsPage,
 })

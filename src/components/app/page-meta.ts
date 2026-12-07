@@ -8,10 +8,7 @@ export type PageMeta = {
   ownPeriod?: boolean
   /** Phones: the page scrolls inside its own list, not as one column. */
   fixedOnPhone?: boolean
-  /**
-   * Phones: the title and the page's tabs stay put while only the content under them scrolls. On a phone
-   * held sideways there isn't the height for that, and the page scrolls as one column again.
-   */
+  /** Phones: the title and tabs stay put and only the content scrolls, except held sideways. */
   headerStaysOnPhone?: boolean
 }
 

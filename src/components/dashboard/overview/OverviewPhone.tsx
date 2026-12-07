@@ -16,10 +16,7 @@ const STORIES: { id: Story; label: string }[] = [
   { id: 'where', label: 'Where it went' },
 ]
 
-/**
- * One story at a time, under tabs that stay put while the story scrolls. All three stay mounted (hidden),
- * so ORORA's read carries on whichever shows.
- */
+/** One story at a time under fixed tabs; all stay mounted so ORORA's read carries on whichever shows. */
 export function OverviewPhone({ dashboard, period }: { dashboard: Dashboard; period: Period | undefined }) {
   const [story, setStory] = useState<Story>('summary')
   const scroller = useRef<HTMLDivElement>(null)

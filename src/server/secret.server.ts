@@ -1,8 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { createHash, createHmac } from 'node:crypto'
 
-// A pepper for the stored password and recovery-code hashes, so a stolen accounts database alone
-// can't test guesses. ORORA_VAULT_PREVIOUS_SECRETS still verify, and are rehashed at sign-in.
+// Pepper for stored hashes, so a stolen database alone can't test guesses; old secrets still verify.
 
 const MIN_SECRET_LENGTH = 32
 

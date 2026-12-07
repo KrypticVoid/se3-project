@@ -8,8 +8,7 @@ import { store } from './auth-api.server'
 import { currentSession } from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 
-// PostHog's rules are downloaded and decided here (local evaluation), so an account's id and email
-// never go to PostHog. Without PostHog, ORORA_FLAGS (ask-orora=on) sets flags for everyone.
+// PostHog's rules are evaluated here so ids never reach it; without PostHog, ORORA_FLAGS sets them for all.
 
 const OPENFEATURE_DOMAIN = 'orora'
 /** With PostHog's ETags, about 45 000 of the free million requests a month. */

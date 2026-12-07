@@ -20,8 +20,7 @@ import { mockDb } from './db'
 import { currentOroraLink, linkedOroraIds } from './orora'
 import { apiError, LATENCY_MS, requestUser } from './http'
 
-// Deterministic: the same user and day always give the same transactions, so re-syncing is stable.
-// A few stories are planted for the insights to find (a price rise, December spikes, and so on).
+// Same user and day, same transactions; a few stories (a price rise, December spikes) are planted to find.
 
 /** 32-bit string hash (FNV-1a). */
 export function hash(input: string) {
@@ -336,8 +335,7 @@ export const bankHandlers = [
     const from = parsed.data.from < earliest ? earliest : parsed.data.from
     const to = parsed.data.to > today ? today : parsed.data.to
 
-    // ORORA Bank only for the accounts the customer brought in (none once they removed it). The
-    // whole history is generated and then filtered, so every transaction keeps the same id.
+    // Only the accounts the customer added; the whole history is filtered, so ids never change.
     const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
     const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((t) => ororaIds.has(t.accountId)) : []
     const connected = connectedTransactions(user.id, from, to)

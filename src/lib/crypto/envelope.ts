@@ -14,8 +14,7 @@ export class VaultError extends Error {
 const VERSION = 3
 
 const subtle = () => globalThis.crypto.subtle
-// Binds each record to its owner and slot ("usr_x|month:2026-11"): swapped ciphertext won't open.
-// From version 3 the version is bound too, so an envelope can't be passed off as another version.
+// Binds a record to its owner, slot and (from v3) version, so swapped or relabelled ciphertext won't open.
 const aadFor = (userId: string, slot: string, version: number) => utf8(version === 2 ? `${userId}|${slot}` : `${userId}|${slot}|v${version}`)
 
 /** Non-extractable, so it can't be read back out of the browser's key store. */
@@ -29,10 +28,7 @@ async function streamThrough(bytes: Uint8Array<ArrayBuffer>, stream: Compression
 
 /* ----------------------------------------------------------------- padding */
 
-// Compressing first makes the ciphertext's length depend on what's in it, not only on how much,
-// and whoever stores it (the backup server) sees that length. Padding rounds it up to one of a few
-// sizes, so a stored record says roughly how big it is and little else.
-// See docs/adr/0001-pad-sealed-records.md.
+// Padding hides from the server how well a record compressed; see docs/adr/0001-pad-sealed-records.md.
 
 const LENGTH_BYTES = 4
 /** Every sealed record is at least this big, so small settings all look the same. */
@@ -40,11 +36,7 @@ const MIN_PADDED = 256
 /** The most plaintext an envelope can carry: the schema's ciphertext limit, less GCM's 16-byte tag. */
 export const MAX_PADDED = (MAX_CIPHERTEXT_CHARS / 4) * 3 - 16
 
-/**
- * Padmé (Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and Communication with
- * PURBs", 2019): keeps only the top few bits of a length, so it gives away O(log log n) bits about
- * the size instead of O(log n), for at most 12% more bytes (under 3% from 64 kB).
- */
+/** Padmé (Nikitin et al., 2019): leaks O(log log n) bits of a length for at most 12% more bytes. */
 export function padmeLength(length: number): number {
   if (length < 2) return length
   const exponent = 31 - Math.clz32(length) // floor(log2(length)), exactly
@@ -53,8 +45,7 @@ export function padmeLength(length: number): number {
   return Math.ceil(length / step) * step
 }
 
-/** The padded size for `contentLength` bytes: its length, then the bytes, then zeros. Never past MAX_PADDED
- * unless the content alone is (the schema then turns it away, as before padding). */
+/** Length, bytes, then zeros; never past MAX_PADDED unless the content alone is. */
 export function paddedLength(contentLength: number): number {
   const framed = LENGTH_BYTES + contentLength
   return Math.min(Math.max(MIN_PADDED, padmeLength(framed)), Math.max(framed, MAX_PADDED))

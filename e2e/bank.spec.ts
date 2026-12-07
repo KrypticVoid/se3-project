@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signInAsDemo } from './support'
 
-// The mock bank answers in the page (src/mocks). These go through its writes: path parameters,
-// POST and PATCH bodies, DELETE, and a multipart upload.
+// Exercises the in-page mock bank's writes: path params, POST and PATCH bodies, DELETE and an upload.
 
 test('a bank connects through consent and approval, then is removed', async ({ page }) => {
   await signInAsDemo(page)

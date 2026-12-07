@@ -73,12 +73,10 @@ function changesState(handlerType: string, request: Request) {
   return new URL(request.url).pathname.toLowerCase().startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
 }
 
-// CSRF: only this site's pages may change state, backing up the cookie's SameSite=Strict.
-// Defining a start instance turns off Start's own check, which covers server functions only.
+// CSRF: only this site may change state, backing SameSite=Strict; a start instance turns off Start's own check.
 const sameOriginServerFns = createCsrfMiddleware({
   filter: (ctx) => changesState(ctx.handlerType, ctx.request),
-  // Render's HTTPS proxy makes this server see itself as http://, so trust x-forwarded-proto.
-  // Cross-site pages can't set it without a CORS preflight, which is never granted.
+  // Render's proxy makes requests look like http://, so trust x-forwarded-proto; cross-site pages can't set it.
   origin: (origin, { request }) => {
     const own = new URL(request.url)
     const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()

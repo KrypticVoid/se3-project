@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signInAsDemo, uniqueEmail } from './support'
 
-// This server has the live-bank flag on for everyone, and a stand-in bank API behind it
-// (playwright.config.ts, e2e/fake-bank-api.mjs): the same build as the others, switched by a flag.
+// Same build with the live-bank flag on and a stand-in bank API behind it (see playwright.config.ts).
 
 test('an account with the live-bank flag gets its transactions from the bank API, through ORORA’s server', async ({ page }) => {
   const bankRequests: string[] = []

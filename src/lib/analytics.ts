@@ -4,8 +4,7 @@ import { apiRequest } from './api'
 import { authStore } from './auth-client'
 import { scrubEvent, type AnalyticsEvent, type AnalyticsEvents } from './analytics-privacy'
 
-// PostHog loads only after a yes: until then nothing is downloaded, stored or sent. Every
-// optional collector is off in code, so PostHog's dashboard can't switch one on.
+// PostHog loads only after a yes, with every optional collector off in code, not just in its dashboard.
 
 const CONSENT_KEY = 'orora:analytics'
 
@@ -106,8 +105,7 @@ function followAccount(posthog: PostHog) {
   const user = auth.status === 'authenticated' ? auth.user : null
   const who = user ? (user.demo ? 'demo' : user.id) : null
   if (who === identified) return
-  // PostHog remembers who it was told about across visits. When that isn't this account, start
-  // a fresh anonymous visitor, so nobody's activity is joined to someone else's.
+  // PostHog remembers past visitors; another account starts a fresh anonymous one so activity never mixes.
   const known = posthog.get_property('$user_state') === 'identified' ? posthog.get_distinct_id() : null
   if ((known !== null && known !== who) || (posthog.get_property('demo') === true && who !== 'demo')) posthog.reset()
   if (who === 'demo') posthog.register({ demo: true })

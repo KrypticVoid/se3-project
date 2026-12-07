@@ -2,8 +2,7 @@ import type { SignOutReason } from './auth'
 import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 
-// Records are sealed in this browser with the account's data key, so a copy of this database
-// reveals only record counts and dates.
+// Records are sealed with the data key, so a copy of this database shows only counts and dates.
 
 const DB_NAME = 'orora-vault-2'
 const DB_VERSION = 1

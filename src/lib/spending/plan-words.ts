@@ -149,8 +149,7 @@ export function budgetPlaces(row: BudgetRow) {
 /** The month's budgets as one sentence, with at most one quieter line under it. */
 export type Sentence = { text: string; note: string | null }
 
-// Totals cover the monthly category budgets only: an uncategorised budget's purchases are also in
-// a category budget, so adding both would count that money twice.
+// Monthly category budgets only: an uncategorised budget's purchases are already in one.
 export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence {
   const b = d.budgets
   const month = formatMonthName(b.month)
@@ -462,8 +461,7 @@ export function budgetSeries(row: BudgetRow): BudgetSeries {
     values.push(lastKnown !== null && step.from <= lastKnown ? running : null)
   }
 
-  // Regular payments count on the day they went through and only the rest of the limit is spread
-  // evenly, so rent paid on the 1st sits on the line instead of towering over it.
+  // Regular payments stay on their day and only the rest spreads evenly, so rent on the 1st doesn't tower.
   let fixedSoFar = 0
   const fixedBy = steps.map((step) => {
     const first = daysBetween(from, step.from) - 1

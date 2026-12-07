@@ -1,7 +1,6 @@
 import { fromBase64, randomBytes, toBase64, utf8 } from './bytes'
 
-// The password is stretched (PBKDF2) and split (HKDF) into an auth key, which the server stores
-// only as a slow hash, and a wrap key that never leaves the browser and encrypts the data key.
+// PBKDF2 then HKDF split the password into an auth key (server keeps a slow hash) and a browser-only wrap key.
 
 /** OWASP's 2023 recommendation for PBKDF2-HMAC-SHA256. */
 export const PBKDF2_ITERATIONS = 600_000

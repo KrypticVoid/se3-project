@@ -8,8 +8,7 @@ import { flagOn } from './flags.server'
 import { clientIp, limiter, RULES, type Rule } from './rate-limit.server'
 import { endedReason } from './session-events.server'
 
-// Every request costs money on the operator's Anthropic key, so it needs a session with the
-// ask-orora flag on and stays inside daily limits. Customer data never comes here in bulk.
+// Each request costs the operator money, so it needs a session, the ask-orora flag and daily limits.
 
 type User = NonNullable<Awaited<ReturnType<typeof currentSession>>>['user']
 

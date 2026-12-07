@@ -1,6 +1,4 @@
-// Draws ORORA's favicon and app icons from one geometry: pnpm icons
-// The mark is src/components/brand/OroraMark.tsx; keep the two in step. Writes public/favicon.svg and
-// renders the PNGs with Playwright's Chromium (set PLAYWRIGHT_CHROMIUM_PATH to use one already installed).
+// Draws the favicon and app icons from OroraMark.tsx's geometry (pnpm icons); keep the two in step.
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -23,10 +21,7 @@ const SKY = `
     <stop offset="0" stop-color="#6edebd" stop-opacity=".3"/><stop offset=".55" stop-color="#7a92ff" stop-opacity=".12"/><stop offset="1" stop-color="#7a92ff" stop-opacity="0"/>
   </radialGradient>`
 
-/**
- * `corner`: the tile's corner radius (0 for full-bleed icons the platform rounds or masks itself).
- * `scale`: how much of the tile the mark spans; maskable icons keep it inside the central safe zone.
- */
+/** `corner`: 0 when the platform rounds it; `scale`: how much of the tile the mark spans (maskable: safe zone). */
 function icon({ corner, scale }) {
   const offset = (48 - 48 * scale) / 2
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs>${SKY}${MARK}</defs>

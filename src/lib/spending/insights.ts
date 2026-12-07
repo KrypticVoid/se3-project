@@ -1,6 +1,4 @@
-// The dashboard's numbers, built in the browser from the customer's own transactions. Each part is in
-// ./dashboard/ (series, chart lines, breakdown, budgets, goals and the notes); this module puts them
-// together, and is what the rest of the app imports.
+// The dashboard's numbers, built in the browser from ./dashboard/*; the rest of the app imports them from here.
 import { daysBetween, inRange, type DateRange } from '~/lib/dates'
 import { roundCents } from '~/lib/money'
 import { buildCategories, buildMerchantIndex, buildMerchants, detectRecurring } from './dashboard/breakdown'

@@ -128,8 +128,7 @@ export function store(): Promise<AccountStore> {
   return ready
 }
 
-// Made from its public password; nobody gets its recovery code. If the server secret was replaced
-// (not rotated) its hash can never match again, so it's made afresh.
+// Made from its public password, without a recovery code; remade if a replaced secret broke its hash.
 async function ensureDemoAccount(s: AccountStore) {
   const existing = await s.userByEmail(DEMO_CREDENTIALS.email)
   if (existing && knowsSecretOf(existing.authHash)) return
@@ -315,8 +314,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     if (!user) return noSuchAccount(ctx, email, wrongCode)
     const refused = await prove(ctx, user, d.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
-    // A used recovery code is replaced, and every device has to sign in again.
-    // The new code hasn't been kept anywhere yet, so the person is asked to confirm it.
+    // A used recovery code is replaced, every device signs in again, and the person confirms the new code.
     const changes = {
       authHash: await hashKey(d.authKey),
       kdfSalt: d.kdf.salt,
@@ -420,8 +418,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     if (user.demo) return json({ user: publicUser(user) })
     const now = Date.now()
     if (input.data.step === 'recovery-saved') {
-      // A stale code (replaced on another device since it was shown) isn't a guess at the
-      // account, so it isn't counted as a failure: the person is asked to make a fresh one.
+      // A code replaced on another device isn't a guess, so it isn't counted as a failure.
       const { ok } = await verifyKey(input.data.recoveryAuthKey, user.recoveryHash)
       if (!ok) {
         return fail(409, 'recovery_replaced', 'A newer recovery code was made since this one was shown. Make a fresh one to carry on.')

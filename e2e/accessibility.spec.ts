@@ -26,8 +26,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await test.step(path, async () => {
           await page.goto(path)
           await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
-          // Wait for the bank data to arrive, so the scan sees the page as people do. (Phones hide the
-          // words, so they need only be there.)
+          // Wait for the bank data so the scan sees what people see; on phones the words only need to exist.
           await expect(page.getByText(/synced/).first()).toBeAttached()
           await expectAccessible(page)
         })

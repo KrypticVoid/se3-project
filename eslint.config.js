@@ -34,8 +34,7 @@ export default tseslint.config(
     },
   },
   {
-    // A request body is read with readBody or readBodyBytes (body.server.ts), which stop at a size limit.
-    // These read all of it first, however large, before anything can check.
+    // Bodies go through readBody or readBodyBytes (body.server.ts), which stop at a size limit; these don't.
     files: ['src/server/**/*.ts', 'src/routes/api/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
@@ -49,8 +48,7 @@ export default tseslint.config(
     },
   },
   {
-    // Tests read loosely shaped responses, and assert a value is there before using it (a wrong guess
-    // fails the test, which is the point).
+    // Tests read loosely shaped responses and assert values exist before using them.
     files: ['**/*.test.ts', '**/*.test.tsx', 'src/server/*.testing.ts', 'e2e/**'],
     rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-non-null-assertion': 'off' },
   },

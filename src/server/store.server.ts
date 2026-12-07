@@ -7,8 +7,7 @@ import type { Limiter } from './rate-limit.server'
 import { postgresSessionBus } from './session-bus.postgres.server'
 import type { SessionBus } from './session-events.server'
 
-// Postgres when DATABASE_URL is set, else SQLite (node:sqlite) at ORORA_DATA_DIR/accounts.db.
-// Customer data only ever arrives here sealed in the browser.
+// Postgres with DATABASE_URL, else SQLite at ORORA_DATA_DIR/accounts.db; customer data arrives sealed.
 
 export type UserRecord = {
   id: string
@@ -121,8 +120,7 @@ const SCHEMA = `
 type Row = Record<string, unknown>
 type Value = string | number | null
 
-// Columns added after the first release, with the value existing rows get. Earlier sign-ups count
-// as set up, so nobody is sent through the welcome twice.
+// Columns added since launch and the value existing rows get; earlier sign-ups count as set up.
 const ADDED_USER_COLUMNS = [
   { name: 'recovery_saved_at', type: 'BIGINT', backfill: 'created_at' },
   { name: 'started_at', type: 'BIGINT', backfill: 'created_at' },
@@ -346,8 +344,7 @@ export async function postgresStore(url: string): Promise<AccountStore> {
   // A small pool: one free instance, a handful of requests at a time.
   const sql = postgres(url, { max: 5, idle_timeout: 30, connect_timeout: 15, onnotice: () => {} })
   await sql.unsafe(SCHEMA)
-  // The same one-time migration as SQLite's (migrateSqlite). The column check and the
-  // change share a transaction, so two instances starting at once can't both backfill.
+  // Same one-time migration as migrateSqlite, in one transaction so two starting instances can't both backfill.
   await sql.begin(async (tx) => {
     await tx`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
     // Under the same lock: CREATE TABLE IF NOT EXISTS isn't safe when two instances run it at once.

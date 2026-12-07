@@ -117,8 +117,7 @@ export const statementSchema = z.object({
 export type Statement = z.infer<typeof statementSchema>
 export const statementsSchema = z.array(statementSchema).max(500)
 
-// Every sync brings the bank's whole history back, so this keeps removed transactions out.
-// Dropped with their account or bank, so connecting again starts fresh.
+// Bank transactions removed from ORORA; dropped with their account, so reconnecting starts fresh.
 export const hiddenTransactionSchema = z.object({
   id: shortId,
   accountId: z.string().min(1).max(64),
@@ -152,11 +151,7 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 /** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
 export const MAX_CIPHERTEXT_CHARS = 1_500_000
 
-/**
- * AES-256-GCM: `iv` is the 12-byte nonce, `ct` the ciphertext and 16-byte tag, both base64.
- * Version 3 pads the compressed record before sealing it (src/lib/crypto/envelope.ts); version 2,
- * from before padding, still opens.
- */
+/** AES-256-GCM: `iv` the 12-byte nonce, `ct` ciphertext and tag (base64); v3 pads first, v2 still opens. */
 export const envelopeSchema = z.object({
   v: z.literal([2, 3]),
   iv: z.string().max(32).regex(BASE64),

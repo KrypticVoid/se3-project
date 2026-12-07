@@ -1,8 +1,7 @@
 import { importDataKey } from './crypto/envelope'
 import { importDeviceKey, unwrapKey, wrapKey, type WrappedKey } from './crypto/keys'
 
-// The data key lives in memory only. A copy wrapped by the session's device key (held by the
-// server) survives reloads; ending the session deletes the server's half, voiding that copy.
+// The data key lives in memory; a copy wrapped by the server-held device key survives reloads until sign-out.
 let unlocked: { userId: string; raw: Uint8Array<ArrayBuffer>; key: CryptoKey } | null = null
 
 export class VaultLockedError extends Error {

@@ -27,8 +27,7 @@ export const mirrors = (
   a.amount === -b.amount &&
   Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= 3 * 86_400_000
 
-// Two devices on older copies could link both sides of a move; then only the earlier side (by
-// date, then id) counts, so one transfer never moves a goal twice.
+// If two devices linked both sides of a move, only the earlier counts, so one transfer never counts twice.
 export function acceptedGoalLinks(
   transactions: readonly DashboardTransaction[],
   links: GoalLinks | undefined,
@@ -72,8 +71,7 @@ export function withGoalLink<T extends DashboardTransaction>(t: T, goal: Pick<Go
   return { ...t, goalId: goal.id, goalLinked: true, ...(moved ? { category: goal.kind === 'save' ? 'savings' : 'debt' } : {}) }
 }
 
-// Cents of progress; negative is a step back. A linked transaction moves only its own goal, by
-// its whole size, whichever way it went.
+// Cents of progress, negative for a step back; a linked transaction moves only its own goal, by its full size.
 export function goalEffect(
   t: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'> & { goalLinked?: boolean },
   goal: Goal,
@@ -85,8 +83,7 @@ export function goalEffect(
     if (isIncome(t)) return t.amount
     return 0
   }
-  // "Owed right now" already includes the bank's charges up to the day the goal was set up,
-  // so only later bank charges count; ones the customer adds from that day on count too.
+  // "Owed right now" covers bank charges until set-up; later ones count, as do ones added from that day.
   const sinceStart = t.date > goal.createdAt || (t.source === 'manual' && t.date === goal.createdAt)
   const linkedAccount =
     t.goalId === undefined && goal.accountId !== undefined && t.accountId === goal.accountId && sinceStart

@@ -1,5 +1,4 @@
-// Builds the *.dark.svg twins in public/illustrations: pnpm illustrations:dark
-// The light files are the source of truth; never edit a *.dark.svg by hand.
+// Builds the *.dark.svg twins from the light files (pnpm illustrations:dark); never edit them by hand.
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'

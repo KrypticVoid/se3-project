@@ -117,8 +117,7 @@ export function QuickAddFlow({
   const ids = useId()
   const formRef = useRef<HTMLFormElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
-  // Eases the dialog between questions of different heights on wider screens. Not on phones: there the
-  // keyboard moves the sheet at the same moment, and two motions at once read as a wobble.
+  // Eases height between questions, but not on phones, where the keyboard moves the sheet at the same time.
   const wide = useMediaQuery('(min-width: 640px)')
   const { box, content } = useAutoHeight(wide)
 

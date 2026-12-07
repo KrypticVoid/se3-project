@@ -5,21 +5,31 @@ import { ToastContext, type ToastInput } from './toast-context'
 type Toast = ToastInput & { id: number }
 
 const DURATION_MS = 10_000
+let lastId = 0
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 /** One toast at a time, announced politely; it waits under the pointer or focus, and Undo answers ⌘Z. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
-  const [paused, setPaused] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Keyed by toast, so a pause can't carry over to the next one.
+  const [pausedId, setPausedId] = useState<number | null>(null)
+  const paused = toast !== null && pausedId === toast.id
+  // So a pause resumes the countdown instead of restarting it.
+  const remaining = useRef({ id: 0, ms: 0 })
 
-  const notify = useCallback((next: ToastInput) => setToast({ ...next, id: Date.now() }), [])
+  const notify = useCallback((next: ToastInput) => setToast({ ...next, id: ++lastId }), [])
   const dismiss = useCallback(() => setToast(null), [])
 
   useEffect(() => {
     if (!toast || paused) return
-    timer.current = setTimeout(dismiss, toast.tone === 'error' ? DURATION_MS * 1.5 : DURATION_MS)
-    return () => clearTimeout(timer.current)
+    const full = toast.tone === 'error' ? DURATION_MS * 1.5 : DURATION_MS
+    const ms = remaining.current.id === toast.id ? remaining.current.ms : full
+    const started = Date.now()
+    const timer = setTimeout(dismiss, ms)
+    return () => {
+      clearTimeout(timer)
+      remaining.current = { id: toast.id, ms: Math.max(0, ms - (Date.now() - started)) }
+    }
   }, [toast, paused, dismiss])
 
   useEffect(() => {
@@ -52,10 +62,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div
             key={toast.id}
-            onPointerEnter={() => setPaused(true)}
-            onPointerLeave={() => setPaused(false)}
-            onFocus={() => setPaused(true)}
-            onBlur={() => setPaused(false)}
+            onPointerEnter={() => setPausedId(toast.id)}
+            onPointerLeave={() => setPausedId(null)}
+            onFocus={() => setPausedId(toast.id)}
+            onBlur={() => setPausedId(null)}
             className={`pointer-events-auto flex max-w-md animate-fade-up items-center gap-3 rounded-control px-4 py-3 text-sm shadow-[var(--shadow-pop)] ${
               error ? 'bg-danger text-white' : 'bg-ink text-card'
             }`}

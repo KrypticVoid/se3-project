@@ -53,9 +53,9 @@ menu), which turns all of them off at once:
 
 | File | Role |
 | --- | --- |
-| `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), session, events, password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate, setup. Creates the demo account on first use. |
+| `auth-api.server.ts` | `/api/auth/*` (served by `src/routes/api/auth/$.ts`): prelogin, register, login, logout, me (GET/PATCH/DELETE), session, activity, events, password, sessions, sessions/revoke-others, recovery/start, recovery/finish, recovery/rotate, setup. Creates the demo account on first use. |
 | `session-events.server.ts`, `session-bus.postgres.server.ts` | Telling a device at once that its session ended (see "Signing out other devices" below): the hub the handlers announce ended sessions to, the reasons remembered for a day, and the `GET /api/auth/events` stream. With Postgres, announcements also go to every other instance over `LISTEN/NOTIFY` (`docs/adr/0003-session-events-across-instances.md`). |
-| `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (30 days, sliding), and the session cookie. |
+| `auth.server.ts` | Hashing auth keys (scrypt N=2^12 over an HMAC with the server secret; older N=2^14 hashes are re-made at sign-in), sessions (15 minutes idle, 12 hours at most), and the session cookie (ends when the browser closes). |
 | `backup-api.server.ts` | `/api/backup` (served by `src/routes/api/backup.ts`). GET returns each setting's version and the sealed copies that differ from the device's (`?have=budgets.3,…`); PUT saves one or more settings, all or none, each from the version it was made from, and answers 409 with the current copies when another device saved first (the browser makes its change again on top: `src/lib/spending/backup.ts`). Needs a session; 600 requests an hour per account; envelopes are validated and capped at about 1.5 MB each. None for the demo account. |
 | `store.server.ts` | Accounts database: Postgres when `DATABASE_URL` is set, otherwise SQLite (`node:sqlite`) at `ORORA_DATA_DIR/accounts.db` (default `.data/`). Same SQL, one interface. Columns added since the first release (`recovery_saved_at`, `started_at`) are added on start, once, with existing rows backfilled. The SQLite half is tested in `auth.test.ts`; the Postgres half in `store.postgres.test.ts`, which runs only with `ORORA_TEST_DATABASE_URL` set. |
 | `rate-limit.server.ts`, `rate-limit.postgres.server.ts` | Fixed-window limits, **shared by every instance through Postgres** when `DATABASE_URL` is set (one atomic upsert per check on an `UNLOGGED` table, so a deploy or restart forgets nothing) and kept in memory with SQLite (one server). If Postgres can't be reached, each instance counts on its own until it answers. 10 wrong passwords or recovery codes per account and address per 15 minutes (so one address can't lock anyone out elsewhere), 100 per account an hour from all addresses together, 40 sign-in attempts and 300 auth requests per address, 5 new accounts per address an hour. An email without an account gets the same answers and limits; the shared demo account, whose password is public, is never locked. |
@@ -144,6 +144,11 @@ salt per account, then HKDF splits the result into an **auth key** and a **wrap 
 The cookie is `HttpOnly; SameSite=Strict` (scripts can't read it, other sites can't send it), and over HTTPS it's
 `__Host-orora_session` with `Secure`. Auth responses are `Cache-Control: no-store`.
 
+- **Timeouts:** the cookie has no `Max-Age`, so closing the browser ends it. A session ends after 17 minutes
+  without a request and 12 hours after sign-in, however busy. The browser signs out first, after 15 minutes
+  without activity in any tab (`SessionTimeout.tsx`, with a minute's "Still there?"), and while someone reads
+  without asking the server for anything it calls `POST /api/auth/activity` at most once a minute.
+
 The demo account (`demo@orora.test` / `orora-demo-1`, unless `ORORA_DEMO_ACCOUNT=false`) is public, so its data
 key is too: it has no backup, so each device's demo data stays on that device (otherwise every visitor would see,
 and could change, every other visitor's budgets). It can't be renamed, re-passworded or closed.
@@ -195,7 +200,9 @@ key and the decrypted dashboard) within about a second.
 - The handlers that delete sessions announce exactly the token hashes they deleted (`deleteSessions` and
   `deleteUser` return them, `RETURNING` in both databases), with a reason: `signed_out_elsewhere` (revoke-others),
   `password_changed`, `password_reset` (recovery/finish, before the new session starts), `account_closed` (every
-  session but the closing one's) and `signed_out` (logout, so the tab holding the stream follows). Tabs in the
+  session but the closing one's) and `signed_out` (logout, so the tab holding the stream follows; `inactive` when
+  the browser signs out for want of activity). A stream whose session lapsed says `inactive` before the 12-hour
+  limit and `expired` after it. Tabs in the
   browser that asked share its session, so they stay signed in.
 - The reason is remembered in memory for a day, so a device that was asleep, offline or closed gets it on its next
   request: every 401 from `/api/auth/*`, `/api/backup` and `/api/ai/*` carries `error.reason` (`admit` in

@@ -11,6 +11,7 @@ const SIGN_OUT_TEXT: Record<SignOutReason, string> = {
   account_closed: 'This account was closed on another device, and what it kept here has been cleared.',
   signed_out: 'You’re signed out. Sign in to carry on.',
   expired: 'Your session ended. Sign in again to carry on.',
+  inactive: 'You were signed out after 15 minutes without activity. Your data stays encrypted. Sign in to carry on.',
 }
 
 /** A quiet, dismissible line when this device was signed out from elsewhere; informational, not an error. */

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { createHash } from 'node:crypto'
+import { IDLE_SIGN_OUT_MS, SESSION_MAX_MS } from '~/lib/auth'
 import { currentSession, hashKey, verifyKey } from './auth.server'
 import { memoryLimiter } from './rate-limit.server'
 import { limiterContract } from './rate-limit.testing'
@@ -110,21 +111,58 @@ describe('accounts database (SQLite)', () => {
     await s.close()
   })
 
-  it('slides a session in use forward, but not for an open tab checking by itself', async () => {
-    const s = await sqliteStore(':memory:')
-    await s.insertUser(user('usr_a', 'a@x.test'))
+  describe('session lifetime', () => {
     const token = 'tok-' + 'x'.repeat(40)
     const hash = createHash('sha256').update(token).digest('hex')
-    const now = Date.UTC(2026, 11, 1)
-    const day = 24 * 60 * 60 * 1000
-    await s.insertSession({ tokenHash: hash, userId: 'usr_a', deviceKey: 'd', createdAt: now - 5 * day, expiresAt: now + 25 * day })
     const request = new Request('http://localhost/api/auth/session', { headers: { cookie: `orora_session=${token}` } })
+    const now = Date.UTC(2026, 11, 1)
+    const minute = 60 * 1000
+    const idle = IDLE_SIGN_OUT_MS + 2 * minute
 
-    assert.ok(await currentSession(s, request, now, { extend: false }))
-    assert.equal((await s.session(hash))?.expiresAt, now + 25 * day, 'a background check leaves it as it was')
-    assert.ok(await currentSession(s, request, now))
-    assert.equal((await s.session(hash))?.expiresAt, now + 30 * day, 'real use slides it forward')
-    await s.close()
+    async function storeWith(createdAt: number, expiresAt: number) {
+      const s = await sqliteStore(':memory:')
+      await s.insertUser(user('usr_a', 'a@x.test'))
+      await s.insertSession({ tokenHash: hash, userId: 'usr_a', deviceKey: 'd', createdAt, expiresAt })
+      return s
+    }
+
+    it('slides a session in use forward, but not for an open tab checking by itself', async () => {
+      const s = await storeWith(now - 10 * minute, now + 5 * minute)
+      assert.ok(await currentSession(s, request, now, { extend: false }))
+      assert.equal((await s.session(hash))?.expiresAt, now + 5 * minute, 'a background check leaves it as it was')
+      assert.ok(await currentSession(s, request, now))
+      assert.equal((await s.session(hash))?.expiresAt, now + idle, 'real use slides it forward')
+      await s.close()
+    })
+
+    it('writes the new expiry at most once a minute', async () => {
+      const s = await storeWith(now - 10 * minute, now + idle - 30_000)
+      assert.ok(await currentSession(s, request, now))
+      assert.equal((await s.session(hash))?.expiresAt, now + idle - 30_000)
+      await s.close()
+    })
+
+    it('ends a session left idle', async () => {
+      const s = await storeWith(now - 30 * minute, now)
+      assert.equal(await currentSession(s, request, now), null)
+      assert.equal(await s.session(hash), null)
+      await s.close()
+    })
+
+    it('ends a session 12 hours after sign-in, however busy', async () => {
+      const s = await storeWith(now - SESSION_MAX_MS + minute, now + idle)
+      assert.ok(await currentSession(s, request, now))
+      assert.equal((await s.session(hash))?.expiresAt, now + minute, 'never slides past the limit')
+      assert.equal(await currentSession(s, request, now + minute), null)
+      await s.close()
+    })
+
+    it('brings an older, longer session into line', async () => {
+      const s = await storeWith(now - 60 * minute, now + 29 * 24 * 60 * minute)
+      assert.ok(await currentSession(s, request, now, { extend: false }))
+      assert.equal((await s.session(hash))?.expiresAt, now + idle)
+      await s.close()
+    })
   })
 
   it('adds the setup columns to an older database once, counting existing accounts as set up', async () => {

@@ -2,6 +2,7 @@ import { getRouteApi, Outlet, useMatch, useNavigate } from '@tanstack/react-rout
 import { useEffect } from 'react'
 import { AskOroraProvider } from '~/components/ai/AskOroraProvider'
 import { RecoveryCodeDialog } from '~/components/auth/recovery-code/RecoveryCodeDialog'
+import { SessionTimeout } from '~/components/auth/SessionTimeout'
 import { QuickAddProvider } from '~/components/dashboard/quick-add/QuickAddProvider'
 import { WelcomeShell } from '~/components/onboarding/WelcomeShell'
 import { ToastProvider } from '~/components/ui/ToastProvider'
@@ -49,6 +50,7 @@ export function DashboardLayout() {
           </FlagsProvider>
           {/* A new code to confirm after a reset or from Profile; the welcome shows a new account's own. */}
           {!welcome && <RecoveryCodeDialog email={user.email} />}
+          <SessionTimeout />
         </QuickAddProvider>
       </ToastProvider>
     </SpendingProvider>

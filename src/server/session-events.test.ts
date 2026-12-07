@@ -180,6 +180,17 @@ describe('session stream', () => {
     }
   })
 
+  it('says a session that lapsed before the 12-hour limit was left idle', async () => {
+    const stream = readStream(openSessionStream(s, await session('st-idle'), request(), { recheckMs: 20 }))
+    try {
+      assert.equal((await stream.next()).event, 'ready')
+      await s.extendSession('st-idle', Date.now() - 1)
+      assert.deepEqual(await stream.next(), { event: 'ended', data: '{"reason":"inactive"}' })
+    } finally {
+      await stream.cancel()
+    }
+  })
+
   it('says why at once when the ending came before the stream', async () => {
     const active = await session('st-3')
     await s.deleteSession('st-3')

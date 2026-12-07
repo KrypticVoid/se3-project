@@ -1,9 +1,9 @@
 import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { signOutReasonSchema, type SignOutReason } from '~/lib/auth'
+import { SESSION_MAX_MS, signOutReasonSchema, type SignOutReason } from '~/lib/auth'
 import type { ActiveSession } from './auth.server'
-import type { AccountStore } from './store.server'
+import type { AccountStore, SessionRecord } from './store.server'
 
 // An open device keeps its unlocked key until it next asks, so each browser holds one quiet stream
 // and handlers that delete sessions announce which ended. Each instance knows only its own streams;
@@ -149,6 +149,9 @@ export function endedReason(tokenHash: string | null, now = Date.now()): SignOut
   return entry.reason
 }
 
+/** Before the 12-hour limit, a session only lapses for want of activity. */
+const lapsedReason = (row: SessionRecord | null): SignOutReason => (row && row.expiresAt < row.createdAt + SESSION_MAX_MS ? 'inactive' : 'expired')
+
 /** The message a 401 carries, by reason. */
 export function endedMessage(reason: SignOutReason | null): string {
   switch (reason) {
@@ -162,6 +165,8 @@ export function endedMessage(reason: SignOutReason | null): string {
       return 'This account was closed.'
     case 'signed_out':
       return 'You signed out. Please sign in again.'
+    case 'inactive':
+      return 'You were signed out after a while without activity. Please sign in again.'
     default:
       return 'Your session has expired. Please sign in again.'
   }
@@ -286,7 +291,7 @@ export function openSessionStream(s: AccountStore, active: ActiveSession, reques
         // store.session, not currentSession: an idle stream mustn't keep the session alive.
         void s.session(hash).then(
           (row) => {
-            if (!row || row.expiresAt <= Date.now()) finish(endedReason(hash) ?? 'expired')
+            if (!row || row.expiresAt <= Date.now()) finish(endedReason(hash) ?? lapsedReason(row))
           },
           () => undefined, // The database blinked: try again next time.
         )

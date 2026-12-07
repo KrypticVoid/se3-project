@@ -10,8 +10,7 @@ import {
 } from './schema'
 import { z } from 'zod'
 
-// Calls to the (mock) aggregator and statement reader. After any change to
-// connections, sync the vault so the new accounts' transactions get sealed.
+// After any change to connections, sync the vault so the new accounts' transactions get sealed.
 
 export async function listInstitutions(): Promise<Institution[]> {
   return institutionsResponseSchema.parse(await apiRequest('/api/institutions')).institutions
@@ -50,7 +49,7 @@ export async function removeConnection(id: string): Promise<void> {
   await apiRequest(`/api/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-/** Send a statement file to be read. Nothing is stored until the customer reviews and imports it. */
+/** Nothing is stored until the customer reviews and imports it. */
 export async function readStatement(file: File): Promise<ParsedStatement> {
   const body = new FormData()
   body.append('file', file)

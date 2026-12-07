@@ -2,10 +2,6 @@ import { z } from 'zod'
 import { isoDateSchema } from '~/lib/dates'
 import { accountSchema, transactionSchema } from '~/lib/spending/schema'
 
-// Contract for linking other banks (open-banking style consent) and for
-// uploading statements. The mock API in src/mocks/banking.ts implements it.
-
-/** A bank ORORA can connect to. */
 export const institutionSchema = z.object({
   id: z.string().max(32),
   name: z.string().max(40),
@@ -16,10 +12,7 @@ export type Institution = z.infer<typeof institutionSchema>
 
 export const connectionStatusSchema = z.enum(['pending', 'active', 'expired', 'revoked'])
 
-/**
- * A link to another bank. The customer approves read-only access on the bank's
- * side; ORORA never sees their banking password. Consent lasts 90 days.
- */
+/** Read-only access approved on the bank's side, so ORORA never sees the banking password. */
 export const connectionSchema = z.object({
   id: z.string().max(48),
   institutionId: z.string().max(32),
@@ -34,6 +27,11 @@ export const connectionSchema = z.object({
   linkedAccountIds: z.array(z.string().max(64)),
 })
 export type Connection = z.infer<typeof connectionSchema>
+
+/** Connected like any other bank, so it can be narrowed or removed: ORORA works with no bank. */
+export const ORORA_INSTITUTION: Institution = { id: 'orora', name: 'ORORA Bank', initials: 'OR' }
+export const ORORA_CONNECTION_ID = 'con_orora'
+export const isOrora = (c: Pick<Connection, 'institutionId'>) => c.institutionId === ORORA_INSTITUTION.id
 
 export const institutionsResponseSchema = z.object({ institutions: z.array(institutionSchema) })
 export const connectionsResponseSchema = z.object({ connections: z.array(connectionSchema) })

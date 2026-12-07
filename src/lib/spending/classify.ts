@@ -1,12 +1,5 @@
 import { CATEGORY_LABELS, type SpendingCategory } from './categories'
 
-// Category suggestions for a transaction the customer types in. Two signals:
-//  1. their own history: merchants they've paid before, and the category those
-//     purchases ended up in (including their own corrections);
-//  2. keyword rules for merchants they haven't used yet.
-// Pure and synchronous, so suggestions update on every keystroke.
-
-/** One known merchant, built on the server from the customer's history. */
 export type MerchantHint = {
   merchant: string
   category: SpendingCategory
@@ -20,6 +13,7 @@ export type Suggestion = {
   /** 0–1. At or above AUTO_PICK it's confident enough to pick for the customer. */
   confidence: number
   reason: string
+  source: 'history' | 'keyword'
 }
 
 // Whole words only (\b…\b), so "training" isn't Transport and "current account" isn't Home.
@@ -36,16 +30,12 @@ const KEYWORDS: [RegExp, SpendingCategory][] = [
   [/\b(flights?|airline|flysafair|airlink|hotel|airbnb|booking\.com|lodge|holiday|car hire|avis|hertz)\b/, 'travel'],
 ]
 
-/**
- * Confidence needed to choose a category without asking: a merchant from the
- * customer's own history, or exactly one keyword rule matching. When rules
- * disagree, the options are only suggested.
- */
+/** Confidence to pick without asking: a merchant from history, or exactly one keyword rule. */
 export const AUTO_PICK = 0.7
 
 const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
 
-/** Up to three ranked category suggestions for what the customer typed. */
+/** Up to three, best first. Pure and synchronous, so it can run on every keystroke. */
 export function suggestCategories(text: string, merchants: MerchantHint[]): Suggestion[] {
   const query = normalize(text)
   if (query.length < 2) return []
@@ -65,6 +55,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
       // More history with a merchant, more trust in the match.
       confidence: Math.min(0.98, match * (0.85 + Math.min(hint.count, 20) / 133)),
       reason: `You've paid ${hint.merchant} ${times}, filed under ${CATEGORY_LABELS[hint.category]}`,
+      source: 'history',
     })
   }
 
@@ -75,6 +66,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
       category,
       confidence: unambiguous ? 0.72 : 0.55,
       reason: `Looks like ${CATEGORY_LABELS[category].toLowerCase()}`,
+      source: 'keyword',
     })
   }
 

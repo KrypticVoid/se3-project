@@ -1,9 +1,7 @@
 import { z } from 'zod'
 import { LOCALE } from './money'
 
-// Calendar dates as 'YYYY-MM-DD' strings. All arithmetic runs in UTC on
-// midnight timestamps, so server and browser agree regardless of time zone.
-
+// Dates are 'YYYY-MM-DD' strings; arithmetic runs in UTC, so server and browser agree.
 export type IsoDate = string
 export type MonthKey = string
 
@@ -16,6 +14,12 @@ export const isoDateSchema = z
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
   }, 'Not a real date')
 export const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM')
+
+export const isIsoDate = (value: string) => isoDateSchema.safeParse(value).success
+
+// A half-typed date input's value is '' like an empty one's; only validity.badInput tells them apart.
+export const dateInputUnfinished = (input: Element | RadioNodeList | null | undefined) =>
+  typeof HTMLInputElement !== 'undefined' && input instanceof HTMLInputElement && input.validity.badInput
 
 export type DateRange = { from: IsoDate; to: IsoDate }
 
@@ -64,7 +68,7 @@ export const dayOfMonth = (iso: IsoDate) => Number(iso.slice(8, 10))
 
 export const inRange = (iso: IsoDate, range: DateRange) => iso >= range.from && iso <= range.to
 
-/** Month keys from the month of `from` through the month of `to`, oldest first. */
+/** Inclusive of both ends' months, oldest first. */
 export function monthsBetween(from: IsoDate, to: IsoDate): MonthKey[] {
   const months: MonthKey[] = []
   for (let cursor = startOfMonth(from); cursor <= to; cursor = addMonths(cursor, 1)) months.push(monthKey(cursor))
@@ -72,12 +76,15 @@ export function monthsBetween(from: IsoDate, to: IsoDate): MonthKey[] {
 }
 
 const utc = { timeZone: 'UTC' } as const
-const dayFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, day: 'numeric', month: 'short' })
-const dayYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, day: 'numeric', month: 'short', year: 'numeric' })
-const weekdayFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, weekday: 'short', day: 'numeric', month: 'short' })
+// en-GB: the same order as en-ZA, whose padded day ("01 Dec") reads like a form field.
+const DAY_LOCALE = 'en-GB'
+const dayFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short' })
+const dayYearFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, day: 'numeric', month: 'short', year: 'numeric' })
+const weekdayFmt = new Intl.DateTimeFormat(DAY_LOCALE, { ...utc, weekday: 'short', day: 'numeric', month: 'short' })
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'short' })
 const monthYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'long', year: 'numeric' })
 const monthShortYearFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'short', year: 'numeric' })
+const monthNameFmt = new Intl.DateTimeFormat(LOCALE, { ...utc, month: 'long' })
 
 /** 3 Nov */
 export const formatDay = (iso: IsoDate) => dayFmt.format(toDate(iso))
@@ -89,8 +96,12 @@ export const formatWeekday = (iso: IsoDate) => weekdayFmt.format(toDate(iso))
 export const formatMonthShort = (month: MonthKey) => monthFmt.format(toDate(`${month}-01`))
 /** September 2026 */
 export const formatMonthLong = (month: MonthKey) => monthYearFmt.format(toDate(`${month}-01`))
+/** Mar 2027: a month further out, where the year matters but the day would be false precision. */
+export const formatMonthYearShort = (month: MonthKey) => monthShortYearFmt.format(toDate(`${month}-01`))
+/** November: a month inside a sentence that already says the year. */
+export const formatMonthName = (month: MonthKey) => monthNameFmt.format(toDate(`${month}-01`))
 
-/** "1 – 26 Nov 2026", "Aug – Oct 2026" or "Dec 2025 – Nov 2026". */
+/** "1 Dec 2026", "1 – 26 Nov 2026", "Aug – Oct 2026" or "Dec 2025 – Nov 2026". */
 export function formatRange({ from, to }: DateRange): string {
   const sameYear = from.slice(0, 4) === to.slice(0, 4)
   const fullMonths = from === startOfMonth(from) && to === endOfMonth(to)
@@ -100,6 +111,7 @@ export function formatRange({ from, to }: DateRange): string {
       ? `${monthFmt.format(toDate(from))} – ${monthShortYearFmt.format(toDate(to))}`
       : `${monthShortYearFmt.format(toDate(from))} – ${monthShortYearFmt.format(toDate(to))}`
   }
+  if (from === to) return formatDayYear(to)
   if (monthKey(from) === monthKey(to)) return `${dayOfMonth(from)} – ${formatDayYear(to)}`
   return sameYear ? `${formatDay(from)} – ${formatDayYear(to)}` : `${formatDayYear(from)} – ${formatDayYear(to)}`
 }

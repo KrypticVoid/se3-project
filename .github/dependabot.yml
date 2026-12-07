@@ -1,0 +1,32 @@
+# Weekly dependency updates, grouped so they arrive as a few small PRs rather than dozens.
+# Each one runs CI like any other pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  # Workflows pin actions to commit SHAs with the version in a comment; Dependabot updates both.
+  # All of a month's action updates arrive as one PR.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    # Node majors move with .nvmrc and package.json "engines", by hand.
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]

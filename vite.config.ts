@@ -10,6 +10,13 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart(),
     viteReact(),
-    nitro({ preset: 'node-server' }),
+    nitro({
+      preset: 'node-server',
+      // Unhashed names, so not immutable: cache for a day, then revalidate in the background.
+      routeRules: {
+        '/fonts/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },
+        '/illustrations/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },
+      },
+    }),
   ],
 })

@@ -1,31 +1,76 @@
-import type { InputHTMLAttributes } from 'react'
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { FieldError } from './FieldError'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   id: string
-  label: string
+  label: ReactNode
+  /** Replaces the default label classes, to match the form's other labels. */
+  labelClassName?: string
   error?: string
+  /** A quiet line under the input; the error takes its place while there is one. */
+  hint?: ReactNode
+  /** A way forward shown under the error ("Sign in instead"). */
+  action?: ReactNode
+  /** A Show/Hide button, so a password can be checked before it's sent. */
+  revealable?: boolean
 }
 
-/** Labelled text input with an inline error wired up via aria-describedby. */
-export default function Field({ id, label, error, ...inputProps }: FieldProps) {
+/** A labelled text input, with its hint or error wired to it through aria-describedby. */
+export function Field({
+  id,
+  label,
+  labelClassName = 'text-sm font-medium text-ink',
+  error,
+  hint,
+  action,
+  revealable = false,
+  type,
+  className = '',
+  ...inputProps
+}: FieldProps) {
+  const [revealed, setRevealed] = useState(false)
   const errorId = `${id}-error`
+  const hintId = `${id}-hint`
+  const described = error ? errorId : hint ? hintId : null
   return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-semibold text-ink">
+    <div className={className}>
+      <label htmlFor={id} className={`block ${labelClassName}`}>
         {label}
       </label>
-      <input
-        id={id}
-        name={id}
-        className="field-input mt-1.5"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...inputProps}
-      />
-      {error && (
-        <p id={errorId} className="mt-1.5 text-sm font-medium text-danger-text">
-          {error}
-        </p>
+      <div className="relative mt-1.5">
+        <input
+          id={id}
+          name={id}
+          type={revealable && revealed ? 'text' : type}
+          className={`field-input ${revealable ? 'pr-[4.5rem]' : ''}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described ?? undefined}
+          {...inputProps}
+        />
+        {revealable && (
+          <button
+            type="button"
+            onClick={() => setRevealed((shown) => !shown)}
+            aria-controls={id}
+            // Named in full: a space inside a hidden span is dropped by some name computations ("Showpassword").
+            aria-label={revealed ? 'Hide password' : 'Show password'}
+            className="absolute inset-y-1 right-1 rounded-[calc(var(--radius-control)-3px)] px-3 text-sm text-foreground-secondary hover:bg-surface hover:text-ink disabled:opacity-55"
+          >
+            {revealed ? 'Hide' : 'Show'}
+          </button>
+        )}
+      </div>
+      {error ? (
+        <>
+          <FieldError id={errorId} message={error} />
+          {action && <div className="mt-1 text-sm">{action}</div>}
+        </>
+      ) : (
+        hint && (
+          <p id={hintId} className="mt-1.5 text-xs text-foreground-muted">
+            {hint}
+          </p>
+        )
       )}
     </div>
   )

@@ -1,0 +1,189 @@
+# ORORA
+
+**Spending insights that stay private.** ORORA turns account activity into plain answers: where the money
+went, what changed, which subscriptions crept up, and whether you're on track this month. Everything about
+your money is encrypted in your browser with a key only your password (or recovery code) can unlock, so the
+server can't read it.
+
+Built with TanStack Start, React 19 and TypeScript, served by Nitro on Node 26, with Postgres or SQLite for
+accounts.
+
+- **Overview:** what you spent and how it compares, a running chart against last month, categories, merchants,
+  recurring payments, and a few notes worth knowing (a price rise, a cancelled subscription, a category
+  creeping up, what's safe to spend until payday once the debit orders have gone off).
+- **Budgets and goals** with month-end forecasts, suggestions from your own history, and goals that track their
+  own pace. A debt can carry its interest rate, to show what it costs a month and what paying a little more
+  saves.
+- **Bring your data in:** connect a bank (simulated open-banking consent), import a CSV, OFX or PDF statement
+  (you check every row first), or add transactions by hand. The bank is simulated in the page; a feature flag
+  (`live-bank`) sends an account to a real bank API instead, with no new build (ADR 0006).
+- **Ask ORORA** (optional, behind a feature flag): ask Claude about your own money from a small panel over any
+  page, or ask it to do something (set a budget, track a debt, re-sort purchases). Every change waits for your
+  yes on screen and can be undone. Only the figures it asks for leave the device.
+- **Your data follows you:** an end-to-end encrypted backup syncs settings between devices. Signing out
+  another device takes effect there within a second, and a session ends after 15 minutes without activity
+  (with a minute's warning) or 12 hours after sign-in.
+- **Phone first:** one scrolling column with bottom sheets on phones, keyboard and screen-reader support
+  everywhere, and light and dark themes.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [How it fits together](#how-it-fits-together)
+- [Scripts](#scripts)
+- [Testing](#testing)
+- [Running in production](#running-in-production)
+- [Configuration](#configuration)
+- [Project layout](#project-layout)
+- [Further reading](#further-reading)
+
+## Quick start
+
+You need **Node 26** (see `.nvmrc`; `pnpm install` refuses any other major) and **pnpm 10.33.2** (pinned in
+`package.json`).
+
+```sh
+nvm use                                  # or fnm use: both read .nvmrc
+npm install --global pnpm@10.33.2        # Node 25+ no longer ships corepack
+pnpm ci
+pnpm dev                                 # http://localhost:3000
+```
+
+Then choose **Use demo account** on the sign-in form (`demo@orora.test` / `orora-demo-1`). Its bank history is
+generated: South African merchants, debit orders, payday on the 25th, and a few stories for the notes to find.
+You can also create your own account: the welcome steps walk you through keeping your recovery code, then
+connecting a bank, uploading a statement or starting empty.
+
+`pnpm dev` needs no `.env`. It uses a development server secret, keeps accounts in SQLite under `.data/`,
+and leaves AI and analytics off. To try Ask ORORA without an API key, copy `.env.example` to `.env` and set:
+
+```sh
+ORORA_FLAGS=ask-orora=on
+ORORA_AI_FAKE=true          # a scripted stand-in for Claude, `pnpm dev` only
+```
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React UI] --> Vault[(Encrypted vault<br/>IndexedDB)]
+    UI --> Bank[Simulated bank<br/>answers in the page]
+    Keys[PBKDF2 + HKDF<br/>auth key / wrap key] --> UI
+  end
+  subgraph Server["Server (Nitro, Node 26)"]
+    Auth[Auth API<br/>sessions, scrypt]
+    Backup[Backup API<br/>sealed envelopes]
+    AI[AI proxy]
+    Flags[Feature flags]
+    Limits[Rate limits]
+    LiveBank[Live bank proxy<br/>live-bank flag]
+  end
+  UI -- auth key, wrapped keys --> Auth
+  UI -- AES-GCM envelopes --> Backup
+  UI -- figures it asks for --> AI --> Claude[(Anthropic)]
+  UI -. flag on .-> LiveBank --> BankAPI[(Bank API)]
+  Auth & Backup & Limits --> DB[(Postgres or SQLite)]
+  Flags --> PostHog[(PostHog)]
+```
+
+- **Encryption happens in the browser.** The password is stretched with PBKDF2 (600 000 rounds) and split with
+  HKDF into an **auth key** (sent to prove the password) and a **wrap key** (never leaves the browser, and
+  unwraps the data key). Every record is compressed, padded and sealed with AES-256-GCM, bound to its owner
+  and slot. The server stores only ciphertext and a peppered scrypt hash of the auth key.
+  `src/server/README.md` has the full threat model and a table of what the server stores and never sees.
+- **Server and client stay apart.** Secrets, database and crypto code live in `*.server.ts` files guarded by
+  `server-only`, so importing one into the client fails the build. Pure logic (money, dates, insights, crypto)
+  lives in plain `.ts` modules that run anywhere and are unit-tested.
+- **Scales past one instance.** With Postgres, rate limits are shared between instances and survive deploys
+  (ADR 0002), and "you were signed out" reaches devices on every instance at once (ADR 0003).
+- **Money is integer cents**, with explicit rounding rules (`src/lib/money.ts`).
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Development server with hot reload on port 3000 |
+| `pnpm build` | Production build into `.output/` (client assets and a self-contained Node server) |
+| `pnpm start` | Runs the production build (reads `.env` if present) |
+| `pnpm check` | Typecheck, lint, unit tests and component tests: what CI runs before the build |
+| `pnpm typecheck` | `tsc --noEmit` (strict, `noUncheckedIndexedAccess`) |
+| `pnpm lint` | ESLint with TypeScript, React Hooks and jsx-a11y rules, no warnings allowed |
+| `pnpm test` | Unit tests for logic and server handlers (`node:test`) |
+| `pnpm test:components` | Component tests (Vitest, jsdom, Testing Library) |
+| `pnpm test:e2e` | End-to-end tests with axe scans (Playwright); run `pnpm build` first |
+| `pnpm illustrations:dark` | Regenerates the dark-theme copies of the illustrations |
+
+## Testing
+
+| Layer | Where | Covers |
+| --- | --- | --- |
+| Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks, the live bank proxy |
+| Postgres | `src/server/store.postgres.test.ts` | The Postgres store, migrations, shared rate limits and LISTEN/NOTIFY, against a real database (`ORORA_TEST_DATABASE_URL`; CI provides one) |
+| Component | `src/**/*.test.tsx` | Controls by role and name: the money field, select, tabs, sign-in form, and the idle sign-out prompt (fake timers) |
+| End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
+
+**CI** (`.github/workflows/ci.yml`) runs all of it on every pull request, plus a Docker build that has to
+report healthy. Its actions are pinned to commit SHAs (a step fails the run otherwise), and Dependabot keeps
+them current. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to write each kind.
+
+## Running in production
+
+**Docker** (the image Render runs: a multi-stage build, a non-root user, a health check):
+
+```sh
+cp .env.example .env                     # then set ORORA_VAULT_SECRET (openssl rand -base64 48)
+docker compose up --build                # http://localhost:3000, accounts on a volume
+```
+
+**Render:** `render.yaml` is a Blueprint for one free web service and a free Postgres. Every push to `dev`
+deploys. `/api/health` answers 503 until the secret is usable and the database answers.
+
+**Anywhere else:** `pnpm build && pnpm start` with at least `ORORA_VAULT_SECRET` set. Set `DATABASE_URL` for
+Postgres; without it, accounts live in SQLite under `ORORA_DATA_DIR`, which needs a disk that survives restarts.
+
+## Configuration
+
+Everything is optional in development. `.env.example` documents each variable.
+
+| Variable | Purpose |
+| --- | --- |
+| `ORORA_VAULT_SECRET` | **Required in production.** The pepper for stored hashes. Rotate it with `ORORA_VAULT_PREVIOUS_SECRETS`; never change it in place |
+| `DATABASE_URL` | Postgres for accounts, sessions, backups and shared rate limits. Without it: SQLite in `ORORA_DATA_DIR` |
+| `POSTHOG_KEY`, `POSTHOG_SECRET_KEY`, `POSTHOG_HOST` | Feature flags (evaluated on the server) and consent-first analytics |
+| `ORORA_FLAGS` | Flags without PostHog, e.g. `ask-orora=on` or `live-bank=on` |
+| `ANTHROPIC_API_KEY`, `ORORA_AI_MODEL`, `ORORA_AI_DAILY_LIMIT` | Ask ORORA |
+| `ORORA_TRUST_PROXY` | Read the client address from proxy headers (automatic on Render) |
+| `BANK_API_URL`, `BANK_API_KEY` | The live bank API that accounts with the `live-bank` flag use (the server adds the key); without them, those accounts are told it isn't set up yet |
+| `VITE_MOCK_BANK` | `false` leaves the simulated bank out of the build, once every account uses the live one |
+
+## Project layout
+
+```
+src/
+  routes/           pages and API routes (TanStack Router, file-based)
+  components/       React components by feature (see its README for conventions)
+  hooks/            one hook per file
+  lib/              isomorphic logic: money, dates, crypto, spending insights, API clients
+    spending/dashboard/   the dashboard's parts: series, chart lines, budgets, goals, notes
+  server/           server-only code: auth, backup, AI, flags, rate limits, store
+  mocks/            the mock bank, answered inside the page
+e2e/                Playwright journeys and accessibility scans
+docs/adr/           architecture decision records
+scripts/            the node:test loader and the illustration builder
+```
+
+## Further reading
+
+- [`docs/adr/`](docs/adr/): why the important choices are the way they are: padding sealed records,
+  rate limits and session events across instances, the server's hash cost, the in-page mock bank, and
+  switching to a live bank.
+- [`src/server/README.md`](src/server/README.md): the threat model, what the server stores, sign-in step by step,
+  feature flags, analytics, and signing out other devices.
+- [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),
+  [`src/mocks/README.md`](src/mocks/README.md): conventions and how each part works.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, and tests.
+
+## License
+
+[MIT](LICENSE)

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-/** Whether a media query matches, kept live. False during SSR. */
+/** Whether a media query matches, kept live; false during SSR. */
 export function useMediaQuery(query: string) {
   const subscribe = useCallback(
     (notify: () => void) => {

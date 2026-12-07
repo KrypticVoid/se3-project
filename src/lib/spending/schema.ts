@@ -1,20 +1,14 @@
 import { z } from 'zod'
+import { aiChoicesSchema } from '~/lib/ai/mode'
 import { isoDateSchema, monthKeySchema } from '~/lib/dates'
 import { categorySchema, SPENDING_CATEGORIES, spendingCategorySchema } from './categories'
-
-// Shared contract for the spending feature. The mock bank API, the server
-// functions and the browser all validate with these, so they never drift.
+import { MAX_INTEREST_RATE } from './interest'
 
 const cents = z.number().int()
 const positiveCents = cents.positive().max(100_000_000_00)
 const shortId = z.string().min(1).max(48)
 
-/**
- * A card or account movement. `amount` is in cents: negative = money left the
- * account, positive = money came in. Bank transactions carry only the base
- * fields; ones the customer adds also say where they came from and which
- * budget or goal they feed.
- */
+/** `amount` is cents, negative for money out. Bank transactions carry only the base fields. */
 export const transactionSchema = z.object({
   id: shortId,
   date: isoDateSchema,
@@ -25,7 +19,6 @@ export const transactionSchema = z.object({
   accountId: shortId,
   /** Bank feed (default), typed in by the customer, or imported from an uploaded statement. */
   source: z.enum(['bank', 'manual', 'statement']).optional(),
-  /** The uploaded statement it came from. */
   statementId: shortId.optional(),
   /** Savings or debt goal this transaction moves. */
   goalId: shortId.optional(),
@@ -42,7 +35,6 @@ export const accountSchema = z.object({
   mask: z.string().regex(/^\d{4}$/),
   /** Current balance in cents (negative on a credit card = amount owed). Statements don't carry one. */
   balance: cents.nullable(),
-  /** The bank that holds it, e.g. "ORORA" or "Capitec". */
   institution: z.string().max(40).default('ORORA'),
   /** How ORORA gets its transactions. */
   origin: z.enum(['orora', 'connected', 'statement']).default('orora'),
@@ -55,11 +47,7 @@ export const transactionsResponseSchema = z.object({
   accounts: z.array(accountSchema),
 })
 
-/**
- * A spending limit. A category budget counts every purchase in its category;
- * one without a category (e.g. "Date nights") counts only what's assigned to it.
- * It either resets every month or covers a fixed stretch of dates.
- */
+/** A category budget counts the whole category; one without counts only what's assigned to it. */
 export const budgetSchema = z
   .object({
     id: shortId,
@@ -90,11 +78,7 @@ const legacyBudgetsSchema = z
   )
 export const storedBudgetsSchema = z.union([budgetsSchema, legacyBudgetsSchema])
 
-/**
- * Something to work towards. A savings goal fills up to `target`, starting from
- * what's already put away. A debt goal starts at what's owed (`target`) and
- * works down to zero; spending on a linked account adds to it.
- */
+/** Savings fill up to `target`; a debt starts at `target` owed and works down to zero. */
 export const goalSchema = z.object({
   id: shortId,
   name: z.string().trim().min(1, 'Give the goal a name').max(40),
@@ -105,6 +89,10 @@ export const goalSchema = z.object({
   dueDate: isoDateSchema.optional(),
   /** Debt only: purchases on this account (from `createdAt`) add to the debt. */
   accountId: shortId.optional(),
+  /** Debt only: yearly, in percent. */
+  interestRate: z.number().min(0).max(MAX_INTEREST_RATE).optional(),
+  /** Debt only: the planned monthly payment. */
+  repayment: positiveCents.optional(),
   createdAt: isoDateSchema,
 })
 export type Goal = z.infer<typeof goalSchema>
@@ -129,9 +117,28 @@ export const statementSchema = z.object({
 export type Statement = z.infer<typeof statementSchema>
 export const statementsSchema = z.array(statementSchema).max(500)
 
+// Bank transactions removed from ORORA; dropped with their account, so reconnecting starts fresh.
+export const hiddenTransactionSchema = z.object({
+  id: shortId,
+  accountId: z.string().min(1).max(64),
+  date: isoDateSchema,
+  hiddenAt: z.string().max(40),
+})
+export type HiddenTransaction = z.infer<typeof hiddenTransactionSchema>
+export const hiddenTransactionsSchema = z.array(hiddenTransactionSchema).max(5000)
+
 /** Transaction id -> category the customer chose instead of the bank's. */
 export const overridesSchema = z.record(z.string().max(64), spendingCategorySchema)
 export type Overrides = z.infer<typeof overridesSchema>
+
+/** The most transactions that can be counted towards goals this way. */
+export const MAX_GOAL_LINKS = 5000
+
+/** Money already in ORORA counted towards a goal, so it isn't added again by hand. */
+export const goalLinksSchema = z
+  .record(z.string().min(1).max(64), shortId)
+  .refine((links) => Object.keys(links).length <= MAX_GOAL_LINKS, `At most ${MAX_GOAL_LINKS} transactions can count towards goals`)
+export type GoalLinks = z.infer<typeof goalLinksSchema>
 
 export const periodSchema = z.enum(['this-month', 'last-month', '3m', '6m', '12m'])
 export type Period = z.infer<typeof periodSchema>
@@ -139,18 +146,16 @@ export type Period = z.infer<typeof periodSchema>
 /** Account ids look like usr_xxxxxxxx (see the mock db). */
 export const userIdSchema = z.string().regex(/^usr_[A-Za-z0-9_-]{1,40}$/)
 
-/**
- * Ciphertext as stored in IndexedDB. AES-256-GCM: `iv` is the 12-byte nonce,
- * `ct` is ciphertext followed by the 16-byte auth tag, both base64.
- * The plaintext never touches the browser's storage.
- */
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+/** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
+export const MAX_CIPHERTEXT_CHARS = 1_500_000
+
+/** AES-256-GCM: `iv` the 12-byte nonce, `ct` ciphertext and tag (base64); v3 pads first, v2 still opens. */
 export const envelopeSchema = z.object({
-  v: z.literal(1),
-  /** Which server key sealed it, so keys can be rotated without losing data. Absent on old envelopes. */
-  k: z.string().regex(/^[0-9a-f]{8}$/).optional(),
-  iv: z.string().max(32),
-  /** ~1.1 MB of ciphertext: a month of transactions or a settings list is a few KB compressed. */
-  ct: z.string().max(1_500_000),
+  v: z.literal([2, 3]),
+  iv: z.string().max(32).regex(BASE64),
+  ct: z.string().max(MAX_CIPHERTEXT_CHARS).regex(BASE64),
 })
 export type Envelope = z.infer<typeof envelopeSchema>
 
@@ -161,5 +166,62 @@ export const sealedMonthSchema = z.object({
 })
 export type SealedMonth = z.infer<typeof sealedMonthSchema>
 
-export const SETTING_NAMES = ['budgets', 'overrides', 'accounts', 'goals', 'manual', 'statements'] as const
+export const SETTING_NAMES = ['budgets', 'overrides', 'accounts', 'goals', 'manual', 'statements', 'preferences', 'hidden', 'goalLinks'] as const
 export type SettingName = (typeof SETTING_NAMES)[number]
+
+/** Sealed like every setting, so the server never learns even whether AI is on. */
+export const accountPreferencesSchema = z.object({ ai: aiChoicesSchema })
+export type AccountPreferences = z.infer<typeof accountPreferencesSchema>
+
+/** Bank data and the account list aren't backed up: the bank is their source. */
+export const BACKED_UP_SETTINGS = [
+  'budgets',
+  'goals',
+  'overrides',
+  'manual',
+  'statements',
+  'preferences',
+  'hidden',
+  'goalLinks',
+] as const satisfies readonly SettingName[]
+export type BackedUpSetting = (typeof BACKED_UP_SETTINGS)[number]
+export const backedUpSettingSchema = z.enum(BACKED_UP_SETTINGS)
+
+/** One setting as the backup holds it. Version 0 with no envelope: nothing saved yet. */
+export const backupItemSchema = z.object({
+  name: backedUpSettingSchema,
+  version: z.number().int().min(0),
+  envelope: envelopeSchema.nullable(),
+})
+export type BackupItem = z.infer<typeof backupItemSchema>
+
+// Unknown settings from a newer server are skipped, so adding one never breaks an older tab.
+const knownItems = z.array(z.unknown()).transform((list) =>
+  list.flatMap((raw) => {
+    const item = backupItemSchema.safeParse(raw)
+    return item.success ? [item.data] : []
+  }),
+)
+
+/** GET /api/backup: every setting's version, and the copies that differ from this device's. */
+export const backupPullSchema = z.object({
+  /** False for the shared demo account, whose changes stay on each device. */
+  enabled: z.boolean(),
+  /** Keyed by setting name; open-ended on purpose (see knownItems). */
+  versions: z.record(z.string(), z.number().int().min(0)),
+  items: knownItems,
+})
+
+/** PUT /api/backup: all or nothing, each from the version it was made from (0 for a first save). */
+export const backupSaveSchema = z.object({
+  items: z
+    .array(z.object({ name: backedUpSettingSchema, baseVersion: z.number().int().min(0).max(1_000_000_000), envelope: envelopeSchema }))
+    .min(1)
+    .max(BACKED_UP_SETTINGS.length)
+    .refine((items) => new Set(items.map((i) => i.name)).size === items.length, 'Each setting at most once'),
+})
+
+export const backupSavedSchema = z.object({ versions: z.partialRecord(backedUpSettingSchema, z.number().int().min(1)) })
+
+/** 409 from PUT /api/backup: another device saved first; these are the copies it saved. */
+export const backupConflictSchema = z.object({ current: z.array(backupItemSchema) })

@@ -1,0 +1,35 @@
+# Run the production build locally:  docker compose up --build  ->  http://localhost:3000
+# Put ORORA_VAULT_SECRET in .env first (copy .env.example; generate with `openssl rand -base64 48`).
+# Accounts are kept in a SQLite file on the `orora-data` volume, so they survive restarts.
+services:
+  orora:
+    build:
+      context: .
+      args:
+        VITE_MOCK_BANK: ${VITE_MOCK_BANK:-true}
+    image: orora:local
+    init: true
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      ORORA_VAULT_SECRET: ${ORORA_VAULT_SECRET:?Set ORORA_VAULT_SECRET in .env (openssl rand -base64 48)}
+      ORORA_VAULT_PREVIOUS_SECRETS: ${ORORA_VAULT_PREVIOUS_SECRETS:-}
+      # Point at Postgres instead of the volume with DATABASE_URL in .env.
+      DATABASE_URL: ${DATABASE_URL:-}
+      ORORA_DATA_DIR: /app/.data
+      # Feature flags (see .env.example): PostHog, or ORORA_FLAGS=ask-orora=on without it.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_SECRET_KEY: ${POSTHOG_SECRET_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-}
+      ORORA_FLAGS: ${ORORA_FLAGS:-}
+      ORORA_ANALYTICS: ${ORORA_ANALYTICS:-}
+      # Ask ORORA (optional): needs the ask-orora flag and ANTHROPIC_API_KEY in .env.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ORORA_AI_MODEL: ${ORORA_AI_MODEL:-}
+      ORORA_AI_DAILY_LIMIT: ${ORORA_AI_DAILY_LIMIT:-}
+    volumes:
+      - orora-data:/app/.data
+    restart: unless-stopped
+
+volumes:
+  orora-data:

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** Where money goes. Order is the order categories appear in pickers and budgets. */
+/** In the order pickers and budgets show them. */
 export const SPENDING_CATEGORIES = [
   'groceries',
   'dining',
@@ -15,14 +15,9 @@ export const SPENDING_CATEGORIES = [
   'other',
 ] as const
 
-/**
- * Money moved between the customer's own pots rather than spent or earned:
- * into or out of a savings goal, and paying off or taking on debt. These never
- * count as spending or income; they move goals instead.
- */
+/** Money moved between the customer's own pots: never spending or income; they move goals instead. */
 export const TRANSFER_CATEGORIES = ['savings', 'debt'] as const
 
-/** Every transaction category: spending, money in, and transfers. */
 export const CATEGORIES = [...SPENDING_CATEGORIES, 'income', ...TRANSFER_CATEGORIES] as const
 
 export type SpendingCategory = (typeof SPENDING_CATEGORIES)[number]
@@ -58,13 +53,37 @@ export const CATEGORY_SHORT_LABELS: Record<Category, string> = {
   entertainment: 'Going out',
 }
 
+/** The soft pastel families behind category chips (tokens in app.css); neutral is the plain surface. */
+export type CategoryTint = 'peach' | 'powder' | 'cream' | 'mint' | 'periwinkle' | 'pistachio' | 'neutral'
+
+// Related categories share a family; a label always sits beside the chip, so tint isn't the only cue.
+export const CATEGORY_TINTS: Record<Category, CategoryTint> = {
+  groceries: 'peach',
+  dining: 'peach',
+  transport: 'powder',
+  travel: 'powder',
+  home: 'cream',
+  bills: 'cream',
+  subscriptions: 'cream',
+  health: 'mint',
+  shopping: 'periwinkle',
+  entertainment: 'periwinkle',
+  income: 'pistachio',
+  savings: 'pistachio',
+  debt: 'peach',
+  other: 'neutral',
+}
+
 /** Categories people choose how much to spend on; fixed costs like rent rarely move. */
-export const DISCRETIONARY: ReadonlySet<SpendingCategory> = new Set([
+export const DISCRETIONARY_CATEGORIES: ReadonlySet<SpendingCategory> = new Set([
   'dining',
   'shopping',
   'entertainment',
   'travel',
 ])
+
+/** The chart's one built-in group: what goes on food, at home or out. */
+export const FOOD_CATEGORIES: readonly SpendingCategory[] = ['groceries', 'dining']
 
 export const isSpendingCategory = (value: string): value is SpendingCategory =>
   (SPENDING_CATEGORIES as readonly string[]).includes(value)

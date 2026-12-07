@@ -1,4 +1,4 @@
-import { delay, http, HttpResponse } from 'msw'
+import { delay, http, json } from './router'
 import { z } from 'zod'
 import {
   addDays,
@@ -17,13 +17,10 @@ import type { Category } from '~/lib/spending/categories'
 import { HISTORY_MONTHS } from '~/lib/spending/periods'
 import type { Account, Transaction } from '~/lib/spending/schema'
 import { mockDb } from './db'
-import { apiError, LATENCY_MS, requestUser } from './utils'
+import { currentOroraLink, linkedOroraIds } from './orora'
+import { apiError, LATENCY_MS, requestUser } from './http'
 
-// Mock core-banking API: a deterministic, realistic transaction history per
-// customer. The same user and day always produce the same transactions, so
-// re-syncing is stable. A few stories are planted for the insights to find:
-// a streaming price rise, a cancelled subscription, eating out creeping up,
-// Black Friday and December spikes, and winter electricity bills.
+// Same user and day, same transactions; a few stories (a price rise, December spikes) are planted to find.
 
 /** 32-bit string hash (FNV-1a). */
 export function hash(input: string) {
@@ -259,11 +256,7 @@ const OTHER_SHOPPING: Merchant[] = [
   { name: 'Game', min: 150, max: 2200, description: 'Card purchase' },
 ]
 
-/**
- * A linked account at another bank. Smaller and more focused than the main
- * ORORA history: an everyday account for groceries and fuel, a card for big
- * shops, or a savings pot that only earns interest.
- */
+/** Smaller than the main history: an everyday account, a card for big shops, or a savings pot. */
 export function generateExternalTransactions(account: Account, from: IsoDate, to: IsoDate): Transaction[] {
   const out: Transaction[] = []
   for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -326,7 +319,7 @@ const querySchema = z.object({ from: isoDateSchema, to: isoDateSchema })
 
 export const bankHandlers = [
   http.get('/api/transactions', async ({ request }) => {
-    await delay(LATENCY_MS + 350)
+    await delay(LATENCY_MS + 150)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
 
@@ -342,10 +335,13 @@ export const bankHandlers = [
     const from = parsed.data.from < earliest ? earliest : parsed.data.from
     const to = parsed.data.to > today ? today : parsed.data.to
 
+    // Only the accounts the customer added; the whole history is filtered, so ids never change.
+    const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
+    const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((t) => ororaIds.has(t.accountId)) : []
     const connected = connectedTransactions(user.id, from, to)
-    return HttpResponse.json({
-      transactions: [...generateTransactions(user.id, from, to), ...connected.transactions],
-      accounts: [...accountsFor(user.id), ...connected.accounts],
+    return json({
+      transactions: [...orora, ...connected.transactions],
+      accounts: [...accountsFor(user.id).filter((a) => ororaIds.has(a.id)), ...connected.accounts],
     })
   }),
 ]

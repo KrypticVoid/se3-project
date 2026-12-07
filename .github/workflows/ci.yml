@@ -1,0 +1,129 @@
+# Every pull request and every push to dev or main must pass these before it merges.
+# The same commands run locally: pnpm check (typecheck, lint, unit and component tests) and pnpm build.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+# A new push to the same PR or branch cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Every action is pinned to a full commit SHA, not a tag, because a tag can be moved to other code. The
+# comment names the version; Dependabot updates both (.github/dependabot.yml). The first step of `check`
+# fails the run if an action isn't pinned this way.
+
+jobs:
+  check:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A throwaway Postgres, so the Postgres half of the accounts store is tested too
+    # (store.postgres.test.ts is skipped without ORORA_TEST_DATABASE_URL).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: orora
+          POSTGRES_PASSWORD: orora
+          POSTGRES_DB: orora_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U orora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ORORA_TEST_DATABASE_URL: postgres://orora:orora@localhost:5432/orora_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the pnpm version named in package.json "packageManager".
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Actions are pinned to commits
+        run: |
+          unpinned="$(grep -nE '^\s*(- )?uses:' .github/workflows/*.yml | grep -vE 'uses: [^@ ]+@[0-9a-f]{40}( |$)' || true)"
+          if [ -n "$unpinned" ]; then
+            echo "$unpinned" | while IFS= read -r line; do echo "::error::Pin to a full commit SHA: $line"; done
+            exit 1
+          fi
+      - name: Node version agrees everywhere
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc)"
+          grep -qx "ARG NODE_VERSION=${want}" Dockerfile \
+            || { echo "::error file=Dockerfile::ARG NODE_VERSION should be ${want}, as in .nvmrc"; exit 1; }
+          node -e 'const [major] = process.versions.node.split("."); if (major !== process.argv[1]) { console.error(`Node ${process.versions.node} is not ${process.argv[1]}`); process.exit(1) }' "$want"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm test:components
+      - run: pnpm build
+
+  e2e:
+    name: End-to-end and accessibility (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The runner's apt mirrors fail now and then (that's what broke this step once); try a few times.
+      - name: Install Chromium and its system libraries
+        run: |
+          for attempt in 1 2 3; do
+            pnpm exec playwright install --with-deps chromium && exit 0
+            echo "::warning::Installing Chromium failed (attempt $attempt of 3); trying again"
+            sleep 20
+          done
+          exit 1
+      - run: pnpm build
+      # Desktop and phone (Pixel 7), with an axe scan of every page in both themes.
+      - run: pnpm test:e2e
+      - name: Keep the report and traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  docker:
+    name: Docker image builds and reports healthy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: orora:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the image and wait for /api/health
+        run: |
+          docker run -d --name orora -p 3000:3000 -e ORORA_VAULT_SECRET="$(openssl rand -base64 48)" orora:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs orora
+          exit 1

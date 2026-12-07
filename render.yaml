@@ -1,0 +1,64 @@
+# Render Blueprint: ORORA as one free Docker web service, plus a free Postgres for accounts.
+# In the Render dashboard: New > Blueprint > pick this repository and the branch to deploy.
+#
+# Free services sleep after 15 minutes without visitors and take about a minute to wake.
+# This one visits itself every 10 minutes so it never does (src/server/keep-awake.server.ts),
+# which uses about 730 of the workspace's 750 free instance hours a month. Add
+# ORORA_KEEP_AWAKE=false below to let it sleep again.
+# Their disk is wiped whenever they restart, which is why accounts live in Postgres.
+# Customer data never reaches the server: it stays on each device, encrypted with a key
+# only the customer's password or recovery code can unlock.
+#
+# Render deletes free Postgres databases 30 days after they're created (with 14 days'
+# grace to upgrade), and they have no backups. Upgrade the database, or point
+# DATABASE_URL at another Postgres (Neon's free plan doesn't expire), to keep accounts.
+databases:
+  - name: orora-db
+    plan: free
+    # Same region as the web service, so they talk over Render's private network.
+    region: frankfurt
+    databaseName: orora
+    # No connections from outside Render.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: orora
+    runtime: docker
+    plan: free
+    # Closest Render region to South Africa. It can't be changed after creation.
+    region: frankfurt
+    # Every push to this branch redeploys the site.
+    branch: dev
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # Peppers the stored password hashes. Render generates it once, when the Blueprint is created.
+      # Changing it later makes every password stop working; rotate it instead (src/server/README.md).
+      - key: ORORA_VAULT_SECRET
+        generateValue: true
+      # Accounts and sessions.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: orora-db
+          property: connectionString
+      # Feature flags come from PostHog (see .env.example): flip them in PostHog's dashboard and the
+      # server follows within a minute, no redeploy. Without these, every flag stays at its default
+      # (ask-orora: off). The same key also switches on analytics, which asks each visitor first
+      # (add ORORA_ANALYTICS=off to leave it out). The project API key (phc_…):
+      - key: POSTHOG_KEY
+        sync: false
+      # A project secret API key with the "Local feature flag evaluation" preset (phs_…).
+      - key: POSTHOG_SECRET_KEY
+        sync: false
+      # Empty for PostHog's US cloud; https://eu.i.posthog.com for a project in its EU cloud.
+      - key: POSTHOG_HOST
+        sync: false
+      # The live bank (optional): add BANK_API_URL and BANK_API_KEY in the dashboard, then switch the
+      # live-bank flag on in PostHog for the accounts that should use it. Until then every account, and the
+      # demo always, uses the simulated bank (docs/adr/0006-simulated-or-live-bank.md).
+      # Ask ORORA (optional, and only where its flag is on). Render asks for the value when the
+      # Blueprint is synced; leave it empty to keep the chat off. Billed to this key, so set a spend limit in the Anthropic Console.
+      - key: ANTHROPIC_API_KEY
+        sync: false

@@ -1,8 +1,9 @@
 import { createRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
+import { PageError } from '~/components/app/PageError'
 import { routeTree } from './routeTree.gen'
 
-/** The CSP nonce minted for this request in src/start.ts (server only; the browser doesn't need it). */
+/** The CSP nonce minted in src/start.ts; there's none in the browser. */
 function requestNonce(): string | undefined {
   try {
     return (getGlobalStartContext() as { nonce?: string } | undefined)?.nonce
@@ -11,19 +12,21 @@ function requestNonce(): string | undefined {
   }
 }
 
-// Start calls this per request on the server (and once on the client) so router state never leaks between users.
+// Called per request on the server, so router state never leaks between users.
 export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
-    // Preload route code + loaders on link hover/focus for near-instant navigations.
+    // Phones scroll the page inside this element, so new pages start at its top.
+    scrollToTopSelectors: ['[data-page-scroller]'],
+    // A page's error stays in that page; the shell, decrypted data and chat carry on.
+    defaultErrorComponent: PageError,
     defaultPreload: 'intent',
-    // Inline scripts the router writes carry the nonce, so a strict CSP lets them run.
+    // So the strict CSP lets the router's inline scripts run.
     ssr: { nonce: requestNonce() },
   })
 }
 
-// Registers the router type globally so <Link>, useSearch, etc. are fully type-checked.
 declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>

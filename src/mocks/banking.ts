@@ -1,19 +1,24 @@
-import { delay, http, HttpResponse } from 'msw'
+import { delay, http, json } from './router'
 import { z } from 'zod'
-import { CONSENT_DAYS, STATEMENT_MAX_BYTES, type Connection, type Institution, type ParsedStatement } from '~/lib/banking/schema'
+import {
+  CONSENT_DAYS,
+  ORORA_CONNECTION_ID,
+  ORORA_INSTITUTION,
+  STATEMENT_MAX_BYTES,
+  type Connection,
+  type Institution,
+  type ParsedStatement,
+} from '~/lib/banking/schema'
 import { parseCsvStatement, parseOfxStatement, type StatementRow } from '~/lib/banking/statement'
 import { addDays, addMonths, endOfMonth, startOfMonth, todayIso } from '~/lib/dates'
 import type { Account } from '~/lib/spending/schema'
-import { generateExternalTransactions, hash, seeded } from './bank'
+import type { User } from '~/lib/auth'
+import { accountsFor, generateExternalTransactions, hash, seeded } from './bank'
 import { mockDb } from './db'
-import { apiError, LATENCY_MS, readJson, requestUser } from './utils'
+import { currentOroraLink, ororaConnection } from './orora'
+import { apiError, LATENCY_MS, readJson, requestUser } from './http'
 
-// Mock open-banking aggregator and statement reader.
-//
-// Connecting a bank is a consent flow: ORORA asks for read-only access, the
-// customer approves it on their bank's side (simulated here with a single
-// "approve" call; no banking password ever passes through ORORA), and then
-// picks which of the offered accounts to link. Consent lasts 90 days.
+// Consent: read-only access approved at the bank (no password through ORORA), then accounts picked.
 
 export const INSTITUTIONS: Institution[] = [
   { id: 'absa', name: 'Absa', initials: 'AB' },
@@ -28,7 +33,7 @@ export const INSTITUTIONS: Institution[] = [
 
 const DAY_MS = 86_400_000
 
-/** What the bank offers once the customer approves: an everyday account, often a card, sometimes savings. */
+/** Once approved: an everyday account, often a card, sometimes savings. */
 function offeredAccounts(connectionId: string, institution: Institution): Account[] {
   const rand = seeded(hash(`offer:${connectionId}`))
   const mask = () => String(1000 + Math.floor(rand() * 9000))
@@ -78,18 +83,40 @@ function withStatus(connection: Connection): Connection {
 
 const linkSchema = z.object({ linkedAccountIds: z.array(z.string().max(64)).min(1, 'Pick at least one account').max(10) })
 
+/** ORORA Bank as the customer has it linked now, or null while it isn't. */
+const orora = (user: User) => ororaConnection(currentOroraLink(user), accountsFor(user.id))
+
+/** A request to link ORORA Bank, before the customer approves it. */
+function ororaRequest(): Connection {
+  const now = new Date().toISOString()
+  return {
+    id: ORORA_CONNECTION_ID,
+    institutionId: ORORA_INSTITUTION.id,
+    institutionName: ORORA_INSTITUTION.name,
+    status: 'pending',
+    createdAt: now,
+    consentExpiresAt: '9999-12-31T00:00:00.000Z',
+    lastSyncedAt: null,
+    available: [],
+    linkedAccountIds: [],
+  }
+}
+
 export const bankingHandlers = [
   http.get('/api/institutions', async ({ request }) => {
     await delay(LATENCY_MS / 2)
-    if (!requestUser(request)) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    return HttpResponse.json({ institutions: INSTITUTIONS })
+    const user = requestUser(request)
+    if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    // ORORA Bank first, while there's something to connect.
+    return json({ institutions: currentOroraLink(user).linked ? INSTITUTIONS : [ORORA_INSTITUTION, ...INSTITUTIONS] })
   }),
 
   http.get('/api/connections', async ({ request }) => {
     await delay(LATENCY_MS / 2)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    return HttpResponse.json({ connections: mockDb.connections(user.id).map(withStatus) })
+    const own = orora(user)
+    return json({ connections: [...(own ? [own] : []), ...mockDb.connections(user.id).map(withStatus)] })
   }),
 
   /** Start a consent request. The customer then approves it at their bank. */
@@ -98,6 +125,8 @@ export const bankingHandlers = [
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
     const body = z.object({ institutionId: z.string() }).safeParse(await readJson(request))
+    // Nothing is stored for ORORA Bank until the customer approves.
+    if (body.data?.institutionId === ORORA_INSTITUTION.id) return json({ connection: ororaRequest() }, { status: 201 })
     const institution = INSTITUTIONS.find((i) => i.id === body.data?.institutionId)
     if (!institution) return apiError(400, 'validation_error', 'Choose a bank to connect.')
     const now = new Date()
@@ -112,7 +141,7 @@ export const bankingHandlers = [
       available: [],
       linkedAccountIds: [],
     }
-    return HttpResponse.json({ connection: mockDb.saveConnection(user.id, connection) }, { status: 201 })
+    return json({ connection: mockDb.saveConnection(user.id, connection) }, { status: 201 })
   }),
 
   /** Simulates the customer approving access on the bank's side. */
@@ -120,10 +149,17 @@ export const bankingHandlers = [
     await delay(LATENCY_MS * 3)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    if (params.id === ORORA_CONNECTION_ID) {
+      // Approved, with no accounts chosen yet: like any bank, it's unfinished until some are.
+      const link = currentOroraLink(user)
+      const since = link.linked ? link.since : new Date().toISOString()
+      mockDb.saveOroraLink(user.id, { linked: true, linkedAccountIds: [], since })
+      return json({ connection: orora(user) })
+    }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     const institution = INSTITUTIONS.find((i) => i.id === connection?.institutionId)
     if (!connection || !institution) return apiError(404, 'not_found', 'That connection request no longer exists.')
-    return HttpResponse.json({
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         status: 'active',
@@ -137,12 +173,18 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
+    const connection = params.id === ORORA_CONNECTION_ID ? orora(user) : mockDb.connections(user.id).find((c) => c.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
     const body = linkSchema.safeParse(await readJson(request))
     if (!body.success) return apiError(400, 'validation_error', body.error.issues[0]?.message ?? 'Pick at least one account.')
     const offered = new Set(connection.available.map((a) => a.id))
-    return HttpResponse.json({
+    if (connection.id === ORORA_CONNECTION_ID) {
+      const chosen = body.data.linkedAccountIds.filter((id) => offered.has(id))
+      if (!chosen.length) return apiError(400, 'validation_error', 'Pick at least one account.')
+      mockDb.saveOroraLink(user.id, { ...currentOroraLink(user), linked: true, linkedAccountIds: chosen })
+      return json({ connection: orora(user) })
+    }
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         linkedAccountIds: body.data.linkedAccountIds.filter((id) => offered.has(id)),
@@ -156,9 +198,14 @@ export const bankingHandlers = [
     await delay(LATENCY_MS * 2)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    if (params.id === ORORA_CONNECTION_ID) {
+      // Never expires, so there's nothing to renew.
+      const own = orora(user)
+      return own ? json({ connection: own }) : apiError(404, 'not_found', 'That connection no longer exists.')
+    }
     const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
-    return HttpResponse.json({
+    return json({
       connection: mockDb.saveConnection(user.id, {
         ...connection,
         status: 'active',
@@ -173,14 +220,15 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    mockDb.deleteConnection(user.id, String(params.id))
-    return new HttpResponse(null, { status: 204 })
+    if (params.id === ORORA_CONNECTION_ID) {
+      mockDb.saveOroraLink(user.id, { ...currentOroraLink(user), linked: false, linkedAccountIds: null })
+    } else {
+      mockDb.deleteConnection(user.id, String(params.id))
+    }
+    return new Response(null, { status: 204 })
   }),
 
-  /**
-   * Statement reader. CSV and OFX are parsed for real. PDFs would need OCR,
-   * which is simulated: it returns a believable month of transactions.
-   */
+  /** CSV and OFX are parsed for real; a PDF's OCR is simulated with a believable month. */
   http.post('/api/statements', async ({ request }) => {
     await delay(LATENCY_MS * 2.5)
     const user = requestUser(request)
@@ -221,9 +269,12 @@ export const bankingHandlers = [
       return apiError(422, 'no_transactions', warnings[0] ?? 'We couldn’t find any transactions in that file.')
     }
     rows = rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2000)
+    const first = rows[0]
+    const last = rows.at(-1)
+    if (!first || !last) return apiError(422, 'no_transactions', 'We couldn’t find any transactions in that file.')
     const institution =
       INSTITUTIONS.find((i) => `${file.name} ${head}`.toLowerCase().includes(i.name.toLowerCase()))?.name ?? 'Other bank'
-    // Last four digits of an account number in the file's header lines or its name, else a stable stand-in.
+    // Last four digits from the file's header lines or its name, else a stable stand-in.
     const accountNumber = head.match(/\b\d{8,16}\b/)?.[0] ?? file.name.match(/\d{4,}/)?.[0]
     const mask = accountNumber?.slice(-4) ?? String(1000 + (hash(file.name) % 9000))
 
@@ -233,12 +284,12 @@ export const bankingHandlers = [
       institution,
       accountName: `${institution === 'Other bank' ? 'Imported' : institution} account`,
       mask,
-      from: rows[0]!.date,
-      to: rows.at(-1)!.date,
+      from: first.date,
+      to: last.date,
       rows,
       warnings: warnings.slice(0, 10),
     }
-    return HttpResponse.json({ statement: parsed })
+    return json({ statement: parsed })
   }),
 ]
 

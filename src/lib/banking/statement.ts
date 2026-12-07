@@ -1,9 +1,5 @@
 import { toIso } from '~/lib/dates'
 
-// Bank statement readers. CSV and OFX/QFX are parsed for real; they are the
-// formats South African banks export. Pure functions, shared by the mock
-// statement service and the tests.
-
 export type StatementRow = { date: string; description: string; amount: number }
 export type ParseResult = { rows: StatementRow[]; warnings: string[] }
 
@@ -24,7 +20,7 @@ export function parseStatementDate(raw: string): string | null {
     // Day first, as in South Africa and the UK.
     ;[d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else if ((match = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})/))) {
-    const name = match[2]!.toLowerCase()
+    const name = (match[2] ?? '').toLowerCase()
     const month = MONTHS[name] ?? MONTHS[name.slice(0, 3)]
     if (!month) return null
     ;[d, m, y] = [Number(match[1]), month, Number(match[3])]
@@ -38,10 +34,7 @@ export function parseStatementDate(raw: string): string | null {
   return toIso(date)
 }
 
-/**
- * Amounts as banks write them: "-1234.56", "1 234,56", "R1,234.56", "(250.00)",
- * "250.00 Dr", "250.00 CR". Returns cents, or null if it isn't a number.
- */
+/** Cents from "-1234.56", "1 234,56", "R1,234.56", "(250.00)" or "250.00 Dr"; null if not a number. */
 export function parseStatementAmount(raw: string): number | null {
   let text = raw.trim().replace(/^"|"$/g, '').replace(/ /g, ' ')
   if (!text) return null
@@ -52,7 +45,7 @@ export function parseStatementAmount(raw: string): number | null {
   }
   const suffix = text.match(/\s*(dr|cr)\.?$/i)
   if (suffix) {
-    if (suffix[1]!.toLowerCase() === 'dr') sign = -sign
+    if (suffix[1]?.toLowerCase() === 'dr') sign = -sign
     text = text.slice(0, suffix.index)
   }
   text = text.replace(/^R\s*/i, '').replace(/\s/g, '')
@@ -65,7 +58,7 @@ export function parseStatementAmount(raw: string): number | null {
   // Decide the decimal separator: the last of "," or "." followed by 1–2 digits at the end.
   const decimal = text.match(/[.,](\d{1,2})$/)
   let whole = decimal ? text.slice(0, decimal.index) : text
-  const fraction = decimal ? decimal[1]!.padEnd(2, '0') : '00'
+  const fraction = (decimal?.[1] ?? '').padEnd(2, '0')
   whole = whole.replace(/[.,]/g, '')
   if (!/^\d+$/.test(whole)) return null
   return sign * (Number(whole) * 100 + Number(fraction))
@@ -114,7 +107,9 @@ export function parseCsvStatement(text: string): ParseResult {
   const warnings: string[] = []
   if (!lines.length) return { rows: [], warnings: ['The file is empty.'] }
 
-  const delimiter = [',', ';', '\t'].sort((a, b) => lines[0]!.split(b).length - lines[0]!.split(a).length)[0]!
+  // Whichever splits the first line into the most cells.
+  const first = lines[0] ?? ''
+  const delimiter = [',', ';', '\t'].reduce((best, d) => (first.split(d).length > first.split(best).length ? d : best))
   // Banks often put a few lines of account details above the table.
   const headerIndex = lines.slice(0, 15).findIndex((line) => {
     const cells = splitCsvLine(line, delimiter)
@@ -124,7 +119,7 @@ export function parseCsvStatement(text: string): ParseResult {
     return { rows: [], warnings: ['Couldn’t find a header row with a date and an amount column.'] }
   }
 
-  const header = splitCsvLine(lines[headerIndex]!, delimiter)
+  const header = splitCsvLine(lines[headerIndex] ?? '', delimiter)
   const col = (pattern: RegExp) => header.findIndex((h) => pattern.test(h))
   const dateCol = col(HEADERS.date)
   const descriptionCol = col(HEADERS.description)
@@ -179,7 +174,6 @@ export function parseOfxStatement(text: string): ParseResult {
   return { rows, warnings: warnings.slice(0, 10) }
 }
 
-/** Cleans a bank's description into something closer to a merchant name. */
 export function merchantFromDescription(description: string): string {
   const cleaned = description
     .replace(/\b(pos|card|purchase|debit order|eft|pmt|payment|tap to pay|online)\b/gi, ' ')

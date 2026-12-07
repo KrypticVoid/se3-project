@@ -12,12 +12,22 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as ApiAnalyticsRouteImport } from './routes/api/analytics'
+import { Route as ApiBackupRouteImport } from './routes/api/backup'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiFlagsRouteImport } from './routes/api/flags'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardAccountsRouteImport } from './routes/dashboard/accounts'
+import { Route as DashboardAskRouteImport } from './routes/dashboard/ask'
 import { Route as DashboardBudgetsRouteImport } from './routes/dashboard/budgets'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard/profile'
 import { Route as DashboardTransactionsRouteImport } from './routes/dashboard/transactions'
+import { Route as DashboardWelcomeRouteImport } from './routes/dashboard/welcome'
+import { Route as ApiAiClassifyRouteImport } from './routes/api/ai/classify'
+import { Route as ApiAiReadRouteImport } from './routes/api/ai/read'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiBankSplatRouteImport } from './routes/api/bank/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -32,6 +42,26 @@ const AccountRoute = AccountRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAnalyticsRoute = ApiAnalyticsRouteImport.update({
+  id: '/api/analytics',
+  path: '/api/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBackupRoute = ApiBackupRouteImport.update({
+  id: '/api/backup',
+  path: '/api/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFlagsRoute = ApiFlagsRouteImport.update({
+  id: '/api/flags',
+  path: '/api/flags',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -49,6 +79,11 @@ const DashboardAccountsRoute = DashboardAccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAskRoute = DashboardAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardBudgetsRoute = DashboardBudgetsRouteImport.update({
   id: '/budgets',
   path: '/budgets',
@@ -64,39 +99,94 @@ const DashboardTransactionsRoute = DashboardTransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardWelcomeRoute = DashboardWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const ApiAiClassifyRoute = ApiAiClassifyRouteImport.update({
+  id: '/api/ai/classify',
+  path: '/api/ai/classify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiReadRoute = ApiAiReadRouteImport.update({
+  id: '/api/ai/read',
+  path: '/api/ai/read',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBankSplatRoute = ApiBankSplatRouteImport.update({
+  id: '/api/bank/$',
+  path: '/api/bank/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/dashboard': typeof DashboardRouteWithChildren
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/backup': typeof ApiBackupRoute
+  '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/backup': typeof ApiBackupRoute
+  '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/dashboard': typeof DashboardRouteWithChildren
+  '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/backup': typeof ApiBackupRoute
+  '/api/chat': typeof ApiChatRoute
+  '/api/flags': typeof ApiFlagsRoute
   '/api/health': typeof ApiHealthRoute
   '/dashboard/accounts': typeof DashboardAccountsRoute
+  '/dashboard/ask': typeof DashboardAskRoute
   '/dashboard/budgets': typeof DashboardBudgetsRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/transactions': typeof DashboardTransactionsRoute
+  '/dashboard/welcome': typeof DashboardWelcomeRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/ai/classify': typeof ApiAiClassifyRoute
+  '/api/ai/read': typeof ApiAiReadRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/bank/$': typeof ApiBankSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -104,40 +194,78 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/dashboard'
+    | '/api/analytics'
+    | '/api/backup'
+    | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard/'
+    | '/api/ai/classify'
+    | '/api/ai/read'
+    | '/api/auth/$'
+    | '/api/bank/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/account'
+    | '/api/analytics'
+    | '/api/backup'
+    | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard'
+    | '/api/ai/classify'
+    | '/api/ai/read'
+    | '/api/auth/$'
+    | '/api/bank/$'
   id:
     | '__root__'
     | '/'
     | '/account'
     | '/dashboard'
+    | '/api/analytics'
+    | '/api/backup'
+    | '/api/chat'
+    | '/api/flags'
     | '/api/health'
     | '/dashboard/accounts'
+    | '/dashboard/ask'
     | '/dashboard/budgets'
     | '/dashboard/profile'
     | '/dashboard/transactions'
+    | '/dashboard/welcome'
     | '/dashboard/'
+    | '/api/ai/classify'
+    | '/api/ai/read'
+    | '/api/auth/$'
+    | '/api/bank/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   DashboardRoute: typeof DashboardRouteWithChildren
+  ApiAnalyticsRoute: typeof ApiAnalyticsRoute
+  ApiBackupRoute: typeof ApiBackupRoute
+  ApiChatRoute: typeof ApiChatRoute
+  ApiFlagsRoute: typeof ApiFlagsRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiAiClassifyRoute: typeof ApiAiClassifyRoute
+  ApiAiReadRoute: typeof ApiAiReadRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBankSplatRoute: typeof ApiBankSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -163,6 +291,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/analytics': {
+      id: '/api/analytics'
+      path: '/api/analytics'
+      fullPath: '/api/analytics'
+      preLoaderRoute: typeof ApiAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/backup': {
+      id: '/api/backup'
+      path: '/api/backup'
+      fullPath: '/api/backup'
+      preLoaderRoute: typeof ApiBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/flags': {
+      id: '/api/flags'
+      path: '/api/flags'
+      fullPath: '/api/flags'
+      preLoaderRoute: typeof ApiFlagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -182,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/dashboard/accounts'
       preLoaderRoute: typeof DashboardAccountsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/ask': {
+      id: '/dashboard/ask'
+      path: '/ask'
+      fullPath: '/dashboard/ask'
+      preLoaderRoute: typeof DashboardAskRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/budgets': {
@@ -205,22 +368,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTransactionsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/welcome': {
+      id: '/dashboard/welcome'
+      path: '/welcome'
+      fullPath: '/dashboard/welcome'
+      preLoaderRoute: typeof DashboardWelcomeRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/api/ai/classify': {
+      id: '/api/ai/classify'
+      path: '/api/ai/classify'
+      fullPath: '/api/ai/classify'
+      preLoaderRoute: typeof ApiAiClassifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/read': {
+      id: '/api/ai/read'
+      path: '/api/ai/read'
+      fullPath: '/api/ai/read'
+      preLoaderRoute: typeof ApiAiReadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bank/$': {
+      id: '/api/bank/$'
+      path: '/api/bank/$'
+      fullPath: '/api/bank/$'
+      preLoaderRoute: typeof ApiBankSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface DashboardRouteChildren {
   DashboardAccountsRoute: typeof DashboardAccountsRoute
+  DashboardAskRoute: typeof DashboardAskRoute
   DashboardBudgetsRoute: typeof DashboardBudgetsRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardTransactionsRoute: typeof DashboardTransactionsRoute
+  DashboardWelcomeRoute: typeof DashboardWelcomeRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAccountsRoute: DashboardAccountsRoute,
+  DashboardAskRoute: DashboardAskRoute,
   DashboardBudgetsRoute: DashboardBudgetsRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardTransactionsRoute: DashboardTransactionsRoute,
+  DashboardWelcomeRoute: DashboardWelcomeRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 
@@ -232,17 +434,26 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   DashboardRoute: DashboardRouteWithChildren,
+  ApiAnalyticsRoute: ApiAnalyticsRoute,
+  ApiBackupRoute: ApiBackupRoute,
+  ApiChatRoute: ApiChatRoute,
+  ApiFlagsRoute: ApiFlagsRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiAiClassifyRoute: ApiAiClassifyRoute,
+  ApiAiReadRoute: ApiAiReadRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBankSplatRoute: ApiBankSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

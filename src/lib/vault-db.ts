@@ -1,22 +1,36 @@
+import type { SignOutReason } from './auth'
+import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
 
-// IndexedDB is the app's database on the device. Everything in it is sealed by
-// the server (AES-256-GCM, per-customer key), so a copy of this database on its
-// own reveals nothing but record counts and dates. Browser only.
+// Records are sealed with the data key, so a copy of this database shows only counts and dates.
 
-const DB_NAME = 'orora-vault'
+const DB_NAME = 'orora-vault-2'
 const DB_VERSION = 1
 
+/** Sealed by the server under a key it held, before end-to-end encryption; unreadable now. */
+const LEGACY_DB_NAME = 'orora-vault'
+
 type MonthRecord = SealedMonth & { userId: string }
-type SettingRecord = { userId: string; name: SettingName; envelope: Envelope; savedAt: string }
+type SettingRecord = {
+  userId: string
+  name: SettingName
+  envelope: Envelope
+  savedAt: string
+  /** Backed-up settings: the backup version this copy was made from (0: none yet). */
+  version?: number
+  /** Changed here but not in the backup yet (the demo account, or saved before backups). */
+  pending?: boolean
+}
+
+export type StoredSetting = { envelope: Envelope; version: number; pending: boolean }
+
+export type BackupState = { versions?: Partial<Record<SettingName, number>>; pending?: boolean }
 
 export type VaultMeta = {
   userId: string
-  /** When the bank data was last pulled and sealed. */
   syncedAt: string
   /** The calendar day that sync covered up to. */
   asOf: string
-  /** First day of the history held on the device. */
   historyFrom: string
   months: number
   transactions: number
@@ -33,6 +47,13 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === 'undefined') return Promise.reject(new VaultUnavailableError())
+  if (!dbPromise) {
+    try {
+      indexedDB.deleteDatabase(LEGACY_DB_NAME)
+    } catch {
+      // Nothing to remove.
+    }
+  }
   dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
@@ -105,7 +126,7 @@ export const vaultDb = {
       .map(({ month, count, envelope }) => ({ month, count, envelope }))
   },
 
-  /** Every sealed month held for a user (for a full export). */
+  /** For a full export. */
   async getAllMonths(userId: string): Promise<SealedMonth[]> {
     const db = await openDb()
     const records = await result<MonthRecord[]>(db.transaction('months').objectStore('months').getAll(ownedBy(userId)))
@@ -113,24 +134,38 @@ export const vaultDb = {
   },
 
   async getSettings(userId: string): Promise<Partial<Record<SettingName, Envelope>>> {
+    const stored = await vaultDb.getStoredSettings(userId)
+    return Object.fromEntries(Object.entries(stored).map(([name, s]) => [name, s.envelope]))
+  },
+
+  async getStoredSettings(userId: string): Promise<Partial<Record<SettingName, StoredSetting>>> {
     const db = await openDb()
     const records = await result<SettingRecord[]>(
       db.transaction('settings').objectStore('settings').getAll(ownedBy(userId)),
     )
-    return Object.fromEntries(records.map((r) => [r.name, r.envelope]))
+    return Object.fromEntries(
+      records.map((r) => [
+        r.name,
+        // Saved before backups existed: not in the backup yet.
+        { envelope: r.envelope, version: r.version ?? 0, pending: r.pending ?? r.version === undefined },
+      ]),
+    )
   },
 
-  async putSetting(userId: string, name: SettingName, envelope: Envelope) {
-    await vaultDb.putSettings(userId, { [name]: envelope })
-  },
-
-  /** Write several settings in one transaction, so they can't end up out of step. */
-  async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>) {
+  /** One transaction, so the settings can't end up out of step. */
+  async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>, backup: BackupState = {}) {
     const db = await openDb()
     const tx = db.transaction('settings', 'readwrite')
     const savedAt = new Date().toISOString()
     for (const [name, envelope] of Object.entries(envelopes) as [SettingName, Envelope][]) {
-      tx.objectStore('settings').put({ userId, name, envelope, savedAt } satisfies SettingRecord)
+      tx.objectStore('settings').put({
+        userId,
+        name,
+        envelope,
+        savedAt,
+        version: backup.versions?.[name] ?? 0,
+        pending: backup.pending ?? false,
+      } satisfies SettingRecord)
     }
     await committed(tx)
   },
@@ -151,7 +186,6 @@ export const vaultDb = {
     return [...months, ...settings].reduce((total, r) => total + r.envelope.ct.length + r.envelope.iv.length, 0)
   },
 
-  /** Remove everything held for a user on this device. */
   async clear(userId: string) {
     const db = await openDb()
     const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
@@ -160,4 +194,45 @@ export const vaultDb = {
     tx.objectStore('meta').delete(userId)
     await committed(tx)
   },
+
+  /** Keeps only what exists nowhere else: settings changed here and not yet in the backup. */
+  async clearSynced(userId: string) {
+    const db = await openDb()
+    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    tx.objectStore('months').delete(ownedBy(userId))
+    tx.objectStore('meta').delete(userId)
+    const cursor = tx.objectStore('settings').openCursor(ownedBy(userId))
+    cursor.onsuccess = () => {
+      const at = cursor.result
+      if (!at) return
+      const record = at.value as SettingRecord
+      // The same test as getStoredSettings; the bank's account list is never the customer's own.
+      const pending = record.name !== 'accounts' && (record.pending ?? record.version === undefined)
+      if (!pending) at.delete()
+      at.continue()
+    }
+    await committed(tx)
+  },
+
+  close() {
+    const open = dbPromise
+    dbPromise = null
+    void open?.then(
+      (db) => db.close(),
+      () => undefined,
+    )
+  },
 }
+
+/** Ended from elsewhere: whoever cut this device off meant it to keep nothing it doesn't need. */
+const CUT_OFF: ReadonlySet<SignOutReason> = new Set(['signed_out_elsewhere', 'password_changed', 'password_reset'])
+
+registerSignOutCleanup(async (userId, reason) => {
+  try {
+    if (reason === 'account_closed') await vaultDb.clear(userId)
+    else if (CUT_OFF.has(reason)) await vaultDb.clearSynced(userId)
+    // Signed out here, or the session simply ran out: the sealed copy stays for next time.
+  } finally {
+    vaultDb.close()
+  }
+})

@@ -23,11 +23,7 @@
         U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/*
- * Metric-matched stand-in shown while DM Sans loads, so text keeps its width and
- * line height and nothing shifts when the web font swaps in.
- * Values measured against DM Sans: 1% wider than Arial, ascent 0.99em, descent 0.31em.
- */
+/* Metric-matched stand-in for DM Sans (1% wider than Arial), so nothing shifts when it loads. */
 @font-face {
     font-family: "DM Sans Fallback";
     src: local("Arial"), local("ArialMT");
@@ -85,82 +81,91 @@
 
 /* Short screens (small laptops, landscape tablets): tighter vertical rhythm so the data keeps its room. */
 @custom-variant short (@media (max-height: 820px));
+/* Windows with height to spare for extras such as the site footer inside the app. */
+@custom-variant tall (@media (min-height: 1020px));
+/* Phones with the browser's toolbars showing (iPhone Safari is about 664px tall). */
+@custom-variant phone-short (@media (max-width: 1023.98px) and (max-height: 700px));
+
+/* Ask ORORA's conversation on phones, or in the small panel on any screen; chat-wide is the full page on large ones. */
+@custom-variant chat-compact {
+    @media (max-width: 1023.98px) {
+        @slot;
+    }
+    &:where([data-chat-compact] *) {
+        @slot;
+    }
+}
+@custom-variant chat-wide {
+    @media (min-width: 1024px) {
+        &:where(:not([data-chat-compact] *)) {
+            @slot;
+        }
+    }
+}
 
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-    /*
-     * Colour system: colour-blind safe, with a light and a dark set.
-     *
-     * Every pair below stays distinguishable under protanopia, deuteranopia and
-     * tritanopia, and every text pairing meets WCAG AA (4.5:1) on the surfaces it
-     * is used on, in both themes. Control borders meet the 3:1 non-text minimum.
-     *
-     * - Brand anchors (navy ink, indigo accent, lime highlight) differ by
-     *   lightness as well as hue, so they already hold up for colour-blind users.
-     * - Status colours avoid the red/green axis. They use Okabe–Ito hue families
-     *   (teal, amber, vermillion) spread across lightness tiers:
-     *       warning (lightest) · success (mid) · danger (darkest)
-     * - Colour is never the only signal: a status colour always comes with an
-     *   icon or a text label.
-     *
-     * Only the light values live here. The dark set overrides the same custom
-     * properties under [data-theme="dark"] further down, so every utility
-     * (bg-card, text-ink, border-border…) switches with the theme.
-     */
+    /* Colour-blind safe and WCAG AA in both themes; status hues avoid red/green (Okabe–Ito). */
+    /* Light values here; [data-theme="dark"] overrides the same properties further down. */
 
     /* Surfaces */
-    --color-page: #f1f4fa;
+    --color-page: #f6f7fb;
     --color-card: #ffffff;
     --color-editor: #fbfcff;
-    --color-surface: #e8edf7;
-    --color-surface-hover: #dfe6f3;
-    --color-border: #cbd4e6;
-    --color-border-light: #e1e7f2;
+    --color-surface: #eef1f8;
+    --color-surface-hover: #e6eaf4;
+    --color-border: #d3daea;
+    --color-border-light: #e6ebf4;
     /* Inputs, selects and toggles: 3:1 against card and editor. */
     --color-border-control: #8590ab;
-    --color-overlay: rgb(28 37 80 / 0.3);
+    --color-overlay: rgb(28 37 80 / 0.28);
+    /* Frosted panels over the aurora (nav pill, notes). */
+    --color-glass: rgb(255 255 255 / 0.62);
+    --color-glass-line: rgb(255 255 255 / 0.9);
 
-    /* Text */
-    --color-ink: #1c2550;
-    --color-foreground: #1c2550;
-    --color-foreground-secondary: #52617a;
-    --color-foreground-muted: #57677e;
+    /* Text: navy ink, a touch softer than the brand navy so headings sit quietly. */
+    --color-ink: #222b4b;
+    --color-foreground: #2a3352;
+    --color-foreground-secondary: #56627c;
+    --color-foreground-muted: #5d6982;
 
-    /* Brand */
-    --color-accent: #2449d8;
-    --color-accent-hover: #1735ac;
-    --color-accent-text: #2449d8;
-    --color-accent-bg: rgb(36 73 216 / 0.1);
-    --color-accent-bg-strong: rgb(36 73 216 / 0.18);
-    --color-focus: #2449d8;
+    /* Brand: a calm indigo; lime is kept for small "likely" chips only. */
+    --color-accent: #3d54c4;
+    --color-accent-hover: #3045a8;
+    --color-accent-text: #3d54c4;
+    --color-accent-bg: rgb(61 84 196 / 0.08);
+    --color-accent-bg-strong: rgb(61 84 196 / 0.14);
+    --color-focus: #3d54c4;
     --color-highlight: #daf276;
     /* Text on the lime highlight: fixed navy in both themes. */
     --color-on-highlight: #1c2550;
-    /* Highlighter swash behind large text (decorative; text keeps its own contrast). */
-    --color-marker: #daf276;
-    /* Notebook dot grid on the app backdrop. */
-    --color-dot: rgb(28 37 80 / 0.13);
 
-    /*
-     * Logo mark and illustrations only. Copper vs indigo is a warm/cool pair, so
-     * the two links stay distinct under every type of colour blindness.
-     * Copper is decorative (2.4:1 on page): never use it for text or UI.
-     */
+    /* The aurora: decorative, faint enough that text over it keeps its contrast. */
+    --color-aurora-1: rgb(110 222 189 / 0.34);
+    --color-aurora-2: rgb(122 146 255 / 0.28);
+    --color-aurora-3: rgb(190 160 255 / 0.28);
+
+    /* Logo and illustrations only: copper is decorative (2.4:1 on page), never text or UI. */
     --color-brand-copper: #d98b6c;
     --color-brand-indigo: #5b5bf0;
+    /* The logo's ring runs mint to indigo to violet, the aurora's own colours at full strength. */
+    --color-brand-mint: #2fc08f;
+    --color-brand-violet: #a77bf3;
+
+    /* Category chips: illustration pastels lifted toward white, as lists repeat them row after row. */
+    --color-tint-peach: #f8d7c8;
+    --color-tint-powder: #dce6fa;
+    --color-tint-cream: #f5ead5;
+    --color-tint-mint: #d9f2e9;
+    --color-tint-periwinkle: #d6d7f9;
+    --color-tint-pistachio: #ebf6c1;
 
     /* Content on coloured surfaces */
     --color-on-accent: #ffffff;
 
-    /*
-     * Status. In each family:
-     *   base       fill, icon, border or chart mark (3:1 on card)
-     *   -text      text on card, -soft and -bg
-     *   -soft      opaque tint for banners and badges
-     *   -bg        translucent tint
-     */
+    /* Status: base (fills, icons, marks; 3:1), -text (text), -soft (opaque tint), -bg (translucent). */
     --color-success: #0f7b72;
     --color-success-text: #166f67;
     --color-success-soft: #e1f5f4;
@@ -171,26 +176,36 @@
     --color-warning-soft: #faf2df;
     --color-warning-bg: rgb(199 128 38 / 0.12);
 
-    --color-danger: #a52a19;
-    --color-danger-text: #7a1e11;
-    --color-danger-soft: #feebe8;
-    --color-danger-bg: rgb(165 42 25 / 0.1);
-    --color-danger-bg-strong: rgb(165 42 25 / 0.16);
+    --color-danger: #cc5a44;
+    --color-danger-text: #a3402c;
+    --color-danger-soft: #fdeeea;
+    --color-danger-bg: rgb(204 90 68 / 0.1);
+    --color-danger-bg-strong: rgb(204 90 68 / 0.16);
 
-    /*
-     * Charts. One series hue (the accent), a de-emphasis grey for context marks,
-     * recessive hairlines for grid and axis, and a meter track one step off the card.
-     */
-    --color-chart-bar: #2449d8;
-    --color-chart-bar-hover: #1735ac;
-    --color-chart-muted: #c3cbe0;
-    --color-chart-grid: #e6ebf4;
-    --color-chart-axis: #c4cde0;
-    --color-chart-track: #e3e9f5;
+    /* Charts: one soft series hue (3.5:1 on card), a grey for context, faint grid and axis lines. */
+    --color-chart-bar: #6f83e2;
+    --color-chart-bar-hover: #5468cf;
+    --color-chart-muted: #c9d0e3;
+    --color-chart-grid: #edf0f7;
+    --color-chart-axis: #cdd4e4;
+    --color-chart-track: #e9edf6;
+    /* Lines: the period in deeper indigo than the bars, the period before in grey (a validated pair). */
+    --color-chart-line: #4f63cc;
+    --color-chart-context: #8f98ad;
+    /* Extra chart lines: copper and plum, 4:1+ on the page, validated with the indigo as a set. */
+    --color-chart-line-2: #ad6331;
+    --color-chart-line-3: #a1478f;
+
+    /* Calm type: bold is a semibold and semibold a medium, so emphasis comes from size and space. */
+    --font-weight-semibold: 500;
+    --font-weight-bold: 600;
 
     --font-display: "Space Grotesk", "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
     --font-sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", "Fira Code", monospace;
+
+    /* text-md: 15px, between sm and base. Size only: the line height stays as it was. */
+    --text-md: 0.9375rem;
 
     /* Radius scale: controls, cards, pills. */
     --radius-control: 10px;
@@ -198,9 +213,38 @@
 
     --shadow-card: 0 1px 2px rgb(28 37 80 / 0.04), 0 12px 32px -8px rgb(28 37 80 / 0.12);
     --shadow-pop: 0 2px 6px rgb(28 37 80 / 0.08), 0 18px 40px -12px rgb(28 37 80 / 0.25);
-    --shadow-sheet: 0 1px 0 rgb(28 37 80 / 0.03), 0 2px 6px -2px rgb(28 37 80 / 0.06), 0 40px 80px -40px rgb(28 37 80 / 0.22);
 
     --animate-fade-up: fade-up 0.5s ease-out both;
+    /* Words that arrive after the page (ORORA's read, a new answer): a short settle, not a slide. */
+    --animate-settle: settle 0.32s ease-out both;
+    /* Phone dialogs rise from the bottom edge (see Dialog.tsx). */
+    --animate-sheet-up: sheet-up 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
+    /* A guided step drifts in from its side (--step-dir: 1 forward, -1 back); enter-only. */
+    --animate-step-in: step-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+    @keyframes step-in {
+        from {
+            opacity: 0;
+            transform: translateX(calc(var(--step-dir, 1) * 10px));
+        }
+    }
+
+    @keyframes sheet-up {
+        from {
+            transform: translateY(100%);
+        }
+
+        to {
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes settle {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+    }
 
     @keyframes fade-up {
         from {
@@ -215,11 +259,7 @@
     }
 }
 
-/*
- * Dark set: deep navy rather than black, so the brand ink carries through.
- * Same roles, re-stepped for the dark surfaces (all text pairs ≥ 4.5:1 on card,
- * page and surface; marks and control borders ≥ 3:1 on card).
- */
+/* Dark set: deep navy rather than black; text pairs stay ≥ 4.5:1, marks and borders ≥ 3:1. */
 :root[data-theme="dark"] {
     color-scheme: dark;
 
@@ -246,7 +286,17 @@
     --color-focus: #93a8ff;
 
     --color-brand-copper: #e09477;
-    --color-brand-indigo: #7373f5;
+    --color-brand-indigo: #7f86ff;
+    --color-brand-mint: #45d6a5;
+    --color-brand-violet: #b994ff;
+
+    /* Category chips: the same pastels as a faint wash, so a list of them stays quiet on navy. */
+    --color-tint-peach: rgb(245 198 176 / 0.2);
+    --color-tint-powder: rgb(205 220 248 / 0.18);
+    --color-tint-cream: rgb(244 230 203 / 0.15);
+    --color-tint-mint: rgb(200 236 223 / 0.18);
+    --color-tint-periwinkle: rgb(197 198 247 / 0.2);
+    --color-tint-pistachio: rgb(227 242 166 / 0.17);
 
     --color-success: #2fb5a8;
     --color-success-text: #6fd6ca;
@@ -264,20 +314,38 @@
     --color-danger-bg: rgb(232 102 79 / 0.16);
     --color-danger-bg-strong: rgb(232 102 79 / 0.24);
 
-    --color-chart-bar: #6f8cff;
-    --color-chart-bar-hover: #93a8ff;
+    --color-chart-bar: #8b9cf5;
+    --color-chart-bar-hover: #a9b6ff;
     --color-chart-muted: #3a4466;
-    --color-chart-grid: #1f2846;
-    --color-chart-axis: #36405f;
-    --color-chart-track: #263157;
+    --color-chart-grid: #1a2240;
+    --color-chart-axis: #323c5c;
+    --color-chart-track: #222b4c;
+    --color-chart-line: #8193f0;
+    --color-chart-context: #5a6483;
+    --color-chart-line-2: #d0804c;
+    --color-chart-line-3: #bb5f9f;
 
     --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -8px rgb(0 0 0 / 0.55);
     --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.7);
-    --shadow-sheet: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 40px 80px -40px rgb(0 0 0 / 0.7);
 
-    /* Under light text the swash is a glow, not a fill, so the figure stays readable. */
-    --color-marker: rgb(218 242 118 / 0.26);
-    --color-dot: rgb(170 180 215 / 0.09);
+    --color-glass: rgb(255 255 255 / 0.05);
+    --color-glass-line: rgb(255 255 255 / 0.09);
+
+    /* A real night sky: the aurora glows at the top and fades into it. */
+    --color-aurora-1: rgb(64 220 170 / 0.2);
+    --color-aurora-2: rgb(98 120 255 / 0.24);
+    --color-aurora-3: rgb(170 120 255 / 0.18);
+}
+
+/* Forced colours flatten the hues, so each chart line keeps its own dash (legend and tooltip match). */
+@media (forced-colors: active) {
+    [data-lines="many"] .chart-slot-1 {
+        stroke-dasharray: 6 3;
+    }
+
+    [data-lines="many"] .chart-slot-2 {
+        stroke-dasharray: 1.5 3.5;
+    }
 }
 
 @layer base {
@@ -289,11 +357,7 @@
         color-scheme: light;
     }
 
-    /*
-     * App shell: the document never scrolls. The root layout is exactly one
-     * viewport tall and each page fits inside it; long lists and tables scroll
-     * inside their own cards instead.
-     */
+    /* App shell: the document never scrolls; long lists and tables scroll inside their own cards. */
     html,
     body {
         min-width: 320px;
@@ -359,7 +423,8 @@
         cursor: not-allowed;
     }
 
-    @media (max-width: 639px) {
+    /* Touch screens of any size (phones and tablets): 16px text, so iOS never zooms in on focus. */
+    @media (any-pointer: coarse) {
 
         input,
         textarea,
@@ -429,7 +494,7 @@
         border: 1px solid transparent;
         border-radius: var(--radius-control);
         font-family: var(--font-sans);
-        font-weight: 600;
+        font-weight: 500;
         line-height: 1.2;
         text-align: center;
         overflow-wrap: anywhere;
@@ -525,12 +590,6 @@
         box-shadow: 0 0 0 4px var(--color-danger-bg-strong);
     }
 
-    select.field-input {
-        appearance: none;
-        padding-right: 2.25rem;
-        cursor: pointer;
-    }
-
     @media (forced-colors: active) {
         .field-input:focus-visible {
             outline: 2px solid CanvasText;
@@ -576,6 +635,11 @@
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
     }
 
+    :where([data-theme="dark"]) .segmented-option:is(:has(input:checked), [aria-selected="true"]) {
+        background: color-mix(in oklab, var(--color-card) 88%, white);
+        box-shadow: inset 0 0 0 1px var(--color-border), 0 1px 2px rgb(0 0 0 / 0.3);
+    }
+
     .segmented-option:has(input:focus-visible) {
         outline: 3px solid var(--color-focus);
         outline-offset: 1px;
@@ -585,6 +649,111 @@
         position: absolute;
         opacity: 0;
         pointer-events: none;
+    }
+
+    /* On/off switch: a 44px hit area; the state reads from shape and place as well as colour. */
+    .switch {
+        --switch-w: 2.75rem;
+        --switch-h: 1.625rem;
+        --switch-thumb: 1.25rem;
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: flex-end;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .switch[data-size="sm"] {
+        --switch-w: 2.25rem;
+        --switch-h: 1.375rem;
+        --switch-thumb: 1rem;
+    }
+
+    .switch-track {
+        display: inline-flex;
+        align-items: center;
+        width: var(--switch-w);
+        height: var(--switch-h);
+        padding: 2px;
+        border: 1px solid var(--color-border-control);
+        border-radius: 999px;
+        background: var(--color-surface);
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .switch-thumb {
+        width: var(--switch-thumb);
+        height: var(--switch-thumb);
+        border-radius: 999px;
+        background: var(--color-foreground-muted);
+        transform: scale(0.75);
+        transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1), background-color 0.18s ease;
+    }
+
+    .switch[aria-checked="true"] .switch-track {
+        border-color: var(--color-accent-text);
+        background: var(--color-accent-bg-strong);
+    }
+
+    .switch[aria-checked="true"] .switch-thumb {
+        background: var(--color-accent-text);
+        /* Across the track: its width less the thumb, the 2px padding each side and the 1px border each side. */
+        transform: translateX(calc(var(--switch-w) - var(--switch-thumb) - 6px));
+    }
+
+    .switch:hover:not(:disabled) .switch-track {
+        border-color: var(--color-foreground-muted);
+    }
+
+    .switch[aria-checked="true"]:hover:not(:disabled) .switch-track {
+        border-color: var(--color-accent-text);
+        background: var(--color-accent-bg-strong);
+    }
+
+    /* The ring goes round the track, not the larger hit area. */
+    .switch:focus-visible {
+        outline: none;
+    }
+
+    .switch:focus-visible .switch-track {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 2px;
+    }
+
+    .switch:disabled {
+        opacity: 0.55;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .switch-track,
+        .switch-thumb {
+            transition: none;
+        }
+    }
+
+    @media (forced-colors: active) {
+        .switch-track {
+            border-color: ButtonText;
+        }
+
+        .switch-thumb {
+            background: ButtonText;
+        }
+
+        .switch[aria-checked="true"] .switch-track {
+            border-color: Highlight;
+            background: Highlight;
+        }
+
+        .switch[aria-checked="true"] .switch-thumb {
+            background: HighlightText;
+        }
     }
 
     /* Hairline card on the theme's surface and elevation tokens. */
@@ -599,89 +768,79 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /*
-     * The signed-in app: a notebook dot grid on the desk, one paper sheet per page,
-     * and sections inside it split by hairlines rather than boxed in cards.
-     */
-    .ledger-backdrop {
-        background-color: var(--color-page);
-        background-image: radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.5px);
-        background-size: 22px 22px;
-    }
-
-    .sheet {
-        border: 1px solid var(--color-border-light);
-        border-radius: 22px;
-        background: var(--color-card);
-        box-shadow: var(--shadow-sheet);
-    }
-
-    /* Section label: small caps with a hairline running to the section's action. */
-    .pane-title {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        min-width: 0;
-        margin: 0;
-        font: 700 0.75rem/1.3 var(--font-sans);
-        letter-spacing: 0.09em;
-        text-transform: uppercase;
-        color: var(--color-foreground-secondary);
-        white-space: nowrap;
-    }
-
-    .pane-title::after {
-        content: "";
-        flex: 1;
-        min-width: 1rem;
-        height: 1px;
-        background: var(--color-border-light);
-    }
-
-    /* Main navigation: the current page is marked with a hand-drawn highlighter stroke. */
-    .nav-mark {
+    /* The signed-in app sits under a slowly drifting aurora that fades out by mid-screen. */
+    .aurora {
         position: relative;
         isolation: isolate;
+        background: var(--color-page);
+    }
+
+    .aurora::before {
+        content: "";
+        position: absolute;
+        inset: -20% -10% 30%;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(38% 46% at 18% 22%, var(--color-aurora-1), transparent 70%),
+            radial-gradient(42% 50% at 55% 8%, var(--color-aurora-2), transparent 72%),
+            radial-gradient(36% 44% at 86% 26%, var(--color-aurora-3), transparent 70%);
+        filter: blur(24px);
+        animation: aurora-drift 48s ease-in-out infinite alternate;
+    }
+
+    @keyframes aurora-drift {
+        from {
+            transform: translate3d(-2%, 0, 0) scale(1);
+        }
+
+        to {
+            transform: translate3d(2%, 3%, 0) scale(1.06);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .aurora::before {
+            animation: none;
+        }
+    }
+
+    /* Section label: plain sentence case, quiet, with space doing the separating. */
+    .pane-title {
+        min-width: 0;
+        margin: 0;
+        font: 500 0.9375rem/1.4 var(--font-sans);
+        color: var(--color-foreground-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Main navigation: quiet links; the current page sits on a frosted pill. */
+    .nav-mark {
         display: inline-flex;
         align-items: center;
         min-height: 40px;
-        padding: 0 0.95rem;
-        border-radius: var(--radius-control);
+        padding: 0 1rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
         color: var(--color-foreground-secondary);
-        font-weight: 600;
+        font-weight: 500;
         font-size: 0.9375rem;
         white-space: nowrap;
-        transition: color 0.15s ease;
+        transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
 
     .nav-mark:hover {
         color: var(--color-ink);
     }
 
-    .nav-mark::before {
-        content: "";
-        position: absolute;
-        inset: 0.45rem 0.25rem 0.4rem;
-        z-index: -1;
-        border-radius: 0.55rem 0.95rem 0.45rem 1rem / 0.9rem 0.45rem 1rem 0.6rem;
-        background: var(--color-highlight);
-        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.6);
-        opacity: 0;
-        transition: opacity 0.18s ease, transform 0.22s ease;
-    }
-
-    .nav-mark:hover::before {
-        opacity: 0.35;
-        transform: rotate(-1.4deg) skewX(-8deg) scaleX(0.9);
-    }
-
     .nav-mark[aria-current="page"] {
-        color: var(--color-on-highlight);
-    }
-
-    .nav-mark[aria-current="page"]::before {
-        opacity: 1;
-        transform: rotate(-1.4deg) skewX(-8deg);
+        border-color: var(--color-glass-line);
+        background: var(--color-glass);
+        color: var(--color-ink);
+        box-shadow: 0 1px 2px rgb(28 37 80 / 0.06), 0 8px 24px -12px rgb(28 37 80 / 0.18);
+        backdrop-filter: blur(12px);
     }
 
     @media (forced-colors: active) {
@@ -691,43 +850,213 @@
         }
     }
 
-    /* A highlighter swash under a headline figure. */
-    .marker-swash {
-        position: relative;
-        isolation: isolate;
-        display: inline-block;
+    /* Makes a whole row clickable: an overlay covers the row; other controls sit above with z-10. */
+    .row-action {
+        outline: none;
     }
 
-    .marker-swash::after {
+    .row-action::after {
         content: "";
         position: absolute;
-        z-index: -1;
-        left: -0.1em;
-        right: -0.16em;
-        bottom: 0.06em;
-        height: 0.36em;
-        border-radius: 0.3em 0.6em 0.22em 0.5em;
-        background: var(--color-marker);
-        transform: rotate(-1.2deg);
+        inset: 0;
+        border-radius: var(--radius-control);
     }
 
-    /* A select that reads as part of a sentence: "Showing [this month ▾]". */
+    .row-action:focus-visible::after {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 1px;
+    }
+
+    /* An action inside a line of text: on touch it keeps its size, with an invisible 44 × 44 hit area. */
+    .inline-action {
+        position: relative;
+    }
+
+    @media (any-pointer: coarse) {
+        .inline-action::after {
+            content: "";
+            position: absolute;
+            top: min(0px, calc((100% - 44px) / 2));
+            bottom: min(0px, calc((100% - 44px) / 2));
+            left: min(0px, calc((100% - 44px) / 2));
+            right: min(0px, calc((100% - 44px) / 2));
+        }
+    }
+
+    /* Frosted panel for the one note that matters most. */
+    .glass {
+        border: 1px solid var(--color-glass-line);
+        border-radius: var(--radius-card);
+        background: var(--color-glass);
+        backdrop-filter: blur(12px);
+    }
+
+    /* Dropdowns (components/ui/Select.tsx): three control looks, one list. */
+    .select-trigger {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .select-trigger:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    .select-chevron {
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        color: var(--color-foreground-muted);
+        transition: transform 0.15s ease;
+    }
+
+    /* A word in a sentence: "Showing [this month ▾]". */
     .inline-select {
-        appearance: none;
+        display: inline-flex;
         min-height: 2rem;
-        padding: 0 1.6rem 0.1rem 0.15rem;
+        gap: 0.35rem;
+        padding: 0 0.15rem 0.1rem;
         border: 0;
-        border-bottom: 2px dashed var(--color-border-control);
+        border-bottom: 1.5px dashed var(--color-border-control);
         border-radius: 0;
         background: transparent;
         color: var(--color-ink);
         font: inherit;
-        font-weight: 700;
-        cursor: pointer;
+        font-weight: 500;
     }
 
-    .inline-select:hover {
+    .inline-select:hover,
+    .inline-select[aria-expanded="true"] {
         border-bottom-color: var(--color-accent);
+    }
+
+    /* Borderless until hovered or open, for rows in tables and lists. */
+    .select-quiet {
+        min-width: 0;
+        max-width: 100%;
+        min-height: 2.25rem;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid transparent;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-foreground);
+        font-size: 0.875rem;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .select-quiet:hover,
+    .select-quiet[aria-expanded="true"] {
+        border-color: var(--color-border-control);
+    }
+
+    /* Mouse screens: a row's chevron shows on hover or focus, so a table doesn't read as a form. */
+    @media (hover: hover) and (pointer: fine) {
+        .select-quiet .select-chevron {
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+
+        :is(tr, li):hover .select-quiet .select-chevron,
+        .select-quiet:is(:hover, :focus-visible, [aria-expanded="true"]) .select-chevron {
+            opacity: 1;
+        }
+    }
+
+    .select-sm {
+        min-height: 2rem;
+        gap: 0.25rem;
+        padding: 0.125rem 0.375rem;
+        font-size: 0.75rem;
+    }
+
+    .select-sm .select-chevron {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+
+    /* Overrides the browser's popover box (centred, bordered) with the app's own. */
+    .select-list {
+        position: fixed;
+        inset: auto;
+        z-index: 60;
+        width: max-content;
+        max-width: min(22rem, calc(100vw - 16px));
+        margin: 0;
+        padding: 0.375rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--color-border-light);
+        border-radius: 14px;
+        background: var(--color-card);
+        color: var(--color-foreground);
+        font-size: 0.875rem;
+        box-shadow: var(--shadow-pop);
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-border) transparent;
+    }
+
+    /* Also hides the list where the browser has no popover support. */
+    .select-list:not([data-open]) {
+        display: none;
+    }
+
+    .select-list[data-open] {
+        animation: select-drop 0.14s ease-out;
+    }
+
+    .select-list[data-side="top"] {
+        animation-name: select-rise;
+    }
+
+    @keyframes select-drop {
+        from {
+            opacity: 0;
+            transform: translateY(-4px);
+        }
+    }
+
+    @keyframes select-rise {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .select-list[data-open] {
+            animation: none;
+        }
+    }
+
+    .select-option {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-height: 2.25rem;
+        padding: 0.375rem 0.625rem;
+        border-radius: var(--radius-control);
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .select-option[data-active] {
+        background: var(--color-surface);
+        color: var(--color-ink);
+    }
+
+    .select-option[aria-selected="true"] {
+        color: var(--color-ink);
+        font-weight: 500;
+    }
+
+    @media (forced-colors: active) {
+        .select-option[data-active] {
+            outline: 2px solid Highlight;
+            outline-offset: -2px;
+        }
     }
 
     /* Rows in small menus (account menu). */
@@ -762,12 +1091,36 @@
         font: 600 0.7rem/1 var(--font-mono);
         opacity: 0.75;
     }
+}
 
-    /* Soft wash behind the landing hero. */
-    .home-backdrop {
-        background:
-            radial-gradient(60rem 28rem at 12% -10%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 70%),
-            radial-gradient(40rem 24rem at 95% 10%, color-mix(in srgb, var(--color-brand-copper) 10%, transparent), transparent 70%);
+/* Scroll areas fade at an edge with more beyond (scroll-driven), so a cut-off row reads as more. */
+/* data-fade="bottom" keeps the top edge crisp under a sticky header. */
+@property --fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes scroll-edges {
+    0% {
+        --fade-top: 0px;
+        --fade-bottom: 1.75rem;
+    }
+    8% {
+        --fade-top: 1.75rem;
+    }
+    92% {
+        --fade-bottom: 1.75rem;
+    }
+    100% {
+        --fade-top: 1.75rem;
+        --fade-bottom: 0px;
     }
 }
 
@@ -782,30 +1135,150 @@
         scrollbar-color: var(--color-border) transparent;
     }
 
+    @supports (animation-timeline: scroll()) {
+        .scroll-area:not([data-page-scroller]) {
+            mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+            animation: scroll-edges linear both;
+            animation-timeline: scroll(self);
+        }
+
+        .scroll-area[data-fade='bottom'] {
+            mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-bottom)), transparent);
+        }
+    }
+
     .safe-x {
         padding-left: max(var(--safe-x, 0px), env(safe-area-inset-left));
         padding-right: max(var(--safe-x, 0px), env(safe-area-inset-right));
     }
+
+    /* Ask ORORA's answers: short paragraphs and lists, in the app's own type. */
+    .chat-prose {
+        font-size: 0.9375rem;
+        line-height: 1.6;
+        color: var(--color-foreground);
+        overflow-wrap: anywhere;
+    }
+
+    .chat-prose > * + * {
+        margin-top: 0.6em;
+    }
+
+    .chat-prose :is(ul, ol) {
+        padding-left: 1.25rem;
+    }
+
+    .chat-prose ul {
+        list-style: disc;
+    }
+
+    .chat-prose ol {
+        list-style: decimal;
+    }
+
+    .chat-prose li + li {
+        margin-top: 0.3em;
+    }
+
+    .chat-prose li::marker {
+        color: var(--color-foreground-muted);
+    }
+
+    .chat-prose :is(strong, h1, h2, h3, h4) {
+        font-weight: 600;
+        color: var(--color-ink);
+    }
+
+    .chat-prose :is(h1, h2, h3, h4) {
+        font-size: 1em;
+    }
+
+    .chat-prose a {
+        color: var(--color-accent-text);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .chat-prose code {
+        font-size: 0.875em;
+        padding: 0.1em 0.3em;
+        border-radius: 4px;
+        background: var(--color-surface);
+    }
 }
 
-/*
- * Touch screens: every control is at least 44 × 44 px. Unlayered on purpose, so
- * it beats component and utility sizes (h-8 icon buttons, compact selects).
- */
+/* Touch screens: every control is at least 44 × 44 px. Unlayered, so it beats component sizes. */
 @media (any-pointer: coarse) {
-    button,
+    button:not(.inline-action),
     select,
     input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
     textarea,
-    [role="button"],
+    [role="button"]:not(.inline-action),
     [role="tab"],
     [role="switch"],
-    .segmented-option {
+    [role="option"],
+    .segmented-option,
+    a.btn,
+    a[aria-label]:not(.inline-action),
+    .menu-item,
+    .tap-row {
         min-height: 44px;
     }
 
-    button[aria-label],
-    [role="button"][aria-label] {
+    button[aria-label]:not(.inline-action),
+    [role="button"][aria-label]:not(.inline-action),
+    a[aria-label]:not(.inline-action) {
         min-width: 44px;
+    }
+}
+
+/* Mouse screens: inner scrollbars show on hover, press or focus, without shifting layout. */
+/* ::-webkit-scrollbar applies only while scrollbar-width/-color stay auto; Firefox uses those. */
+@media (hover: hover) and (pointer: fine) {
+    :is(.scroll-area, .select-list, [class*="overflow-y-auto"], [class*="overflow-x-auto"], [class*="overflow-auto"]):not([data-page-scroller]) {
+        --scroll-thumb: transparent;
+
+        &:is(:hover, :active, :focus-visible, :has(:focus-visible)) {
+            --scroll-thumb: color-mix(in oklab, var(--color-foreground-muted) 42%, transparent);
+        }
+
+        @supports selector(::-webkit-scrollbar) {
+            scrollbar-width: auto;
+            scrollbar-color: auto;
+
+            &::-webkit-scrollbar {
+                width: 10px;
+                height: 10px;
+                background: transparent;
+            }
+
+            &::-webkit-scrollbar-track,
+            &::-webkit-scrollbar-corner {
+                background: transparent;
+            }
+
+            &::-webkit-scrollbar-button {
+                display: none;
+            }
+
+            /* A 4px thumb inside the 10px track (6px under the pointer), rounded at the ends. */
+            &::-webkit-scrollbar-thumb {
+                min-height: 32px;
+                border: 3px solid transparent;
+                border-radius: 999px;
+                background: var(--scroll-thumb) padding-box;
+            }
+
+            &::-webkit-scrollbar-thumb:hover,
+            &::-webkit-scrollbar-thumb:active {
+                border-width: 2px;
+                background-color: color-mix(in oklab, var(--color-foreground-muted) 64%, transparent);
+            }
+        }
+
+        @supports not selector(::-webkit-scrollbar) {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scroll-thumb) transparent;
+        }
     }
 }

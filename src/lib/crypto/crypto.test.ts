@@ -49,6 +49,19 @@ describe('envelopes', () => {
 /** Bytes the server stores for an envelope: base64 decoded, less GCM's 16-byte tag. */
 const sealedBytes = (ct: string) => fromBase64(ct).length - 16
 
+/** Repeatable pseudo-random bytes (xorshift32). */
+function noise(length: number, seed = 0x9e3779b9) {
+  const bytes = new Uint8Array(length)
+  let x = seed
+  for (let i = 0; i < length; i++) {
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    bytes[i] = x & 0xff
+  }
+  return bytes
+}
+
 /** An envelope as ORORA sealed them before padding (version 2): compressed, encrypted, nothing else. */
 async function sealVersion2(key: CryptoKey, userId: string, slot: string, value: unknown) {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
@@ -101,8 +114,9 @@ describe('padding', () => {
 describe('padded envelopes', () => {
   it('seal records of slightly different sizes to the same length', async () => {
     const key = await importDataKey(newDataKey())
-    // Random text barely compresses, so each extra character is an extra byte before padding.
-    const text = (n: number) => toBase64(globalThis.crypto.getRandomValues(new Uint8Array(n)))
+    // Noise barely compresses, so each extra character is an extra byte before padding. Seeded, so the
+    // compressed sizes are the same every run and never straddle a padding step.
+    const text = (n: number) => toBase64(noise(n))
     const a = await seal(key, 'usr_test', 'setting:goals', { note: text(1200) })
     const b = await seal(key, 'usr_test', 'setting:goals', { note: text(1230) })
     assert.equal(a.v, 3)

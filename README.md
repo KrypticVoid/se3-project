@@ -19,7 +19,8 @@ accounts.
 - **Ask ORORA** (optional, behind a feature flag): ask Claude about your own spending. Only the figures it asks
   for leave the device.
 - **Your data follows you:** an end-to-end encrypted backup syncs settings between devices. Signing out
-  another device takes effect there within a second.
+  another device takes effect there within a second, and a session ends after 15 minutes without activity
+  (with a minute's warning) or 12 hours after sign-in.
 - **Phone first:** one scrolling column with bottom sheets on phones, keyboard and screen-reader support
   everywhere, and light and dark themes.
 
@@ -117,7 +118,7 @@ flowchart LR
 | --- | --- | --- |
 | Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks, the live bank proxy |
 | Postgres | `src/server/store.postgres.test.ts` | The Postgres store, migrations, shared rate limits and LISTEN/NOTIFY, against a real database (`ORORA_TEST_DATABASE_URL`; CI provides one) |
-| Component | `src/**/*.test.tsx` | Controls by role and name: the money field, select, tabs, sign-in form |
+| Component | `src/**/*.test.tsx` | Controls by role and name: the money field, select, tabs, sign-in form, and the idle sign-out prompt (fake timers) |
 | End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
 
 **CI** (`.github/workflows/ci.yml`) runs all of it on every pull request, plus a Docker build that has to

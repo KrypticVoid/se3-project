@@ -81,7 +81,7 @@ describe('auth API', () => {
     const { reply, raw } = await newAccount(ip, 'Thandi@Example.test', 'correct horse battery')
     assert.equal(reply.status, 201)
     assert.equal(reply.body.user.email, 'thandi@example.test')
-    assert.match(reply.cookie!, /^orora_session=[\w-]{43}; Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict$/)
+    assert.match(reply.cookie!, /^orora_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict$/, 'a session cookie: closing the browser ends it')
 
     assert.equal((await newAccount(ip, 'thandi@example.test', 'other password')).reply.status, 409)
 
@@ -341,6 +341,32 @@ describe('auth API', () => {
     assert.equal((await call(ip, 'GET', 'session', undefined, laptop.cookie!)).status, 200)
   })
 
+  it('keeps a session in use, and says when one ended for want of activity', async () => {
+    const ip = newAddress()
+    const account = await newAccount(ip, 'quiet@example.test', 'a quiet reader')
+    const cookie = account.reply.cookie!
+    assert.equal((await call(ip, 'POST', 'activity', undefined, cookie)).status, 204)
+
+    const otherTab = await listening(ip, cookie)
+    try {
+      const out = await handleAuth(
+        new Request('http://localhost/api/auth/logout?reason=inactive', {
+          method: 'POST',
+          headers: { 'cf-connecting-ip': ip, cookie: cookie.split(';')[0]! },
+        }),
+        'logout',
+      )
+      assert.equal(out.status, 204)
+      assert.deepEqual(await otherTab.next(), ended('inactive'))
+    } finally {
+      await otherTab.cancel()
+    }
+    const after = await call(ip, 'GET', 'me', undefined, cookie)
+    assert.equal(after.body.error.reason, 'inactive')
+    assert.match(after.body.error.message, /without activity/)
+    assert.equal((await call(ip, 'POST', 'activity', undefined, cookie)).status, 401)
+  })
+
   it('lets go of a dead cookie without ending a session that just started', async () => {
     const ip = newAddress()
     const account = await newAccount(ip, 'cookie@example.test', 'a calm cookie')
@@ -389,7 +415,7 @@ describe('auth API', () => {
       recoveryKey: await wrapKey(raw, recovery.wrapKey, 'recovery'),
     }
     const reply = await call(ip, 'POST', 'register', body, undefined, true)
-    assert.match(reply.cookie!, /^__Host-orora_session=[\w-]{43}; Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict; Secure$/)
+    assert.match(reply.cookie!, /^__Host-orora_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict; Secure$/)
     assert.equal((await call(ip, 'GET', 'me', undefined, reply.cookie!.replace('__Host-', ''), true)).status, 401, 'the plain name isn’t read over HTTPS')
     assert.equal((await call(ip, 'GET', 'me', undefined, reply.cookie!, true)).status, 200)
   })

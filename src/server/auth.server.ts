@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
+import { IDLE_SIGN_OUT_MS, SESSION_MAX_MS } from '~/lib/auth'
 import { secrets } from './secret.server'
 import type { AccountStore, SessionRecord, UserRecord } from './store.server'
 
@@ -64,10 +65,10 @@ export async function burn() {
   await scryptAsync(Buffer.alloc(32), Buffer.alloc(16), HASH_BYTES, scryptOptions(LOG_N))
 }
 
-/** Sliding: 30 days from last use. */
-const SESSION_MS = 30 * 24 * 60 * 60 * 1000
-/** Only push the expiry forward once a day, so ordinary requests don't all write. */
-const EXTEND_AFTER_MS = 24 * 60 * 60 * 1000
+/** A little past the browser's own idle sign-out, so its warning always gets to show first. */
+const SESSION_IDLE_MS = IDLE_SIGN_OUT_MS + 2 * 60 * 1000
+/** Push the expiry forward at most once a minute, so ordinary requests don't all write. */
+const EXTEND_AFTER_MS = 60 * 1000
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
 
@@ -78,7 +79,7 @@ export async function startSession(store: AccountStore, userId: string, now = Da
     userId,
     deviceKey: randomBytes(32).toString('base64'),
     createdAt: now,
-    expiresAt: now + SESSION_MS,
+    expiresAt: now + SESSION_IDLE_MS,
   }
   await store.insertSession(session)
   return { token, session }
@@ -105,14 +106,17 @@ export async function currentSession(
   if (!hash) return null
   const session = await store.session(hash)
   if (!session) return null
-  if (session.expiresAt <= now) {
+  const endsBy = session.createdAt + SESSION_MAX_MS
+  if (session.expiresAt <= now || endsBy <= now) {
     await store.deleteSession(session.tokenHash)
     return null
   }
   const user = await store.userById(session.userId)
   if (!user) return null
-  if (extend && session.expiresAt - now < SESSION_MS - EXTEND_AFTER_MS) {
-    session.expiresAt = now + SESSION_MS
+  const next = Math.min(now + SESSION_IDLE_MS, endsBy)
+  // Sessions from before the idle limit are brought into line, even by a background check.
+  if ((extend && next - session.expiresAt >= EXTEND_AFTER_MS) || session.expiresAt > next) {
+    session.expiresAt = next
     await store.extendSession(session.tokenHash, session.expiresAt)
   }
   return { user, session }
@@ -140,13 +144,12 @@ function readCookie(request: Request): string | null {
 }
 
 /** HttpOnly so page scripts can't read it; SameSite=Strict so other sites can't make it be sent. */
-export function sessionCookie(request: Request, token: string, expiresAt: number) {
+export function sessionCookie(request: Request, token: string) {
   const secure = isHttps(request)
-  const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000))
+  // No Max-Age: closing the browser ends it; the server ends idle and old sessions itself.
   return [
     `${secure ? SECURE_NAME : PLAIN_NAME}=${token}`,
     'Path=/',
-    `Max-Age=${maxAge}`,
     'HttpOnly',
     'SameSite=Strict',
     ...(secure ? ['Secure'] : []),

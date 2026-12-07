@@ -205,8 +205,13 @@ export const meResponseSchema = z.object({ user: userSchema })
 
 export type FieldErrors = Partial<Record<string, string[]>>
 
+/** Signed out after this long without activity in any tab. */
+export const IDLE_SIGN_OUT_MS = 15 * 60 * 1000
+/** However active, a session ends this long after signing in. */
+export const SESSION_MAX_MS = 12 * 60 * 60 * 1000
+
 /** Sent on the session stream and later 401s, so a device signed out elsewhere can say why. */
-export const SIGN_OUT_REASONS = ['signed_out_elsewhere', 'password_changed', 'password_reset', 'account_closed', 'signed_out', 'expired'] as const
+export const SIGN_OUT_REASONS = ['signed_out_elsewhere', 'password_changed', 'password_reset', 'account_closed', 'signed_out', 'expired', 'inactive'] as const
 export const signOutReasonSchema = z.enum(SIGN_OUT_REASONS)
 export type SignOutReason = z.infer<typeof signOutReasonSchema>
 

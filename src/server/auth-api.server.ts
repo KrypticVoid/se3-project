@@ -217,7 +217,7 @@ async function signedIn(ctx: Context, user: UserRecord, status: number, extra: R
   const { token, session } = await startSession(ctx.s, user.id, now)
   sweepExpired(ctx.s, now)
   return json({ user: publicUser(user), deviceKey: session.deviceKey, ...extra }, status, {
-    cookie: sessionCookie(ctx.request, token, session.expiresAt),
+    cookie: sessionCookie(ctx.request, token),
   })
 }
 
@@ -285,7 +285,8 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
     if (active) {
       await ctx.s.deleteSession(active.session.tokenHash)
       // Other tabs in this browser share the session; the one holding the stream hears it here.
-      announceEnded([active.session.tokenHash], 'signed_out')
+      const inactive = new URL(ctx.request.url).searchParams.get('reason') === 'inactive'
+      announceEnded([active.session.tokenHash], inactive ? 'inactive' : 'signed_out')
     }
     return empty(clearedCookie(ctx.request))
   },
@@ -340,6 +341,11 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
   /** A cheap check for a returning device; unlike /me it hands out no device key. */
   async 'GET session'() {
     return json({ ok: true })
+  },
+
+  /** Someone is using an open tab, even without asking the server for anything. */
+  async 'POST activity'() {
+    return empty()
   },
 
   /** The tab's quiet session-ended stream. The demo can't be signed out elsewhere, so it gets 204. */

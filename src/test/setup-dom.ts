@@ -9,3 +9,12 @@ afterEach(cleanup)
 const popovers = document.createElement('style')
 popovers.textContent = '[popover] { display: block; }'
 document.head.append(popovers)
+
+// jsdom has no modal <dialog>: showing and closing set the open attribute (without the close event).
+const dialogs = HTMLDialogElement.prototype as Partial<HTMLDialogElement>
+dialogs.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '')
+}
+dialogs.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open')
+}

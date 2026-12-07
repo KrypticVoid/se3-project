@@ -30,6 +30,7 @@ import {
 } from './crypto/keys'
 import { MOCKS_ENABLED } from './mocks-enabled'
 import { dataKeyBytes, forgetAllOnDevice, forgetOnDevice, lock, rememberOnDevice, unlock, unlockFromDevice } from './keyring'
+import { markActive } from './session-idle'
 import { registerSignOutCleanup, runSignOutCleanup } from './session-reset'
 
 // A plain module, not React state, so route guards and components read the same session.
@@ -318,6 +319,7 @@ const freshKdf = (): KdfParams => ({ salt: newSalt(), iterations: PBKDF2_ITERATI
 async function beginSession(user: User, raw: Uint8Array<ArrayBuffer>, deviceKey: string) {
   await unlock(user.id, raw)
   await rememberOnDevice(user.id, raw, deviceKey)
+  markActive()
   signalTabs({ kind: 'signed-in' })
   setState({ status: 'authenticated', user })
   return user
@@ -383,6 +385,22 @@ export async function logout() {
       setState({ status: 'unauthenticated' })
     }
   }
+}
+
+/** After a quiet spell: the server forgets the session, and the sign-in page says why. */
+export async function signOutInactive() {
+  try {
+    await apiRequest('/api/auth/logout?reason=inactive', { method: 'POST' })
+  } catch {
+    // Signed out here anyway; the server ends the session itself soon after.
+  } finally {
+    endSession('inactive')
+  }
+}
+
+/** Keeps the server's session alive while someone reads without asking it for anything. */
+export function keepSessionAlive() {
+  return apiRequest('/api/auth/activity', { method: 'POST' }).catch(() => undefined)
 }
 
 /** Re-locks the data key under a new password and recovery code; every other device signs out. */

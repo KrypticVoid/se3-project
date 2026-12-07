@@ -5,8 +5,7 @@ import { mockDb, type OroraLink } from './db'
 
 // Free of the router and the auth store, so bank.ts, banking.ts and node tests can all use it.
 
-// Accounts created before this start with ORORA Bank linked, as it always was; newer ones start
-// with no bank. It sits a little after the release that made the bank removable.
+// Accounts made before this start with ORORA Bank linked, as before the bank became removable.
 export const ORORA_LINKED_BEFORE = '2026-12-02T00:00:00.000Z'
 
 /** ORORA Bank never asks for consent to be renewed: it's the customer's own bank. */

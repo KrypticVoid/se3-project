@@ -122,8 +122,7 @@ export type EnsuredVault = { meta: VaultMeta; syncError: Error | null }
 /** The session ended: nothing more should be built for it. */
 const sessionOver = (error: unknown) => error instanceof ApiError && (error.code === 'signed_out' || error.code === 'unauthorized')
 
-// The device copy if fresh, else a new sync. A failed sync doesn't stop the dashboard: it's built
-// from the older copy, or without bank data, and the error is shown beside it.
+// The device copy if fresh, else a sync; a failed sync still builds the dashboard and shows the error.
 export async function ensureVault(userId: string, force = false): Promise<EnsuredVault> {
   const meta = await vaultDb.getMeta(userId)
   const fresh = meta && meta.asOf === todayIso() && Date.now() - Date.parse(meta.syncedAt) < STALE_AFTER_MS

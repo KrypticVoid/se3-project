@@ -1,7 +1,6 @@
 import '@tanstack/react-start/server-only'
 
-// Render's free plan sleeps after 15 idle minutes. Visiting the public address (localhost doesn't
-// count) every 10 minutes keeps it awake; ORORA_KEEP_AWAKE=false lets it sleep.
+// Visits the public address every 10 minutes so Render's free plan stays awake; ORORA_KEEP_AWAKE=false.
 const VISIT_EVERY_MS = 10 * 60 * 1000
 
 let timer: ReturnType<typeof setInterval> | null = null

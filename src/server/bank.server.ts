@@ -6,11 +6,7 @@ import { flagOn } from './flags.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 import { endedMessage, endedReason } from './session-events.server'
 
-// The live bank. With the live-bank flag on for an account, its browser sends the bank's routes here
-// (/api/bank/transactions, /api/bank/connections/:id/approve, …) instead of answering them with the
-// simulated bank, and each one is passed to the bank API at BANK_API_URL: an open-banking provider's, or
-// a service in front of one. Nothing is stored or logged here; transactions pass through to the browser,
-// which encrypts them like any others. See docs/adr/0006-simulated-or-live-bank.md.
+// Forwards /api/bank/* to BANK_API_URL, storing nothing; see docs/adr/0006-simulated-or-live-bank.md.
 
 /** Statements are uploaded through here too; the browser caps a file at 5 MB. */
 const MAX_BODY_BYTES = 6 * 1024 * 1024

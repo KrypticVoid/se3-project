@@ -3,11 +3,7 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
 }
 
-/**
- * Initials badge; decorative, as the name is always shown or labelled nearby. The letters are drawn
- * by CSS rather than written as text, so a button with an avatar inside ("Account: Ada Demo") has no
- * visible text ("AD") that its name leaves out (WCAG 2.5.3, label in name).
- */
+/** Decorative initials, drawn by CSS so an avatar button has no visible text its name leaves out (WCAG 2.5.3). */
 export function Avatar({ name, className = 'size-9 text-sm' }: { name: string; className?: string }) {
   return (
     <span

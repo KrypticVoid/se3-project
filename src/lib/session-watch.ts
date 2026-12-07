@@ -1,8 +1,7 @@
 import { apiErrorSchema, signOutReasonSchema, type SignOutReason } from './auth'
 import { apiRequest } from './api'
 
-// One tab per browser holds the stream (Web Locks): HTTP/1.1 allows only six connections per site.
-// It's read with fetch, not EventSource, to see the 401 that says why and to choose when to reconnect.
+// One tab holds the stream (Web Locks; HTTP/1.1 allows six connections), read with fetch to see the 401.
 
 const EVENTS_PATH = '/api/auth/events'
 const SESSION_PATH = '/api/auth/session'

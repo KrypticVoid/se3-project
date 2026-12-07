@@ -2,8 +2,7 @@ import { apiRequest } from './api'
 import { DEFAULT_FLAGS, FLAG_KEYS, flagsResponseSchema, type Flags } from './flags'
 import { registerSignOutCleanup } from './session-reset'
 
-// Asked once per account per page load, and again after signing in again. Shared by the React
-// provider (src/components/app/FlagsProvider.tsx) and code outside React, such as where bank requests go.
+// Fetched once per account per page load, for FlagsProvider and code outside React.
 const answers = new Map<string, Promise<Flags>>()
 registerSignOutCleanup(() => answers.clear())
 

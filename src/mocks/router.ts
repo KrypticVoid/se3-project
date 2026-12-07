@@ -1,5 +1,4 @@
-// The mock bank's routes, answered inside the page: no service worker and no network. Handlers are
-// written like MSW's (http.get(path, ({ request, params }) => Response)), which this replaces.
+// The mock bank's routes, answered in the page with MSW-style handlers: no service worker, no network.
 
 export type RouteParams = Record<string, string>
 export type Resolver = (info: { request: Request; params: RouteParams }) => Response | Promise<Response>

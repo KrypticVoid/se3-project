@@ -69,8 +69,7 @@ const currentUser = () => (state.status === 'authenticated' ? state.user : null)
 
 /* --------------------------------------------------------- recovery notice */
 
-// A new recovery code lives in memory only until confirmed: written anywhere, it would be as good
-// as the password. A reload loses it, and the password makes a fresh one.
+// A new recovery code stays in memory until confirmed: stored anywhere, it's as good as the password.
 let notice: { code: string; userId: string } | null = null
 const noticeListeners = new Set<() => void>()
 
@@ -297,8 +296,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== SIGNAL_KEY) return
     const signal = readSignal(event.newValue)
-    // Storage events never reach the tab that wrote them, so this can't echo back. A tab that isn't
-    // signed in has nothing to end; one still loading finds out from its own check.
+    // Storage events skip the tab that wrote them; signed-out tabs ignore it and loading ones check for themselves.
     if (signal?.kind === 'signed-out') return currentUser() ? endSession(signal.reason, { note: signal.note, relayed: true }) : undefined
     // Someone signed in (or an older tab's signal): check again.
     lock()
@@ -337,8 +335,7 @@ export async function login(input: LoginInput): Promise<User> {
     await apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
     throw new Error('Your account’s key couldn’t be unlocked. Please try again, or use your recovery code.')
   }
-  // An unconfirmed recovery code isn't replaced here: the welcome asks for it, since someone may
-  // have written it down and only missed the confirm.
+  // An unconfirmed code isn't replaced: it may be written down, so the welcome asks for it instead.
   return beginSession(user, raw, deviceKey)
 }
 

@@ -1,11 +1,6 @@
 import '@tanstack/react-start/server-only'
 
-/**
- * The request body as bytes, or null when it's over maxBytes. Chunked requests have no Content-Length, so
- * bytes are counted as they're read, and reading stops (and the rest is cancelled) as soon as the count
- * passes maxBytes: at most maxBytes plus one chunk is ever held. Never call request.arrayBuffer(),
- * .text() or .json() on a request: they read the whole body before anything can check its size.
- */
+/** The body as bytes, or null past maxBytes, counted as read; never use request.arrayBuffer, .text or .json. */
 export async function readBodyBytes(request: Request, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = request.headers.get('content-length')
   if (declared !== null && !(Number(declared) <= maxBytes)) return null

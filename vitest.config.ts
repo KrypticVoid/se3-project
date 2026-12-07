@@ -1,8 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import viteReact from '@vitejs/plugin-react'
 
-// Component tests only: *.test.tsx, rendered into a simulated DOM (jsdom) with Testing Library.
-// Logic and server tests (*.test.ts) run on node:test with `pnpm test`; end-to-end ones on Playwright.
+// Component tests (*.test.tsx) in jsdom; logic and server tests run on node:test with `pnpm test`.
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [viteReact()],

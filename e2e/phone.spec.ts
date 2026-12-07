@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signInAsDemo } from './support'
 
-/**
- * A stand-in for an iPhone's keyboard: iOS lays the keyboard over the page, shrinking only the visual
- * viewport. `window.__keyboard(px)` opens it to that height (0 closes it).
- */
+/** Stands in for iOS's keyboard, which shrinks only the visual viewport; `__keyboard(px)` opens it, 0 closes. */
 async function fakeKeyboard(page: Page) {
   await page.addInitScript(() => {
     const viewport = new EventTarget()

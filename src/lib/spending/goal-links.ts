@@ -39,8 +39,7 @@ export function withoutGoals(links: GoalLinks, goalIds: readonly string[]): Goal
 
 /* ---------------------------------------------------------- what can link */
 
-// 'follows': a debt following its account counts it already; 'mirror': the other side of a move
-// that counts; 'away': money in that can't pay this; 'onCard': a purchase that added to the debt.
+// follows: its debt counts it already; mirror: the other side counts; away: money in; onCard: added to the debt.
 export type LinkStatus =
   | { ok: true }
   | { ok: false; reason: 'linked' | 'own' | 'follows'; goal: Goal | undefined }

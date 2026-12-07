@@ -1,5 +1,4 @@
-// Money is integer cents. Computed amounts round half away from zero (roundCents); allowances
-// round down and amounts to put aside round up, so following either is always safe.
+// Integer cents, rounded half away from zero; allowances round down and set-asides up, so both stay safe.
 
 export const CURRENCY = 'ZAR'
 export const LOCALE = 'en-ZA'
@@ -11,8 +10,7 @@ export const MINUS = '−'
 export const MAX_AMOUNT_CENTS = 100_000_000 * 100
 
 const exactFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY })
-// minimumFractionDigits is spelled out: engines disagree on its default once maximumFractionDigits
-// is set (older V8, as in Node 22 and Chrome before 2025, wrote "R 13,0K" and "R 0,0").
+// Explicit minimumFractionDigits: older V8 (Node 22, Chrome before 2025) wrote "R 13,0K" without it.
 const wholeFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const compactFmt = new Intl.NumberFormat(LOCALE, {
   style: 'currency',
@@ -109,8 +107,7 @@ const DIGITS = /^\d+$/
 const TOO_PRECISE = 'Amounts go to the cent, so two decimals at most.'
 const NOT_A_NUMBER = 'Use numbers only, like 250 or 99,95.'
 
-// One comma or point is the decimal mark (1,5 is R 1,50); when both appear, or one repeats,
-// the earlier ones group thousands (1 234,56 · 1,234.56 · 1.234,56 · 1,234,567).
+// A lone comma or point is the decimal mark; with both, or repeats, the earlier ones group thousands.
 function splitAmount(text: string): { rands: string; cents: string } | { error: string } | null {
   let body = text.trim()
   if (body === '') return null
@@ -189,8 +186,7 @@ export type MoneyEdit = {
   filtered: boolean
 }
 
-// Filters only what was just added, so the rest stays put and the caret moves back by what was
-// dropped. A whole formatted amount pasted in (R 1 234,56) is read and tidied, keeping its meaning.
+// Filters only what was just typed so the caret stays put; a pasted formatted amount is read whole.
 export function sanitizeMoneyEdit(next: string, previous: string, caret: number = next.length): MoneyEdit {
   if (next === previous) return { text: next, caret, filtered: false }
 

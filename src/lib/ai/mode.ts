@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
-// The customer's own switch, on top of the ask-orora flag. Turning it off leaves `read` and `sort`
-// as they were, so turning it back on restores them.
+// The customer's own switch over the ask-orora flag; turning it off keeps `read` and `sort` for later.
 
 export const aiChoicesSchema = z.object({
   on: z.boolean(),

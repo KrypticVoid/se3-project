@@ -5,9 +5,7 @@ import { SESSION_MAX_MS, signOutReasonSchema, type SignOutReason } from '~/lib/a
 import type { ActiveSession } from './auth.server'
 import type { AccountStore, SessionRecord } from './store.server'
 
-// An open device keeps its unlocked key until it next asks, so each browser holds one quiet stream
-// and handlers that delete sessions announce which ended. Each instance knows only its own streams;
-// with Postgres, announcements also go to every other instance (session-bus.postgres.server.ts).
+// Each browser holds one stream; handlers that end sessions announce which, to other instances via Postgres.
 
 type Watcher = {
   userId: string
@@ -65,8 +63,7 @@ function deliver(tokenHashes: readonly string[], reason: SignOutReason, now: num
 export function announceEnded(tokenHashes: readonly string[], reason: SignOutReason, now = Date.now()) {
   deliver(tokenHashes, reason, now)
   if (bus && tokenHashes.length) {
-    // Not awaited: this instance's devices are told already, and a lost message only means another
-    // instance's devices hear at their stream's next database check (within two minutes).
+    // Not awaited: devices here know already; others hear at their next database check (within two minutes).
     void bus
       .publish({ origin: ORIGIN, reason, tokenHashes: [...tokenHashes] })
       .catch((error: unknown) => console.error('[sessions] telling the other instances failed', error))
@@ -204,8 +201,7 @@ export type StreamTiming = {
 export const STREAM_TIMING: StreamTiming = { heartbeatMs: 25_000, recheckMs: 120_000, maxAgeMs: 30 * 60_000 }
 
 let closesOnShutdown = false
-// srvx waits up to 5 s for open responses on SIGTERM; closing streams at once spares a deploy that
-// wait. Only added when something else handles the signal, so it never changes whether we exit.
+// Closes streams on SIGTERM so deploys skip srvx's 5 s wait; only when something else handles the signal.
 function closeOnShutdown() {
   if (closesOnShutdown || typeof process === 'undefined' || !process.listenerCount) return
   closesOnShutdown = true

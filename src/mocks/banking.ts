@@ -18,8 +18,7 @@ import { mockDb } from './db'
 import { currentOroraLink, ororaConnection } from './orora'
 import { apiError, LATENCY_MS, readJson, requestUser } from './http'
 
-// Consent flow: the customer approves read-only access at their bank (one simulated call here, no
-// banking password through ORORA), then picks accounts. ORORA Bank goes through the same steps.
+// Consent: read-only access approved at the bank (no password through ORORA), then accounts picked.
 
 export const INSTITUTIONS: Institution[] = [
   { id: 'absa', name: 'Absa', initials: 'AB' },

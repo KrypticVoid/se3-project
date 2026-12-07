@@ -2,8 +2,7 @@ import type { IsoDate } from '~/lib/dates'
 import { bankName } from './accounts'
 import type { Account, HiddenTransaction, Statement, Transaction } from './schema'
 
-// The customer's own transactions are taken out of `manual`. Bank ones come back with every sync,
-// so removing one adds it to `hidden` instead.
+// Own transactions leave `manual`; bank ones return every sync, so they go into `hidden` instead.
 
 /** So Undo can put it back exactly. */
 export type RemovedOwn = {

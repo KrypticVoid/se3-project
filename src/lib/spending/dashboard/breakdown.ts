@@ -50,8 +50,7 @@ export function buildMerchants(spends: Transaction[]): MerchantRow[] {
   return [...merchants.values()].sort((a, b) => b.spent - a.spent).slice(0, 5)
 }
 
-// Recurring: the same merchant charged exactly once in at least three of the last four full
-// months, at a similar amount. Quiet for 45 days after that counts as cancelled.
+// Recurring: one charge in 3 of the last 4 full months at a similar amount; 45 quiet days means cancelled.
 export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoDate) {
   const windowStart = startOfMonth(addMonths(asOf, -11))
   const fullMonths = monthsBetween(startOfMonth(addMonths(asOf, -4)), endOfMonth(addMonths(asOf, -1)))

@@ -1,10 +1,7 @@
 import { bankSourceFor, liveBankPath, type BankSource } from './bank-source'
 import { DEFAULT_FLAGS } from './flags'
 
-// The bank's routes go to one of two places (src/lib/bank-source.ts). The simulated bank (src/mocks)
-// answers inside the page: no service worker and no network. It loads on first use, so pages that never
-// talk to the bank never download it, and VITE_MOCK_BANK=false leaves it out of the bundle. With the
-// live-bank flag on, they go to ORORA's server instead, which passes them to the real bank.
+// Loads the in-page simulated bank on first use (left out with VITE_MOCK_BANK=false); see bank-source.ts.
 
 type Answer = (request: Request) => Promise<Response | null>
 let bank: Promise<Answer> | null = null

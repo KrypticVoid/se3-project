@@ -32,8 +32,7 @@ function mergeById<T extends { id: string }>(backup: T[], mine: T[], most: numbe
   return [...backup, ...mine.filter((x) => !ids.has(x.id))].slice(0, most)
 }
 
-// Links carry no time: the backup's wins for a transaction both copies link, and links only one
-// copy has are kept, the backup's first. A link to a removed goal counts for nothing.
+// Links have no time: the backup's wins where both link, one-sided links stay, and removed goals' don't count.
 export function mergeGoalLinks(backup: GoalLinks, mine: GoalLinks): GoalLinks {
   const merged: GoalLinks = {}
   let count = 0
@@ -46,8 +45,7 @@ export function mergeGoalLinks(backup: GoalLinks, mine: GoalLinks): GoalLinks {
   return merged
 }
 
-// For a local copy that never reached the backup: keeps everything in either, and the backup's
-// version of anything both have. Preferences go to the choice made last (off wins a tie).
+// For a copy that never reached the backup: keeps both, the backup's on a clash, preferences by latest choice.
 export function mergeSetting<N extends BackedUpSetting>(name: N, backup: SettingValues[N], mine: SettingValues[N]): SettingValues[N] {
   if (name === 'overrides') return { ...(mine as Overrides), ...(backup as Overrides) } as SettingValues[N]
   if (name === 'goalLinks') return mergeGoalLinks(backup as GoalLinks, mine as GoalLinks) as SettingValues[N]

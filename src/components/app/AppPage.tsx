@@ -13,10 +13,7 @@ const SCROLLS_AS_COLUMN = 'max-lg:block max-lg:overflow-y-auto max-lg:overscroll
 const SCROLLS_WHEN_SHORT =
   'max-lg:[@media(max-height:480px)]:block max-lg:[@media(max-height:480px)]:overflow-y-auto max-lg:[@media(max-height:480px)]:overscroll-contain max-lg:[@media(max-height:480px)]:[overflow-anchor:none]'
 
-/**
- * The title in the same place on every page, then the page. On phones, pages with tabs keep the title and
- * tabs in place and scroll only their content; others scroll as one column, or inside their own list.
- */
+/** The title, then the page; on phones, tabbed pages keep the title and tabs fixed and scroll the content. */
 export function AppPage() {
   const { dashboard, activity, error, user, retry, lost, syncError, sync } = useSpending()
   const { pathname } = useLocation()

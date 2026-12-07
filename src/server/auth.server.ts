@@ -7,8 +7,7 @@ import type { AccountStore, SessionRecord, UserRecord } from './store.server'
 
 const scryptAsync = promisify(scrypt) as (password: Buffer, salt: Buffer, keylen: number, options: object) => Promise<Buffer>
 
-// The auth key is already stretched by PBKDF2 in the browser and peppered here, so this only has
-// to make a stolen hash expensive to test: 2^12 (4 MiB) is ~10 ms of CPU per sign-in.
+// The auth key is already PBKDF2-stretched and peppered, so 2^12 (4 MiB, ~10 ms) only slows a stolen hash.
 const LOG_N = 12
 const scryptOptions = (logN: number) => ({ N: 2 ** logN, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
 const HASH_BYTES = 32
@@ -94,8 +93,7 @@ export function tokenHashOf(request: Request): string | null {
   return sha256(token)
 }
 
-// Expired sessions are removed on sight. `extend: false` is for a tab's own background checks, so
-// a forgotten tab doesn't keep its session alive forever.
+// Removes expired sessions; `extend: false` lets background checks run without keeping a session alive.
 export async function currentSession(
   store: AccountStore,
   request: Request,
@@ -122,8 +120,7 @@ export async function currentSession(
   return { user, session }
 }
 
-// Over HTTPS the __Host- prefix makes browsers insist on Secure, no Domain and Path=/, so a
-// subdomain can't plant or overwrite the cookie.
+// Over HTTPS, __Host- forces Secure, no Domain and Path=/, so a subdomain can't plant the cookie.
 const SECURE_NAME = '__Host-orora_session'
 const PLAIN_NAME = 'orora_session'
 

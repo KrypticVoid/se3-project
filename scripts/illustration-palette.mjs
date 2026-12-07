@@ -14,12 +14,10 @@ export const LIGHT = {
   glint: '#ffffff', // glints; stays white in the dark too
 }
 
-// The logo inside card.svg keeps the real brand copper, one step off the old illustration copper
-// (#d98b6c) so a find-and-replace of the old palette can never catch it.
+// card.svg's logo keeps the brand copper, one step off the old one so a palette find-and-replace misses it.
 export const BRAND_COPPER = '#d98b6d'
 
-// Literal pastels on navy would glare and swallow the chalk lines, so each turns dusky. #ffffff is
-// absent, so glints stay white.
+// Pastels turn dusky so they don't glare on navy; #ffffff is left out so glints stay white.
 export const DARK = {
   [LIGHT.ink]: '#e4e8f6',
   [LIGHT.paper]: '#1a2140',

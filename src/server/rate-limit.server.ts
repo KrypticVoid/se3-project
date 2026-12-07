@@ -1,10 +1,7 @@
 import '@tanstack/react-start/server-only'
 import { accountStore } from './store.server'
 
-// Fixed windows per key. With Postgres, every instance counts in one table (rate-limit.postgres.server.ts),
-// so several servers share one limit and a restart or deploy forgets nothing. With SQLite (one server,
-// one disk) they're kept in memory. Per account-and-address limits stop guessing without letting one
-// address lock someone out. See docs/adr/0002-shared-rate-limits.md.
+// Fixed windows per key, shared in Postgres or in memory with SQLite; see docs/adr/0002-shared-rate-limits.md.
 
 export type Rule = { limit: number; windowMs: number }
 
@@ -34,10 +31,7 @@ export const RULES = {
   backupAddressBytes: { limit: 64 * 1024 * 1024, windowMs: 24 * 60 * MINUTE },
 } satisfies Record<string, Rule>
 
-/**
- * The same four operations whether the counts live in memory or in Postgres. `now` is for tests: without it,
- * memory uses this server's clock (there's only one), and Postgres the database's (so instances agree).
- */
+/** The same operations in memory or Postgres; `now` is for tests, else this server's or the database's clock. */
 export interface Limiter {
   /** Counts `cost` against the limit, or returns the seconds to wait when it doesn't fit (counting nothing). */
   take(key: string, rule: Rule, now?: number, cost?: number): Promise<number | null>
@@ -91,8 +85,7 @@ export function memoryLimiter(): Limiter {
   }
 }
 
-// While the shared store can't be reached, this process counts on its own rather than refusing
-// every request (or letting every request through).
+// While the shared store is down, count locally rather than refuse or allow everything.
 const local = memoryLimiter()
 let warned = false
 

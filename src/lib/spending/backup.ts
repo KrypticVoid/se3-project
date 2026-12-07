@@ -24,8 +24,7 @@ import {
 } from './schema'
 import { openSetting, requestPersistence, sealSetting } from './sealed'
 
-// A change is saved to the backup first, from the version this device last saw, then here. If
-// another device saved since, it's made again on top of that copy, so neither overwrites the other.
+// Saves to the backup first; if another device saved since, re-applies the change on top of its copy.
 
 const SHAPES: { [N in BackedUpSetting]: { schema: z.ZodType<SettingValues[N]>; empty: () => SettingValues[N] } } = {
   budgets: { schema: storedBudgetsSchema, empty: () => [] },
@@ -38,8 +37,7 @@ const SHAPES: { [N in BackedUpSetting]: { schema: z.ZodType<SettingValues[N]>; e
   goalLinks: { schema: goalLinksSchema, empty: () => ({}) },
 }
 
-// Settings written together share a lock: an import writes rows and statements together, and
-// removing a goal drops its links.
+// Settings written together share a lock (an import writes rows and statements; removing a goal its links).
 const LOCKS: Record<BackedUpSetting, string> = {
   budgets: 'budgets',
   goals: 'goals',

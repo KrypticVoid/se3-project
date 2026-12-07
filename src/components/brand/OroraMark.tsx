@@ -1,10 +1,6 @@
 import { useId } from 'react'
 
-/**
- * ORORA's mark: an O drawn as a ring in the aurora's colours (mint, indigo, violet), holding a copper
- * ribbon that reads as both the northern lights and a line of spending. The ring keeps it in: private.
- * The app icons are drawn from the same geometry by scripts/build-icons.mjs; change both together.
- */
+/** An aurora ring holding a copper ribbon; scripts/build-icons.mjs draws the icons from it, so change both. */
 export function OroraMark({ className }: { className?: string }) {
   // One gradient per mark, so two on a page (masthead and footer) never share an id.
   const ring = `${useId()}-ring`

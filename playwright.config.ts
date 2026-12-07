@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end tests run against the production build (`pnpm build` first), served the way Render serves
-// it, with a fresh SQLite accounts file and the mock bank in the browser.
+// Runs against the production build (`pnpm build` first) with fresh SQLite accounts and the mock bank.
 const PORT = 3100
 const baseURL = `http://localhost:${PORT}`
 // A second server with the live-bank flag on, talking to a stand-in bank API (e2e/fake-bank-api.mjs).

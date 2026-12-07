@@ -21,8 +21,7 @@ type DialogProps = {
   context?: ReactNode
 }
 
-// Phones: a sheet as tall as its content, sitting on the keyboard when one is up (--kb and --vvh come
-// from useKeyboardInset), and never taller than the space above it, short of the status bar.
+// Phones: a content-height sheet sitting on the keyboard (--kb, --vvh), never above the status bar.
 const SHEET_PANEL = 'max-sm:mb-[var(--kb,0px)] max-sm:max-h-[calc(var(--vvh,100dvh)-max(2.5rem,env(safe-area-inset-top)+0.75rem))]'
 const SHEET_COLUMN = 'max-sm:max-h-[calc(var(--vvh,100dvh)-max(2.5rem,env(safe-area-inset-top)+0.75rem))]'
 
@@ -105,8 +104,7 @@ export function Dialog({
         pressedBackdrop.current = false
       }}
       style={quiet ? ({ '--dialog-top': 'max(0.75rem, calc(50dvh - 19rem))' } as CSSProperties) : undefined}
-      // No height transition on phones: the keyboard resizes the sheet in steps, and easing each one made
-      // it bounce. A flow that wants to ease between steps does so inside (useAutoHeight).
+      // No height transition on phones: the keyboard resizes the sheet in steps, and easing each made it bounce.
       className={`m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border-light bg-card p-0 text-foreground shadow-[var(--shadow-pop)] backdrop:bg-overlay max-sm:mx-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:animate-sheet-up max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${
         quiet ? `${UPPER} max-h-[calc(100dvh-1.5rem)]` : 'max-h-[calc(100dvh-1.5rem)]'
       } ${SHEET_PANEL} ${size === 'wide' ? 'max-w-xl' : 'max-w-lg'}`}

@@ -2,10 +2,7 @@ import '@tanstack/react-start/server-only'
 import type { Sql } from 'postgres'
 import type { SessionBus } from './session-events.server'
 
-// Session endings, told to every instance with Postgres LISTEN/NOTIFY. A notification reaches every
-// connection listening on the channel, this instance's included, once the sender's transaction commits.
-// Nothing is stored: an instance that isn't listening at that moment (restarting, reconnecting) misses
-// it, and its streams find out at their next database check instead (within two minutes).
+// Session endings over LISTEN/NOTIFY; an instance that misses one catches it at its next database check.
 
 const CHANNEL = 'orora_sessions_ended'
 

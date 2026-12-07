@@ -13,8 +13,7 @@ import { clientIp, limiter, RULES } from './rate-limit.server'
 import { endedMessage, endedReason } from './session-events.server'
 import type { AccountStore, BackupRecord } from './store.server'
 
-// Only sealed envelopes, bound to their account and setting, come here. A save names the version
-// it was made from; when another device saved first, it gets a 409 with the current copies.
+// Sealed envelopes only; a save names its base version and gets a 409 with the current copies if stale.
 
 /** Two full envelopes: an import saves its transactions and the statement list together. */
 const MAX_BODY_BYTES = 3_200_000

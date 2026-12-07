@@ -2,7 +2,9 @@ import type { DateRange, IsoDate, MonthKey } from '~/lib/dates'
 import type { Category, SpendingCategory } from '../categories'
 import type { LineId, LineKind } from '../chart-lines'
 import type { MerchantHint } from '../classify'
+import type { DebtInterest } from '../interest'
 import type { Granularity, PeriodWindow } from '../periods'
+import type { SafeToSpend } from '../safe-to-spend'
 import type {
   Account,
   Budget,
@@ -85,6 +87,8 @@ export type RecurringPayment = {
   lastDate: IsoDate
   nextDate: IsoDate
   kind: 'subscription' | 'bill'
+  /** The account the latest charge came from. */
+  accountId: string
 }
 
 export type CancelledPayment = { merchant: string; amount: number; lastDate: IsoDate }
@@ -149,6 +153,8 @@ export type GoalRow = {
   projectedDate: IsoDate | null
   /** A goal that's done: the day of the move that got it there. */
   reachedOn: IsoDate | null
+  /** Debts with an interest rate: what it costs and how soon it clears. */
+  interest: DebtInterest | null
 }
 
 export type InsightTone = 'positive' | 'warning' | 'neutral'
@@ -193,6 +199,8 @@ export type Dashboard = {
     suggestions: Partial<Record<SpendingCategory, number>>
   }
   goals: GoalRow[]
+  /** Until payday, from the everyday accounts' balance; null without one the bank reports. */
+  safeToSpend: SafeToSpend | null
   trend: TrendPoint[]
   insights: Insight[]
   /** Transactions in the period, newest first. */

@@ -1,6 +1,8 @@
 import { formatDay, formatDayYear, isWeekend } from '~/lib/dates'
 import { formatMoneyWhole, formatPercent } from '~/lib/money'
+import { plural } from '~/lib/plural'
 import { DISCRETIONARY_CATEGORIES, type SpendingCategory } from '../categories'
+import { formatRate, monthsText, paymentToClear } from '../interest'
 import type { Transaction } from '../schema'
 import { label, spendOf, sum } from './shared'
 import type { Dashboard, Insight } from './types'
@@ -84,6 +86,64 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
           : `${formatMoneyWhole(row.thisMonth)} off ${goal.name} this month`,
         body: `You're ${formatPercent(row.progress)} of the way there.`,
         score: 50,
+      })
+    }
+  }
+
+  // The debt costing the most in interest, and what paying a little more would save.
+  const costly = d.goals
+    .flatMap((row) => (row.interest && row.remaining > 0 ? [{ row, interest: row.interest }] : []))
+    .sort((a, b) => b.interest.perMonth - a.interest.perMonth)[0]
+  if (costly && costly.interest.perMonth >= 1_000) {
+    const { row, interest } = costly
+    const change = interest.suggestion?.change
+    candidates.push({
+      id: `interest-${row.goal.id}`,
+      tone: 'warning',
+      title: `${row.goal.name} costs about ${formatMoneyWhole(interest.perMonth)} a month in interest`,
+      body:
+        interest.suggestion && change?.monthsSooner && change.interestSaved
+          ? `Paying ${formatMoneyWhole(interest.suggestion.extra)} more a month clears it ${monthsText(change.monthsSooner)} sooner and saves about ${formatMoneyWhole(change.interestSaved)}.`
+          : interest.payment === null
+            ? `At ${formatRate(interest.rate)} a year. Paying about ${formatMoneyWhole(paymentToClear(interest.owed, interest.rate, 12))} a month would clear it within a year.`
+            : `At ${formatRate(interest.rate)} a year, on ${formatMoneyWhole(interest.owed)} still owed.`,
+      score: 78,
+    })
+  }
+  const tracked = new Set(d.goals.flatMap((row) => (row.goal.kind === 'debt' && row.goal.accountId ? [row.goal.accountId] : [])))
+  const untracked = d.accounts.find((a) => a.kind === 'credit' && a.balance !== null && a.balance <= -50_000 && !tracked.has(a.id))
+  if (untracked?.balance && !d.goals.some((row) => row.interest)) {
+    candidates.push({
+      id: `credit-${untracked.id}`,
+      tone: 'neutral',
+      title: `${untracked.name} owes ${formatMoneyWhole(-untracked.balance)}`,
+      body: 'Add it as a debt with its interest rate to see what it costs you and how much paying it off sooner saves.',
+      score: 35,
+    })
+  }
+
+  // Only about now, so only when the period runs to today.
+  const safe = d.period === 'this-month' ? d.safeToSpend : null
+  if (safe) {
+    const by = safe.payday ? `payday on ${formatDay(safe.until)}` : `the end of the month`
+    const bills = `${plural(safe.bills.length, 'debit order')} still to go off`
+    if (safe.safe < 0) {
+      candidates.push({
+        id: 'safe-short',
+        tone: 'warning',
+        title: `Debit orders could take ${safe.accounts[0] ?? 'your account'} below zero`,
+        body: `The ${bills} before ${by} come to ${formatMoneyWhole(safe.billsTotal)}, ${formatMoneyWhole(-safe.safe)} more than is in it now.`,
+        score: 95,
+      })
+    } else {
+      candidates.push({
+        id: 'safe-to-spend',
+        tone: 'neutral',
+        title: `${formatMoneyWhole(safe.safe)} safe to spend until ${safe.payday ? 'payday' : 'month-end'}`,
+        body: safe.bills.length
+          ? `About ${formatMoneyWhole(safe.perDay ?? 0)} a day until ${by}, after the ${bills} (${formatMoneyWhole(safe.billsTotal)}).`
+          : `About ${formatMoneyWhole(safe.perDay ?? 0)} a day until ${by}, with no debit orders due before then.`,
+        score: 82,
       })
     }
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkBudget, checkGoal, suggestionProblem, type BudgetDraft, type GoalDraft } from './plan-forms'
+import { checkBudget, checkGoal, suggestionProblem, tidyRate, type BudgetDraft, type GoalDraft } from './plan-forms'
 
 const today = '2026-11-30'
 const plain = (text = '') => text.replace(/[  ]/g, ' ')
@@ -73,13 +73,16 @@ describe('checkGoal', () => {
     start: '',
     dueDate: '',
     accountId: '',
+    rate: '',
+    repayment: '',
     ...patch,
   })
   const ctx = { today, otherNames: ['Emergency fund'], accountIds: ['card_1'] }
+  const none = { rate: undefined, repayment: undefined }
 
   it('takes a savings goal with nothing saved yet', () => {
-    assert.deepEqual(checkGoal(draft(), ctx), { errors: {}, target: 2_000_000, start: 0 })
-    assert.deepEqual(checkGoal(draft({ start: '2 500,50' }), ctx), { errors: {}, target: 2_000_000, start: 250_050 })
+    assert.deepEqual(checkGoal(draft(), ctx), { errors: {}, target: 2_000_000, start: 0, ...none })
+    assert.deepEqual(checkGoal(draft({ start: '2 500,50' }), ctx), { errors: {}, target: 2_000_000, start: 250_050, ...none })
   })
 
   it('needs a name that is new', () => {
@@ -116,6 +119,24 @@ describe('checkGoal', () => {
   it('only links a debt to a connected card', () => {
     assert.deepEqual(checkGoal(draft({ kind: 'debt', accountId: 'card_1' }), ctx).errors, {})
     assert.match(checkGoal(draft({ kind: 'debt', accountId: 'gone' }), ctx).errors.account ?? '', /isn’t connected/)
+  })
+
+  it('reads a debt’s interest rate and monthly repayment, both optional', () => {
+    const debt = (patch: Partial<GoalDraft>) => checkGoal(draft({ kind: 'debt', ...patch }), ctx)
+    assert.deepEqual(debt({}), { errors: {}, target: 2_000_000, start: 0, ...none })
+    assert.equal(debt({ rate: '20,75' }).rate, 20.75)
+    assert.equal(debt({ rate: '7%' }).rate, 7)
+    assert.equal(debt({ repayment: '1 500' }).repayment, 150_000)
+    assert.match(debt({ rate: '75' }).errors.rate ?? '', /up to 60%/)
+    assert.match(debt({ rate: '1.2.3' }).errors.rate ?? '', /like 20.75/)
+    assert.match(plain(debt({ repayment: '0' }).errors.repayment), /above R 0/)
+    // Savings goals ignore both.
+    assert.deepEqual(checkGoal(draft({ rate: 'junk', repayment: 'junk' }), ctx).errors, {})
+  })
+
+  it('keeps a typed rate to digits and one decimal mark', () => {
+    assert.equal(tidyRate('20.75%'), '20.75')
+    assert.equal(tidyRate('2a0,7,5'), '20,75')
   })
 })
 

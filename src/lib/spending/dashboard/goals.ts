@@ -1,6 +1,7 @@
 import { addDays, addMonths, daysBetween, monthKey, type IsoDate } from '~/lib/dates'
 import { roundCents, roundUpCents } from '~/lib/money'
 import { isSpendingCategory } from '../categories'
+import { debtInterest } from '../interest'
 import type { Goal, GoalLinks, Goals, Transaction } from '../schema'
 import { isIncome, isSpend, sum } from './shared'
 import type { DashboardTransaction, GoalRow, GoalStatus } from './types'
@@ -173,6 +174,10 @@ export function buildGoals(transactions: DashboardTransaction[], goals: Goals, a
       const expected = startedAt + (1 - startedAt) * elapsed
       status = asOf > goal.dueDate || progress + 0.05 < expected ? 'behind' : 'on-track'
     }
-    return { goal, current, progress, remaining, thisMonth, monthlyNeeded, status, lastActivity, ...goalPace(goal, moves, remaining, asOf) }
+    const paced = goalPace(goal, moves, remaining, asOf)
+    const interest = debtInterest(goal, remaining, paced.pace, asOf)
+    // With interest, clearing by the date takes more than the balance split evenly.
+    if (interest?.toClearByDue) monthlyNeeded = interest.toClearByDue
+    return { goal, current, progress, remaining, thisMonth, monthlyNeeded, status, lastActivity, ...paced, interest }
   })
 }

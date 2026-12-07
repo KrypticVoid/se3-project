@@ -1,20 +1,14 @@
-import { addDays, addMonths, daysBetween, formatDayYear, isIsoDate } from '~/lib/dates'
+import { addDays, daysBetween, formatDayYear, isIsoDate } from '~/lib/dates'
 import { errorText } from '~/lib/error-text'
 import { formatMoney, formatMoneyInput, parseMoneyInput, type MoneyParseOptions } from '~/lib/money'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
+import { MAX_INTEREST_RATE } from '~/lib/spending/interest'
+import { BUDGET_MAX_DAYS, budgetDateBounds, latestGoalDate, newId, sameName } from '~/lib/spending/plan-rules'
 import type { Budget } from '~/lib/spending/schema'
 
 /** Budget and goal names, as the schema stores them. */
 export const NAME_MAX = 40
-/** A budget between dates runs a year at most; a monthly budget suits anything longer. */
-export const BUDGET_MAX_DAYS = 366
-/** How far back a budget between dates may start (a trip just taken), in months. */
-export const BUDGET_START_BACK_MONTHS = 12
-/** How far ahead it may end, in months. */
-export const BUDGET_END_AHEAD_MONTHS = 24
-/** How far ahead a goal's date may be, in years (a home loan's term). */
-export const GOAL_DUE_AHEAD_YEARS = 40
 
 /** A money field's problem, with its own words for an empty field. */
 export function amountProblem(text: string, empty: string, options: MoneyParseOptions = {}): { cents: number | null; error?: string } {
@@ -23,11 +17,7 @@ export function amountProblem(text: string, empty: string, options: MoneyParseOp
   return read
 }
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('en-ZA') === b.trim().toLocaleLowerCase('en-ZA')
-
 export const SAVE_FAILED = 'That didn’t save. Please try again.'
-
-export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
 
 /** A saved amount as the text its field starts with, to the cent (1 234,56). */
 export const toRands = (cents: number) => formatMoneyInput(cents)
@@ -77,12 +67,6 @@ export type BudgetContext = {
   unfinished?: { from?: boolean; to?: boolean }
 }
 
-/** Earliest start and latest end a budget between dates can have, from today. */
-export const budgetDateBounds = (today: string) => ({
-  earliest: addMonths(today, -BUDGET_START_BACK_MONTHS),
-  latest: addMonths(today, BUDGET_END_AHEAD_MONTHS),
-})
-
 export function checkBudget(draft: BudgetDraft, ctx: BudgetContext): { errors: BudgetErrors; limit: number | null } {
   const errors: BudgetErrors = {}
   const name = draft.name.trim()
@@ -124,9 +108,13 @@ export type GoalDraft = {
   start: string
   dueDate: string
   accountId: string
+  /** Debt only: yearly interest in percent, as typed. */
+  rate: string
+  /** Debt only: what they mean to pay a month, as typed. */
+  repayment: string
 }
 
-export type GoalField = 'name' | 'target' | 'start' | 'due' | 'account'
+export type GoalField = 'name' | 'target' | 'start' | 'due' | 'account' | 'rate' | 'repayment'
 export type GoalErrors = Partial<Record<GoalField, string>>
 
 export type GoalContext = {
@@ -141,9 +129,23 @@ export type GoalContext = {
   dueUnfinished?: boolean
 }
 
-export const latestGoalDate = (today: string) => addMonths(today, GOAL_DUE_AHEAD_YEARS * 12)
+/** Digits and one decimal mark only. */
+export const tidyRate = (text: string) => text.replace(/[^\d.,]/g, '').replace(/^([^.,]*[.,])(.*)$/, (_, head: string, tail: string) => head + tail.replace(/[.,]/g, ''))
 
-export function checkGoal(draft: GoalDraft, ctx: GoalContext): { errors: GoalErrors; target: number | null; start: number } {
+/** A yearly rate typed as "20.75", "20,75" or "7"; empty is fine (no rate). */
+export function rateProblem(text: string): { rate: number | undefined; error?: string } {
+  const clean = text.trim().replace('%', '').replace(',', '.')
+  if (!clean) return { rate: undefined }
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return { rate: undefined, error: 'Enter the rate as a number, like 20.75.' }
+  const rate = Number(clean)
+  if (rate > MAX_INTEREST_RATE) return { rate: undefined, error: `Rates go up to ${MAX_INTEREST_RATE}% a year.` }
+  return { rate }
+}
+
+export function checkGoal(
+  draft: GoalDraft,
+  ctx: GoalContext,
+): { errors: GoalErrors; target: number | null; start: number; rate: number | undefined; repayment: number | undefined } {
   const errors: GoalErrors = {}
   const saving = draft.kind === 'save'
   const name = draft.name.trim()
@@ -177,7 +179,18 @@ export function checkGoal(draft: GoalDraft, ctx: GoalContext): { errors: GoalErr
     errors.account = 'That card isn’t connected any more. Pick another, or don’t link one.'
   }
 
-  return { errors, target: target.error ? null : target.cents, start }
+  let rate: number | undefined
+  let repayment: number | undefined
+  if (!saving) {
+    const read = rateProblem(draft.rate)
+    if (read.error) errors.rate = read.error
+    else rate = read.rate
+    const paying = parseMoneyInput(draft.repayment, { required: false })
+    if (paying.error) errors.repayment = paying.error
+    else repayment = paying.cents ?? undefined
+  }
+
+  return { errors, target: target.error ? null : target.cents, start, rate, repayment }
 }
 
 /** One suggested budget's amount: required and above R 0 once it's ticked. */

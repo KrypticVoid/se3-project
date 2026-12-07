@@ -12,6 +12,7 @@ import { buildSeries, buildTrend } from './dashboard/series'
 import { delta, isIncome, isSpend, spendOf, sum } from './dashboard/shared'
 import type { Dashboard, DashboardInput, DashboardTransaction } from './dashboard/types'
 import { periodWindow } from './periods'
+import { safeToSpend } from './safe-to-spend'
 import type { GoalLinks } from './schema'
 
 export type {
@@ -99,6 +100,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const budgets = buildBudgets(transactions, input.budgets, asOf, recurringIds, input.historyFrom)
   const goals = buildGoals(transactions, input.goals, asOf)
   const trend = buildTrend(transactions, asOf)
+  const safe = safeToSpend(input.accounts, recurring.payments, transactions, asOf)
 
   const dashboard: Dashboard = {
     period,
@@ -112,6 +114,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
     recurring: { payments: recurring.payments, monthlyTotal: recurring.monthlyTotal, cancelled: recurring.cancelled },
     budgets,
     goals,
+    safeToSpend: safe,
     trend,
     insights: [],
     transactions: current,

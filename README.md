@@ -10,9 +10,10 @@ accounts.
 
 - **Overview:** what you spent and how it compares, a running chart against last month, categories, merchants,
   recurring payments, and a few notes worth knowing (a price rise, a cancelled subscription, a category
-  creeping up).
+  creeping up, what's safe to spend until payday once the debit orders have gone off).
 - **Budgets and goals** with month-end forecasts, suggestions from your own history, and goals that track their
-  own pace.
+  own pace. A debt can carry its interest rate, to show what it costs a month and what paying a little more
+  saves.
 - **Bring your data in:** connect a bank (simulated open-banking consent), import a CSV, OFX or PDF statement
   (you check every row first), or add transactions by hand. The bank is simulated in the page; a feature flag
   (`live-bank`) sends an account to a real bank API instead, with no new build (ADR 0006).

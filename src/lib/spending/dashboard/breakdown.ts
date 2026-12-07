@@ -104,6 +104,7 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
       lastDate: last.date,
       nextDate,
       kind: last.category === 'subscriptions' ? 'subscription' : 'bill',
+      accountId: last.accountId,
     })
   }
 

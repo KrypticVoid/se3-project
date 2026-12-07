@@ -17,8 +17,9 @@ export type AiMode = EffectiveAi & {
   /** The customer's stored choices, whatever the flag says. */
   choices: AiChoices
   setOn: (next: boolean, from: AiModeSource) => void
-  setRead: (next: boolean, from: 'overview' | 'profile') => void
-  setSort: (next: boolean, from: 'profile' | 'statement') => void
+  /** Null puts it back to not chosen yet (undoing a change Ask ORORA made). */
+  setRead: (next: boolean | null, from: 'overview' | 'profile' | 'ask') => void
+  setSort: (next: boolean, from: 'profile' | 'statement' | 'ask') => void
 }
 
 /** ORORA's AI for the account: the ask-orora flag, the customer's own switch and choices, and setters. */
@@ -48,16 +49,16 @@ export function useAiMode(): AiMode {
   )
 
   const setRead = useCallback(
-    (next: boolean, from: 'overview' | 'profile') => {
+    (next: boolean | null, from: 'overview' | 'profile' | 'ask') => {
       if (getAiChoices(user.id).read === next) return
-      track('ai_read_answered', { choice: onOff(next), from })
+      if (next !== null) track('ai_read_answered', { choice: onOff(next), from })
       change({ read: next })
     },
     [user.id, change],
   )
 
   const setSort = useCallback(
-    (next: boolean, from: 'profile' | 'statement') => {
+    (next: boolean, from: 'profile' | 'statement' | 'ask') => {
       if (getAiChoices(user.id).sort === next) return
       track('ai_sort_answered', { choice: onOff(next), from })
       change({ sort: next })

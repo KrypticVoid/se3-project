@@ -17,8 +17,9 @@ accounts.
 - **Bring your data in:** connect a bank (simulated open-banking consent), import a CSV, OFX or PDF statement
   (you check every row first), or add transactions by hand. The bank is simulated in the page; a feature flag
   (`live-bank`) sends an account to a real bank API instead, with no new build (ADR 0006).
-- **Ask ORORA** (optional, behind a feature flag): ask Claude about your own spending. Only the figures it asks
-  for leave the device.
+- **Ask ORORA** (optional, behind a feature flag): ask Claude about your own money from a small panel over any
+  page, or ask it to do something (set a budget, track a debt, re-sort purchases). Every change waits for your
+  yes on screen and can be undone. Only the figures it asks for leave the device.
 - **Your data follows you:** an end-to-end encrypted backup syncs settings between devices. Signing out
   another device takes effect there within a second, and a session ends after 15 minutes without activity
   (with a minute's warning) or 12 hours after sign-in.

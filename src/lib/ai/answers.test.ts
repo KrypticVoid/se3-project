@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { buildDashboard } from '~/lib/spending/insights'
 import { goalWords } from '~/lib/spending/plan-words'
 import type { Account, Transaction } from '~/lib/spending/schema'
-import { budgetsAndGoals, findTransactions, spendingSummary } from './answers'
+import { accountsAndSettings, budgetsAndGoals, planDebtPayoff, findTransactions, safeToSpend, spendingSummary } from './answers'
 import { CHAT_TOOLS } from './tools'
 
 const tx = (id: string, date: string, amount: number, category: Transaction['category'], merchant = id): Transaction => ({
@@ -135,8 +135,85 @@ describe("Ask ORORA's tool answers", () => {
     const names = CHAT_TOOLS.map((t) => t.name)
     assert.equal(new Set(names).size, names.length)
     assert.deepEqual(
-      CHAT_TOOLS.filter((t) => t.needsApproval).map((t) => t.name),
-      ['create_budget', 'create_savings_goal'],
+      CHAT_TOOLS.filter((t) => 'needsApproval' in t && t.needsApproval).map((t) => t.name),
+      [
+        'save_budget',
+        'delete_budget',
+        'save_goal',
+        'delete_goal',
+        'add_transaction',
+        'recategorize_transactions',
+        'remove_transactions',
+        'count_towards_goal',
+        'remove_statement',
+        'change_settings',
+      ],
     )
+  })
+
+  it('gives ids, so the model can point at what to change', () => {
+    assert.equal(budgetsAndGoals(d).budgets[0]!.id, 'b_dining')
+    assert.equal(budgetsAndGoals(d).goals[0]!.id, 'g_trip')
+    const all = transactions.map((t) => ({ ...t, bankCategory: t.category, recategorized: false }))
+    const found = findTransactions(all, accounts, { text: 'nando' }, d.goals)
+    assert.equal(found.listed[0]!.id, 'n2')
+    assert.equal(found.listed[0]!.from, 'bank')
+  })
+
+  it('lists accounts, statements and settings', () => {
+    const a = accountsAndSettings(d, { theme: 'dark', defaultPeriod: '3m', overviewRead: null, sortStatementsWithAi: false, addShortcut: true })
+    assert.deepEqual(a.accounts[0], { id: 'acc_cheque', name: 'Everyday', kind: 'cheque', lastFour: '1234', bank: 'ORORA Bank', from: 'a connected bank', balance: 0 })
+    assert.equal(a.settings.defaultPeriod, 'Last 3 months')
+  })
+
+  it('works out debt interest exactly, and lists debts by rate when asked about all of them', () => {
+    const debts = buildDashboard({
+      period: 'this-month',
+      asOf: '2026-12-03',
+      historyFrom: '2025-01-01',
+      transactions: [],
+      budgets: [],
+      goals: [
+        { id: 'g_card', name: 'Card', kind: 'debt', target: 1_000_000, startAmount: 0, interestRate: 24, repayment: 100_000, createdAt: '2026-12-01' },
+        { id: 'g_car', name: 'Car', kind: 'debt', target: 9_000_000, startAmount: 0, interestRate: 11.5, createdAt: '2026-12-01' },
+        { id: 'g_unrated', name: 'Store card', kind: 'debt', target: 1_000_000, startAmount: 0, repayment: 100_000, createdAt: '2026-12-01' },
+      ],
+      overrides: {},
+      accounts,
+    })
+    const all = planDebtPayoff(debts, {}) as { debts: { name: string }[] }
+    assert.deepEqual(all.debts.map((x) => x.name), ['Card', 'Car', 'Store card'])
+    const card = planDebtPayoff(debts, { goalId: 'g_card', extraPerMonth: 500 }) as Record<string, any>
+    assert.equal(card.interestThisMonth, 200)
+    assert.deepEqual(card.atThatPayment, { months: 12, clearsAround: 'Dec 2027', interest: 1270.32 })
+    assert.equal(card.payingMore.monthsSooner, 4)
+    assert.equal(card.payingMore.interestSaved, 428.17)
+    const noRate = planDebtPayoff(debts, { owed: 5000 }) as { problem?: string }
+    assert.match(noRate.problem ?? '', /No interest rate/)
+    // A debt saved without its rate still has its planned payment.
+    const unrated = planDebtPayoff(debts, { goalId: 'g_unrated', interestRate: 24, extraPerMonth: 500 }) as Record<string, any>
+    assert.equal(unrated.monthlyPayment, 1000)
+    assert.deepEqual(unrated.atThatPayment, card.atThatPayment)
+    assert.equal(unrated.payingMore.monthsSooner, 4)
+    assert.equal((planDebtPayoff(debts, { goalId: 'g_card', clearBy: '2026-12-01' }) as Record<string, unknown>).toClearBy, undefined, 'a date already past')
+    assert.equal((budgetsAndGoals(debts).goals[0]!.debt as Record<string, unknown>).interestThisMonth, 200)
+  })
+
+  it('checks a purchase against what is safe to spend and its budget', () => {
+    const paid = buildDashboard({
+      period: 'this-month',
+      asOf: '2026-11-20',
+      historyFrom: '2025-01-01',
+      transactions: [...transactions, tx('s9', '2026-09-25', 2_500_000, 'income', 'Employer'), tx('s10', '2026-10-25', 2_500_000, 'income', 'Employer')],
+      budgets: [{ id: 'b_dining', name: '', category: 'dining', limit: 50_000, period: { kind: 'monthly' } }],
+      goals: [],
+      overrides: {},
+      accounts: [{ ...accounts[0]!, balance: 500_000 }],
+    })
+    const s = safeToSpend(paid, { amount: 1000, category: 'dining' }) as Record<string, any>
+    assert.equal(s.safeToSpend.safe, 5000)
+    assert.equal(s.check.leftAfter, 4000)
+    assert.equal(s.check.fits, true)
+    assert.deepEqual(s.check.budget, { name: 'Eating out', left: 300, leftAfter: -700 })
   })
 })

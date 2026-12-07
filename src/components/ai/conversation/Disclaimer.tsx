@@ -7,8 +7,8 @@ export function Disclaimer() {
   const shared = 'The figures it looks up leave this device to answer you; ORORA keeps no copy.'
   return (
     <div className="mr-auto min-w-0 text-xs leading-snug text-foreground-muted">
-      <p className="hidden lg:block">Answered by Claude, from Anthropic. {shared}</p>
-      <p className="lg:hidden">
+      <p className="hidden chat-wide:block">Answered by Claude, from Anthropic. {shared}</p>
+      <p className="chat-wide:hidden">
         Answered by Claude, from Anthropic.{' '}
         <button
           type="button"
@@ -20,7 +20,7 @@ export function Disclaimer() {
           What’s shared
         </button>
       </p>
-      <p id={moreId} hidden={!open} className="mt-1 lg:hidden">
+      <p id={moreId} hidden={!open} className="mt-1 chat-wide:hidden">
         {shared}
       </p>
     </div>

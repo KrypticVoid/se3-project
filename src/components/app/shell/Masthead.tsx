@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { AiModeMenuRow } from '~/components/ai/AiModeMenuRow'
-import { AskIconLink } from '~/components/ai/AskIconLink'
+import { AskIconButton } from '~/components/ai/AskIconButton'
 import { AskNavLink } from '~/components/ai/AskNavLink'
 import { AccountMenu } from '~/components/app/AccountMenu'
 import { FRAME } from '~/components/app/frame'
@@ -46,7 +46,7 @@ export function Masthead({ user }: { user: User }) {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end sm:gap-2">
-          <AskIconLink />
+          <AskIconButton />
           {/* Phones keep the theme in the account menu instead. */}
           <div className="hidden lg:flex">
             <ThemeToggle />

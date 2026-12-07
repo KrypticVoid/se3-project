@@ -86,6 +86,23 @@
 /* Phones with the browser's toolbars showing (iPhone Safari is about 664px tall). */
 @custom-variant phone-short (@media (max-width: 1023.98px) and (max-height: 700px));
 
+/* Ask ORORA's conversation on phones, or in the small panel on any screen; chat-wide is the full page on large ones. */
+@custom-variant chat-compact {
+    @media (max-width: 1023.98px) {
+        @slot;
+    }
+    &:where([data-chat-compact] *) {
+        @slot;
+    }
+}
+@custom-variant chat-wide {
+    @media (min-width: 1024px) {
+        &:where(:not([data-chat-compact] *)) {
+            @slot;
+        }
+    }
+}
+
 /* Dark mode follows the data-theme attribute set on <html> before first paint (see ThemeScript). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

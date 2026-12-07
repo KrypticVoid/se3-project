@@ -6,15 +6,16 @@ import { apiRequest } from '~/lib/api'
 import { ConversationView } from './ConversationView'
 
 type ConversationProps = {
-  /** Where to show the conversation (the Ask page), or null while the customer is on another page. */
+  /** Where to show the conversation (the Ask page or the small panel), or null while neither is open. */
   slot: HTMLElement | null
+  compact: boolean
   /** A question to ask as soon as the chat is free, from "Ask" links elsewhere in the app. */
   question: { text: string; nonce: number } | null
   onQuestionTaken: () => void
 }
 
 /** Ask ORORA's conversation: mounted from the first question until the app closes, shown only in `slot`. */
-export function Conversation({ slot, question, onQuestionTaken }: ConversationProps) {
+export function Conversation({ slot, compact, question, onQuestionTaken }: ConversationProps) {
   const [threadId] = useState(() => `ask-${crypto.randomUUID()}`)
   const chat = useAskChat(threadId)
   const [draft, setDraft] = useState('')
@@ -58,7 +59,16 @@ export function Conversation({ slot, question, onQuestionTaken }: ConversationPr
 
   if (!slot) return null
   return createPortal(
-    <ConversationView chat={chat} busy={busy} available={available} draft={draft} onDraftChange={setDraft} onSend={send} stickToEnd={stickToEnd} />,
+    <ConversationView
+      chat={chat}
+      busy={busy}
+      available={available}
+      draft={draft}
+      onDraftChange={setDraft}
+      onSend={send}
+      stickToEnd={stickToEnd}
+      compact={compact}
+    />,
     slot,
   )
 }

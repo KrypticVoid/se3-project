@@ -1,5 +1,4 @@
-// What may reach PostHog: which features get used, never what's in them (no amounts, merchants,
-// names or anything typed). Addresses lose their query, where the transaction search lives.
+// What may reach PostHog: which features get used, never what's in them; addresses lose their query.
 export type AnalyticsEvents = {
   user_registered: undefined
   user_logged_in: undefined
@@ -20,13 +19,15 @@ export type AnalyticsEvents = {
   data_exported: undefined
   /** Only the kind of lines, never which lines or categories. */
   chart_lines_changed: { kind: 'totals' | 'balances' }
-  ask_orora_opened: { from: 'nav' | 'insight' | 'read' }
+  ask_orora_opened: { from: 'nav' | 'widget' | 'insight' | 'read' }
   ask_orora_asked: undefined
-  ai_read_answered: { choice: 'on' | 'off'; from: 'overview' | 'profile' }
+  /** A change Ask ORORA proposed, by tool name only, and whether the customer said yes. */
+  ask_orora_change: { tool: string; approved: boolean }
+  ai_read_answered: { choice: 'on' | 'off'; from: 'overview' | 'profile' | 'ask' }
   statement_ai_sorted: { automatic: boolean }
   ai_mode_changed: { choice: 'on' | 'off'; from: 'profile' | 'ask' | 'menu' }
   /** Sorting new statement purchases with AI without asking each time. */
-  ai_sort_answered: { choice: 'on' | 'off'; from: 'profile' | 'statement' }
+  ai_sort_answered: { choice: 'on' | 'off'; from: 'profile' | 'statement' | 'ask' }
 }
 
 export type AnalyticsEvent = keyof AnalyticsEvents

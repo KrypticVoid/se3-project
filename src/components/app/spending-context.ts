@@ -4,7 +4,7 @@ import type { User } from '~/lib/auth'
 import type { SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { RemovedOwn, RemovedStatement } from '~/lib/spending/removal'
-import type { Budget, Goal, Period, Statement, Transaction } from '~/lib/spending/schema'
+import type { Budget, Goal, GoalLinks, Period, Statement, Transaction } from '~/lib/spending/schema'
 import type { VaultMeta } from '~/lib/vault-db'
 
 export type Activity = 'syncing' | 'building' | null
@@ -34,7 +34,10 @@ export type SpendingContextValue = SpendingState & {
   retry: () => void
   changeBudgets: (change: Change<Budget>) => Promise<void>
   changeGoals: (change: Change<Goal>) => Promise<void>
+  /** Undo for removing a goal: puts back the goal and those of `links` that pointed at it. */
+  restoreGoal: (goal: Goal, links: GoalLinks) => Promise<void>
   recategorize: (transactionId: string, category: SpendingCategory | null) => Promise<void>
+  recategorizeMany: (changes: Record<string, SpendingCategory | null>) => Promise<void>
   addTransaction: (transaction: Transaction) => Promise<void>
   /** The undo for adding one; removing from the list is removeOwnTransactions (it keeps statements counted). */
   removeTransaction: (transactionId: string) => Promise<void>

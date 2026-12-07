@@ -35,6 +35,7 @@ import {
   type Budget,
   type Envelope,
   type Goal,
+  type GoalLinks,
   type Period,
   type SealedMonth,
   type SettingName,
@@ -248,12 +249,35 @@ export function unlinkFromGoal(userId: string, transactionId: string) {
   return editSettings(userId, ['goalLinks'], ({ goalLinks }) => ({ goalLinks: withoutLink(goalLinks, transactionId) }))
 }
 
+/** The undo for removing a goal: it and the transactions that counted towards it, in one save. */
+export function restoreGoal(userId: string, goal: Goal, links: GoalLinks) {
+  return editSettings(userId, ['goals', 'goalLinks'], ({ goals, goalLinks }) => {
+    const next = applyChange(goals, { op: 'upsert', items: [goal] })
+    if (next.length > LIMITS.goals) throw new VaultFullError('goals')
+    // A transaction linked to another goal since keeps that link.
+    const back = Object.entries(links).filter(([transactionId, goalId]) => goalId === goal.id && !(transactionId in goalLinks))
+    return { goals: next, goalLinks: { ...goalLinks, ...Object.fromEntries(back) } }
+  })
+}
+
 /** `null` puts it back in the bank's category. */
 export function recategorize(userId: string, transactionId: string, category: SpendingCategory | null) {
   return editSettings(userId, ['overrides'], ({ overrides }) => {
     const next = { ...overrides }
     if (category) next[transactionId] = category
     else delete next[transactionId]
+    return { overrides: next }
+  })
+}
+
+/** Several at once, in one save; `null` puts one back in the bank's category. */
+export function recategorizeMany(userId: string, changes: Record<string, SpendingCategory | null>) {
+  return editSettings(userId, ['overrides'], ({ overrides }) => {
+    const next = { ...overrides }
+    for (const [id, category] of Object.entries(changes)) {
+      if (category) next[id] = category
+      else delete next[id]
+    }
     return { overrides: next }
   })
 }

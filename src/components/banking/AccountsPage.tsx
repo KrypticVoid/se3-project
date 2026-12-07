@@ -32,7 +32,7 @@ export function AccountsPage() {
   const { notify } = useToast()
   const safely = useSafeAction()
   const wide = !useCompact()
-  const { account: deepAccount, connect: connectNow } = routeApi.useSearch()
+  const { account: deepAccount, connect: connectNow, upload: uploadNow } = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
   const [connections, setConnections] = useState<Connection[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -72,6 +72,14 @@ export function AccountsPage() {
     setConnect({})
     void navigate({ search: (prev) => ({ ...prev, connect: undefined }), replace: true })
   }, [connectNow, navigate])
+
+  // From Ask ORORA's "Upload a statement", tidied the same way.
+  useEffect(() => {
+    if (!uploadNow) return
+    setPanel('statements')
+    setUploading(true)
+    void navigate({ search: (prev) => ({ ...prev, upload: undefined }), replace: true })
+  }, [uploadNow, navigate])
 
   // After any change at a bank, re-sync so its transactions are added or removed.
   async function afterChange(message: string) {

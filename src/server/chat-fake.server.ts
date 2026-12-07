@@ -13,6 +13,7 @@ const textOf = (m: Message | undefined) =>
   typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => ('content' in p ? String(p.content) : '')).join('') : ''
 
 const money = (rand: number) => formatMoneyWhole(rand * 100)
+const call = (name: string, input: Record<string, unknown>) => ({ toolCalls: [{ name, input }] })
 
 function answer(messages: Message[]) {
   const lastUser = messages.map((m) => m.role).lastIndexOf('user')
@@ -21,13 +22,27 @@ function answer(messages: Message[]) {
   const result = results.at(-1)
 
   if (!result) {
-    if (/\b(set|make|create|add)\b.*\bbudget\b/.test(question)) return { toolCalls: [{ name: 'create_budget', input: { category: 'dining', monthlyLimit: 2500 } }] }
-    if (/subscription|recurring/.test(question)) return { toolCalls: [{ name: 'get_recurring_payments', input: {} }] }
+    const amount = Number(question.match(/r\s?([\d\s]+)/)?.[1]?.replace(/\s/g, '') || 0)
+    const page = question.match(/\b(transactions|budgets|goals|accounts|profile)\b/)?.[1]
+    if (/\bconnect\b.*\bbank\b/.test(question)) return call('open_page', { page: 'connect_bank' })
+    if (/\b(take me|open|go to)\b/.test(question) && page) return call('open_page', { page })
+    if (/\b(dark|light) (mode|theme)\b/.test(question)) return call('change_settings', { theme: question.includes('dark') ? 'dark' : 'light' })
+    if (/\bafford\b|safe(ly)? to spend|safely spend/.test(question)) return call('get_safe_to_spend', amount ? { amount } : {})
+    if (/\btrack\b.*\b(debt|card|loan)\b/.test(question))
+      return call('save_goal', { kind: 'debt', name: 'Credit card', target: 8000, interestRate: 20.75, monthlyRepayment: 900 })
+    if (/interest|pay (it |this )?off|sooner/.test(question)) return call('plan_debt_payoff', {})
+    if (/\bsort\b.*\bother\b/.test(question)) return call('find_transactions', { category: 'other', limit: 50 })
+    if (/\badd\b/.test(question) && amount) {
+      const merchant = question.match(/\bat ([a-z' ]+?)(?: today| yesterday|$)/)?.[1]
+      return call('add_transaction', { type: 'spent', amount, ...(merchant ? { merchant: merchant.replace(/\b\w/g, (c) => c.toUpperCase()) } : {}) })
+    }
+    if (/\b(set|make|create)\b.*\bbudget\b/.test(question)) return call('save_budget', { category: 'dining', limit: 2500 })
+    if (/subscription|recurring/.test(question)) return call('get_recurring_payments', {})
     if (/\b(find|show|biggest|largest|purchases?|uber|woolworths|checkers)\b/.test(question)) {
       const words = question.match(/\b(uber|woolworths|checkers|takealot|engen|netflix)\b/)?.[1]
-      return { toolCalls: [{ name: 'find_transactions', input: { ...(words ? { text: words } : {}), sort: 'largest', limit: 8 } }] }
+      return call('find_transactions', { ...(words ? { text: words } : {}), sort: 'largest', limit: 8 })
     }
-    return { toolCalls: [{ name: 'get_spending_summary', input: { period: 'this-month' } }] }
+    return call('get_spending_summary', { period: 'this-month' })
   }
 
   let data: any
@@ -37,6 +52,20 @@ function answer(messages: Message[]) {
     data = null
   }
   if (data && typeof data.summary === 'string') return { text: `Done. ${data.summary}` }
+  if (data?.opened) return { text: `I’ve opened ${data.opened} for you.` }
+  if (data?.problem) return { text: data.problem }
+  if (data?.safeToSpend && typeof data.safeToSpend === 'object') {
+    const safe = data.safeToSpend
+    const fits = data.check ? (data.check.fits ? ' Yes, that fits.' : ' That would be more than is safe right now.') : ''
+    return { text: `About **${money(safe.safe)}** is safe to spend until ${safe.untilWhat}, roughly ${money(safe.perDay ?? 0)} a day.${fits}` }
+  }
+  if (Array.isArray(data?.debts)) {
+    const top = data.debts[0]
+    return { text: top ? `Your most expensive debt is ${top.name}${top.interestRatePerYear ? ` at ${top.interestRatePerYear}% a year` : ''}. Paying extra on it first saves the most.` : 'You aren’t tracking any debts yet.' }
+  }
+  if (Array.isArray(data?.listed) && /\bsort\b/.test(question) && data.listed.length && !results.some((r) => /saved/.test(textOf(r)))) {
+    return call('recategorize_transactions', { transactionIds: data.listed.map((t: any) => t.id).slice(0, 50), category: 'shopping' })
+  }
   if (data?.totals) {
     const top = data.categories?.[0]
     return {

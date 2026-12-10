@@ -1,7 +1,7 @@
 import type { Slot } from '~/lib/spending/chart-lines'
 import { LineKey } from './LineKey'
 
-/** `dashed`: a line's projection; `previous`: the grey dashed line it's measured against. */
+/** `dashed`: a line's projection; `previous`: the grey dotted line it's measured against. */
 export type LegendItem = { key: string; text: string; slot?: Slot; previous?: boolean; dashed?: boolean }
 
 export function PaceLegend({ items, className = '' }: { items: LegendItem[]; className?: string }) {

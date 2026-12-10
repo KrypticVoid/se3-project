@@ -10,7 +10,7 @@ export type Scale = {
 function niceStep(rough: number) {
   const value = Math.max(rough, 100)
   const magnitude = 10 ** Math.floor(Math.log10(value))
-  return [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= value) ?? 10 * magnitude
+  return [1, 2, 2.5, 5, 10].map((multiplier) => multiplier * magnitude).find((step) => step >= value) ?? 10 * magnitude
 }
 
 function ticksBetween(bottom: number, top: number, step: number) {

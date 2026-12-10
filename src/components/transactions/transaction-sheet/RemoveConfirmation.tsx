@@ -8,7 +8,7 @@ import * as messages from '~/paraglide/messages.js'
 
 /** What removing it means, in place of the footer; focus starts on Keep, the safe choice. */
 export function RemoveConfirmation({
-  t,
+  transaction,
   source,
   whole,
   busy,
@@ -16,7 +16,7 @@ export function RemoveConfirmation({
   onWhole,
   onConfirm,
 }: {
-  t: DashboardTransaction
+  transaction: DashboardTransaction
   source: TransactionSource
   /** The whole statement, rather than this one row. */
   whole: boolean
@@ -42,7 +42,7 @@ export function RemoveConfirmation({
           ? messages.transactions_remove_unknown_bank_keep_out()
           : messages.transactions_remove_bank_keep_out({ account: account.name, bank })}{' '}
         {bank !== null && account && (
-          <Link to="/dashboard/accounts" search={{ account: t.accountId }} className="font-medium text-accent-text underline-offset-2 hover:underline">
+          <Link to="/dashboard/accounts" search={{ account: transaction.accountId }} className="font-medium text-accent-text underline-offset-2 hover:underline">
             {messages.transactions_remove_bank_manage_link({ bank })}
           </Link>
         )}
@@ -54,7 +54,7 @@ export function RemoveConfirmation({
     message = messages.transactions_remove_statement_message({ count: imported, shown: formatCount(imported), fileName })
     confirmLabel = messages.transactions_remove_statement_button({ count: formatCount(imported) })
   } else {
-    message = messages.transactions_remove_one_message({ merchant: t.merchant, amount: formatSignedMoney(t.amount), date: formatDay(t.date) })
+    message = messages.transactions_remove_one_message({ merchant: transaction.merchant, amount: formatSignedMoney(transaction.amount), date: formatDay(transaction.date) })
     if (source.kind === 'statement' && source.statement) {
       const statement = source.statement
       more = (

@@ -7,7 +7,7 @@ import { useDashboard } from '~/hooks/useDashboard'
 import * as messages from '~/paraglide/messages.js'
 
 export function NoTransactionsYet() {
-  const d = useDashboard()
+  const dashboard = useDashboard()
   const { openQuickAdd } = useQuickAdd()
   const [uploading, setUploading] = useState(false)
   return (
@@ -36,7 +36,7 @@ export function NoTransactionsYet() {
       >
         {messages.transactions_empty_body()}
       </EmptyState>
-      <StatementDialog open={uploading} dashboard={d} onClose={() => setUploading(false)} />
+      <StatementDialog open={uploading} dashboard={dashboard} onClose={() => setUploading(false)} />
     </section>
   )
 }

@@ -16,45 +16,45 @@ import type { Goal } from '~/lib/spending/schema'
 import * as messages from '~/paraglide/messages.js'
 
 /** How it counts towards a goal, or a quiet "Count towards a goal" when one could take it. */
-export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | undefined }) {
-  const d = useDashboard()
+export function GoalLine({ transaction, goal }: { transaction: DashboardTransaction; goal: Goal | undefined }) {
+  const dashboard = useDashboard()
   const { linkToGoal, unlinkFromGoal } = useSpending()
   const { notify } = useToast()
   const safely = useSafeAction()
   const [choosing, setChoosing] = useState(false)
   const [busy, setBusy] = useState(false)
   const listId = useId()
-  const goals = d.goals.map((g) => g.goal)
-  const choices = goalsToCount(t, goals, d.allTransactions)
-  const follower = followingGoal(t, goals)
+  const goals = dashboard.goals.map((row) => row.goal)
+  const choices = goalsToCount(transaction, goals, dashboard.allTransactions)
+  const follower = followingGoal(transaction, goals)
   // The other side of this move (the payment as the card saw it, say) already counts towards a goal.
-  const mirror = choices.length ? undefined : goals.map((g) => linkStatus(t, g, goals, d.allTransactions)).find((s) => !s.ok && s.reason === 'mirror')
+  const mirror = choices.length ? undefined : goals.map((item) => linkStatus(transaction, item, goals, dashboard.allTransactions)).find((status) => !status.ok && status.reason === 'mirror')
 
   async function count(target: Goal) {
     setBusy(true)
-    const ok = await safely(() => linkToGoal(t.id, target.id), messages.transactions_goal_link_error({ merchant: t.merchant, goal: target.name }))
+    const ok = await safely(() => linkToGoal(transaction.id, target.id), messages.transactions_goal_link_error({ merchant: transaction.merchant, goal: target.name }))
     setBusy(false)
     if (!ok) return
     setChoosing(false)
-    track('goal_linked', { source: t.source ?? 'bank' })
+    track('goal_linked', { source: transaction.source ?? 'bank' })
     notify({
-      message: summarizeLink(t, target.name),
-      action: { label: messages.common_undo(), onClick: () => void safely(() => unlinkFromGoal(t.id)) },
+      message: summarizeLink(transaction, target.name),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => unlinkFromGoal(transaction.id)) },
     })
   }
 
   async function stop(from: Goal) {
     setBusy(true)
-    const ok = await safely(() => unlinkFromGoal(t.id), messages.transactions_goal_unlink_error({ merchant: t.merchant }))
+    const ok = await safely(() => unlinkFromGoal(transaction.id), messages.transactions_goal_unlink_error({ merchant: transaction.merchant }))
     setBusy(false)
     if (!ok) return
     notify({
-      message: messages.transactions_toast_goal_unlinked({ merchant: t.merchant, goal: from.name }),
-      action: { label: messages.common_undo(), onClick: () => void safely(() => linkToGoal(t.id, from.id)) },
+      message: messages.transactions_toast_goal_unlinked({ merchant: transaction.merchant, goal: from.name }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => linkToGoal(transaction.id, from.id)) },
     })
   }
 
-  if (t.goalLinked && goal) {
+  if (transaction.goalLinked && goal) {
     return (
       <p className="text-sm text-foreground-secondary">
         <ParaglideMessage
@@ -97,7 +97,7 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
     )
   }
   if (mirror?.reason === 'mirror') {
-    const twin = { merchant: mirror.twin.merchant, date: formatDay(mirror.twin.date), account: accountLabel(mirror.twin.accountId, d.accounts) }
+    const twin = { merchant: mirror.twin.merchant, date: formatDay(mirror.twin.date), account: accountLabel(mirror.twin.accountId, dashboard.accounts) }
     return (
       <p className="text-sm text-foreground-secondary">
         {mirror.goal ? (
@@ -132,29 +132,29 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
       {choosing && (
         <div id={listId}>
           <p className="mt-2 text-sm text-foreground-secondary">
-            {t.amount < 0
-              ? messages.transactions_goal_explain_out({ amount: formatMoney(Math.abs(t.amount)) })
-              : messages.transactions_goal_explain_in({ amount: formatMoney(Math.abs(t.amount)) })}
+            {transaction.amount < 0
+              ? messages.transactions_goal_explain_out({ amount: formatMoney(Math.abs(transaction.amount)) })
+              : messages.transactions_goal_explain_in({ amount: formatMoney(Math.abs(transaction.amount)) })}
           </p>
           <div role="group" aria-label={messages.transactions_goal_choices_label()} className="mt-2.5 flex flex-col gap-1.5">
-            {choices.map((g) => {
-              const row = d.goals.find((r) => r.goal.id === g.id)
+            {choices.map((choice) => {
+              const row = dashboard.goals.find((candidate) => candidate.goal.id === choice.id)
               return (
                 <button
-                  key={g.id}
+                  key={choice.id}
                   type="button"
                   disabled={busy}
-                  onClick={() => void count(g)}
+                  onClick={() => void count(choice)}
                   className="flex min-h-12 w-full min-w-0 items-center gap-3 rounded-control border border-border-light bg-card px-3 py-2 text-left transition-colors hover:border-border-control hover:bg-surface disabled:opacity-60"
                 >
                   <span
                     aria-hidden="true"
-                    className={`inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink ${g.kind === 'save' ? 'bg-tint-mint' : 'bg-tint-peach'}`}
+                    className={`inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink ${choice.kind === 'save' ? 'bg-tint-mint' : 'bg-tint-peach'}`}
                   >
-                    <Icon name={g.kind === 'save' ? 'savings' : 'debt'} className="size-[50%]" />
+                    <Icon name={choice.kind === 'save' ? 'savings' : 'debt'} className="size-[50%]" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-md text-ink">{g.name}</span>
+                    <span className="block truncate text-md text-ink">{choice.name}</span>
                     {row && <span className="block truncate text-sm text-foreground-muted">{goalLeft(row)}</span>}
                   </span>
                 </button>

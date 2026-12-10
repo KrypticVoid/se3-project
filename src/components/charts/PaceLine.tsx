@@ -57,7 +57,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const liveId = useId()
   const washId = `wash-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-  const n = buckets.length
+  const bucketCount = buckets.length
   const single = lines.length === 1 ? lines[0] : undefined
   const compare = kind === 'total' && single && comparison ? comparison : null
   const many = lines.length > 1
@@ -65,10 +65,10 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const plotWidth = Math.max(0, width - MARGIN.left - MARGIN.right)
   const plotHeight = height - MARGIN.top - MARGIN.bottom
   const all = [
-    ...lines.flatMap((l) => [l.start, ...l.values, ...(l.projection?.values ?? [])]),
+    ...lines.flatMap((line) => [line.start, ...line.values, ...(line.projection?.values ?? [])]),
     ...(compare ? [compare.start ?? 0, ...compare.values] : []),
     ...(target ? [target.value] : []),
-  ].filter((v): v is number => v !== null && v !== undefined)
+  ].filter((value): value is number => value !== null && value !== undefined)
   const low = Math.min(...all, Infinity)
   const high = Math.max(...all, -Infinity)
   // A balance zooms in only once there are two points to show a change between.
@@ -76,7 +76,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const { bottom, top, ticks } = zoom ? balanceScale(low, high) : niceScale(Math.min(0, low), Math.max(1, high))
   const compactAxis = Math.max(Math.abs(top), Math.abs(bottom)) >= 1_000_000
   // The left edge is the start of the period; each step sits at its end.
-  const x = (i: number) => MARGIN.left + ((i + 1) / Math.max(n, 1)) * plotWidth
+  const x = (i: number) => MARGIN.left + ((i + 1) / Math.max(bucketCount, 1)) * plotWidth
   const y = (value: number) => MARGIN.top + plotHeight - ((value - bottom) / (top - bottom)) * plotHeight
 
   // Each unbroken run of values, from the start value at the left edge when there is one.
@@ -92,7 +92,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
     if (run.length) found.push(run)
     return found
   }
-  const pathOf = (points: Point[]) => points.map((p, k) => `${k ? 'L' : 'M'}${p.x} ${p.y}`).join('')
+  const pathOf = (points: Point[]) => points.map((point, index) => `${index ? 'L' : 'M'}${point.x} ${point.y}`).join('')
 
   const drawn = lines.map((line) => {
     const last = lastIndex(line.values)
@@ -111,30 +111,30 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const comparisonPath = compare && comparisonLast >= 0 ? runs(compare.values, compare.start ?? 0).map(pathOf).join('') : ''
   // The faint wash belongs to a lone running total that stays above zero.
   const [lone] = drawn
-  const washed = kind === 'total' && single && lone && lone.last >= 0 && [single.start, ...single.values].every((v) => v === null || v >= 0)
+  const washed = kind === 'total' && single && lone && lone.last >= 0 && [single.start, ...single.values].every((value) => value === null || value >= 0)
 
   // End labels stack upwards out of each other's way, or drop out; the grey ones give way entirely.
-  const box = (l: Label) => {
-    const w = l.text.length * 7
-    const left = l.anchor === 'end' ? l.x - w : l.anchor === 'middle' ? l.x - w / 2 : l.x
-    return { left, right: left + w, top: l.y - 12, bottom: l.y + 2 }
+  const box = (textLabel: Label) => {
+    const textWidth = textLabel.text.length * 7
+    const left = textLabel.anchor === 'end' ? textLabel.x - textWidth : textLabel.anchor === 'middle' ? textLabel.x - textWidth / 2 : textLabel.x
+    return { left, right: left + textWidth, top: textLabel.y - 12, bottom: textLabel.y + 2 }
   }
   type Box = ReturnType<typeof box>
   const clash = (a: Box, b: Box) => a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom + 2 && b.top < a.bottom + 2
   const endLabel = (key: string, i: number, value: number, tone: Label['tone']): Label => {
-    const px = x(i)
-    const anchor = px > width - 48 ? 'end' : px < MARGIN.left + 48 ? 'start' : 'middle'
-    return { key, x: px, y: y(value) - 10, text: formatMoneyWhole(value), anchor, tone }
+    const pointX = x(i)
+    const anchor = pointX > width - 48 ? 'end' : pointX < MARGIN.left + 48 ? 'start' : 'middle'
+    return { key, x: pointX, y: y(value) - 10, text: formatMoneyWhole(value), anchor, tone }
   }
   // Each line that has a value, with its latest one.
-  const live = drawn.flatMap((d) => {
-    const value = d.line.values[d.last]
-    return value === null || value === undefined ? [] : [{ ...d, value }]
+  const live = drawn.flatMap((drawnLine) => {
+    const value = drawnLine.line.values[drawnLine.last]
+    return value === null || value === undefined ? [] : [{ ...drawnLine, value }]
   })
-  const dots = live.map((d) => {
-    const cx = x(d.last)
-    const cy = y(d.value)
-    return { id: d.line.id, box: { left: cx - 7, right: cx + 7, top: cy - 7, bottom: cy + 7 } }
+  const dots = live.map((drawnLine) => {
+    const cx = x(drawnLine.last)
+    const cy = y(drawnLine.value)
+    return { id: drawnLine.line.id, box: { left: cx - 7, right: cx + 7, top: cy - 7, bottom: cy + 7 } }
   })
   const ends: Label[] = []
   // The target's own label sits at the start of its line, and the others keep clear of it.
@@ -143,14 +143,14 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
     : null
   const taken: Box[] = targetLabel ? [box(targetLabel)] : []
   // Lowest first; each label moves up until it's clear of the ones already placed.
-  for (const d of [...live].sort((a, b) => a.value - b.value)) {
-    const labelled = endLabel(d.line.id, d.last, d.value, 'line')
-    for (let blocker = taken.find((b) => clash(box(labelled), b)); blocker; blocker = taken.find((b) => clash(box(labelled), b))) {
+  for (const drawnLine of [...live].sort((a, b) => a.value - b.value)) {
+    const labelled = endLabel(drawnLine.line.id, drawnLine.last, drawnLine.value, 'line')
+    for (let blocker = taken.find((bounds) => clash(box(labelled), bounds)); blocker; blocker = taken.find((bounds) => clash(box(labelled), bounds))) {
       labelled.y = blocker.top - 4
     }
     const own = box(labelled)
     // No room, or it would sit on another line's dot: the readout and the table still have it.
-    if (own.top < 0 || dots.some((dot) => dot.id !== d.line.id && clash(own, dot.box))) continue
+    if (own.top < 0 || dots.some((dot) => dot.id !== drawnLine.line.id && clash(own, dot.box))) continue
     ends.push(labelled)
     taken.push(own)
   }
@@ -166,36 +166,36 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   }
   const compared = compare?.values[comparisonLast]
   if (compared !== null && compared !== undefined) secondary.push(endLabel('comparison', comparisonLast, compared, 'context'))
-  for (const l of secondary) {
+  for (const textLabel of secondary) {
     // One ending on the target says what its label already does.
-    if (target && l.text === formatMoneyWhole(target.value)) continue
-    const own = box(l)
-    if (own.top >= 0 && !placed.some((b) => clash(own, b))) {
-      ends.push(l)
+    if (target && textLabel.text === formatMoneyWhole(target.value)) continue
+    const own = box(textLabel)
+    if (own.top >= 0 && !placed.some((bounds) => clash(own, bounds))) {
+      ends.push(textLabel)
       placed.push(own)
     }
   }
 
-  const slot = plotWidth / Math.max(n, 1)
+  const slot = plotWidth / Math.max(bucketCount, 1)
   const labelEvery = Math.max(1, Math.ceil((labelSpacing ?? LABEL_SPACING[granularity]) / Math.max(slot, 1)))
   // Days read like a calendar (1, 8, 15, 22, 29); weeks and months as often as they fit, always the last.
   const showLabel = (i: number) =>
     granularity === 'day'
-      ? i % 7 === 0 || (i === n - 1 && (n - 1) % 7 >= 3)
-      : i === n - 1 || (i % labelEvery === 0 && n - 1 - i >= labelEvery)
+      ? i % 7 === 0 || (i === bucketCount - 1 && (bucketCount - 1) % 7 >= 3)
+      : i === bucketCount - 1 || (i % labelEvery === 0 && bucketCount - 1 - i >= labelEvery)
 
   const at = (values: (number | null)[] | undefined, i: number) => values?.[i] ?? null
   const readable = buckets
     .map((_, i) =>
-      lines.some((l) => at(l.values, i) !== null || at(l.projection?.values, i) !== null) || (compare && at(compare.values, i) !== null) ? i : -1,
+      lines.some((line) => at(line.values, i) !== null || at(line.projection?.values, i) !== null) || (compare && at(compare.values, i) !== null) ? i : -1,
     )
     .filter((i) => i >= 0)
   const activeBucket = active === null ? undefined : buckets[active]
 
   function pick(event: PointerEvent<SVGRectElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
-    const i = Math.round(((event.clientX - bounds.left) / Math.max(bounds.width, 1)) * n) - 1
-    const clamped = Math.min(n - 1, Math.max(0, i))
+    const i = Math.round(((event.clientX - bounds.left) / Math.max(bounds.width, 1)) * bucketCount) - 1
+    const clamped = Math.min(bucketCount - 1, Math.max(0, i))
     setActive(readable.includes(clamped) ? clamped : (readable.at(-1) ?? null))
   }
 
@@ -219,11 +219,11 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   // One row per line, the projection where the line hasn't got there yet, then the comparison.
   const rowsAt = (i: number) => {
     const rows: { key: string; name: string; value: number; slot?: Slot; tone: 'line' | 'projection' | 'context' }[] = []
-    for (const l of lines) {
-      const value = at(l.values, i)
-      const projected = at(l.projection?.values, i)
-      if (value !== null) rows.push({ key: l.id, name: l.name, value, slot: l.slot, tone: 'line' })
-      else if (projected !== null) rows.push({ key: `${l.id}-projection`, name: l.projection?.name ?? messages.chart_projection_name({ name: l.name }), value: projected, slot: l.slot, tone: 'projection' })
+    for (const line of lines) {
+      const value = at(line.values, i)
+      const projected = at(line.projection?.values, i)
+      if (value !== null) rows.push({ key: line.id, name: line.name, value, slot: line.slot, tone: 'line' })
+      else if (projected !== null) rows.push({ key: `${line.id}-projection`, name: line.projection?.name ?? messages.chart_projection_name({ name: line.name }), value: projected, slot: line.slot, tone: 'projection' })
     }
     const before = compare ? at(compare.values, i) : null
     if (compare && before !== null) rows.push({ key: 'comparison', name: compare.name, value: before, tone: 'context' })
@@ -231,7 +231,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   }
 
   const joinsAt = (i: number) =>
-    lines.flatMap((l) => (l.joins ?? []).filter((j) => j.index === i).map((j) => messages.chart_started_tracking({ name: j.name })))
+    lines.flatMap((line) => (line.joins ?? []).filter((join) => join.index === i).map((join) => messages.chart_started_tracking({ name: join.name })))
 
   const noteAt = (i: number) => {
     const notes: string[] = []
@@ -243,7 +243,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
         )
       } else if (kind === 'balance') {
         // Against where it stood the day before the chart, or where tracking began.
-        const firstIndex = single.values.findIndex((v) => v !== null && v !== undefined)
+        const firstIndex = single.values.findIndex((value) => value !== null && value !== undefined)
         const first = single.start ?? single.values[firstIndex] ?? null
         const change = (single.values[i] ?? 0) - (first ?? 0)
         if (first !== null && (single.start !== null || i > firstIndex)) {
@@ -258,10 +258,10 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const describe = (i: number) =>
     [
       ...(buckets[i] ? [bucketLabel(buckets[i], granularity)] : []),
-      ...rowsAt(i).map((r) => {
-        const inputs = { name: r.name, amount: formatMoneyWhole(r.value) }
-        if (kind !== 'total' || r.tone === 'projection') return messages.chart_readout_value(inputs)
-        return r.tone === 'context' ? messages.chart_readout_by_then(inputs) : messages.chart_readout_so_far(inputs)
+      ...rowsAt(i).map((row) => {
+        const inputs = { name: row.name, amount: formatMoneyWhole(row.value) }
+        if (kind !== 'total' || row.tone === 'projection') return messages.chart_readout_value(inputs)
+        return row.tone === 'context' ? messages.chart_readout_by_then(inputs) : messages.chart_readout_so_far(inputs)
       }),
       ...joinsAt(i),
     ].join('. ')
@@ -357,13 +357,13 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
               />
             )}
             {drawn.map(
-              (d) =>
-                d.projection && (
+              (drawnLine) =>
+                drawnLine.projection && (
                   <path
-                    key={`${d.line.id}-projection`}
-                    d={d.projection}
+                    key={`${drawnLine.line.id}-projection`}
+                    d={drawnLine.projection}
                     fill="none"
-                    stroke={d.color}
+                    stroke={drawnLine.color}
                     strokeOpacity={0.5}
                     strokeWidth={2}
                     strokeDasharray={PROJECTION_DASH}
@@ -373,31 +373,31 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
             )}
             {/* The first slot on top, so the line that was there first stays in front. */}
             {[...drawn].reverse().map(
-              (d) =>
-                d.path && (
+              (drawnLine) =>
+                drawnLine.path && (
                   <path
-                    key={d.line.id}
-                    d={d.path}
+                    key={drawnLine.line.id}
+                    d={drawnLine.path}
                     fill="none"
-                    stroke={d.color}
+                    stroke={drawnLine.color}
                     strokeWidth={2}
                     strokeLinejoin="round"
                     strokeLinecap="round"
-                    className={`chart-slot-${d.line.slot}`}
+                    className={`chart-slot-${drawnLine.line.slot}`}
                   />
                 ),
             )}
 
-            {drawn.flatMap((d) =>
-              (d.line.joins ?? []).map((j) => ({ j, at: d.line.values[j.index] })).map(({ j, at }) =>
+            {drawn.flatMap((drawnLine) =>
+              (drawnLine.line.joins ?? []).map((join) => ({ join, at: drawnLine.line.values[join.index] })).map(({ join, at }) =>
                 at === null || at === undefined ? null : (
                   <circle
-                    key={`${d.line.id}-join-${j.index}-${j.name}`}
-                    cx={x(j.index)}
+                    key={`${drawnLine.line.id}-join-${join.index}-${join.name}`}
+                    cx={x(join.index)}
                     cy={y(at)}
                     r={3}
                     fill="var(--color-page)"
-                    stroke={d.color}
+                    stroke={drawnLine.color}
                     strokeWidth={1.5}
                   />
                 ),
@@ -417,12 +417,12 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
             )}
 
             {(active === null
-              ? live.map((d) => ({ key: d.line.id, at: d.last, value: d.value, color: d.color }))
+              ? live.map((drawnLine) => ({ key: drawnLine.line.id, at: drawnLine.last, value: drawnLine.value, color: drawnLine.color }))
               : [...activeRows]
                   .reverse()
-                  .map((r) => ({ key: r.key, at: active, value: r.value, color: r.tone === 'context' ? CONTEXT_COLOR : SLOT_COLORS[r.slot ?? 0] }))
-            ).map((p) => (
-              <circle key={p.key} cx={x(p.at)} cy={y(p.value)} r={4} fill={p.color} stroke="var(--color-page)" strokeWidth={2} />
+                  .map((row) => ({ key: row.key, at: active, value: row.value, color: row.tone === 'context' ? CONTEXT_COLOR : SLOT_COLORS[row.slot ?? 0] }))
+            ).map((dot) => (
+              <circle key={dot.key} cx={x(dot.at)} cy={y(dot.value)} r={4} fill={dot.color} stroke="var(--color-page)" strokeWidth={2} />
             ))}
 
             {targetLabel && (
@@ -480,11 +480,11 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
           }}
         >
           <dl className="mt-1 grid grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-0.5 text-sm">
-            {activeRows.map((r) => (
-              <div key={r.key} className="contents">
-                {r.tone === 'context' ? <LineKey tone="previous" /> : <LineKey slot={r.slot} dashed={r.tone === 'projection'} />}
-                <dt className="text-foreground-secondary">{r.name}</dt>
-                <dd className={`num text-right ${r.tone === 'line' ? 'text-ink' : 'text-foreground'}`}>{formatMoneyWhole(r.value)}</dd>
+            {activeRows.map((row) => (
+              <div key={row.key} className="contents">
+                {row.tone === 'context' ? <LineKey tone="previous" /> : <LineKey slot={row.slot} dashed={row.tone === 'projection'} />}
+                <dt className="text-foreground-secondary">{row.name}</dt>
+                <dd className={`num text-right ${row.tone === 'line' ? 'text-ink' : 'text-foreground'}`}>{formatMoneyWhole(row.value)}</dd>
               </div>
             ))}
           </dl>

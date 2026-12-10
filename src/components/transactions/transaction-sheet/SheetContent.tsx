@@ -21,8 +21,8 @@ import { RemoveConfirmation } from './RemoveConfirmation'
 
 type Confirming = null | 'one' | 'statement'
 
-export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransaction; onClose: () => void; onRemoved: () => void }) {
-  const d = useDashboard()
+export function SheetContent({ transaction, onClose, onRemoved }: { transaction: DashboardTransaction; onClose: () => void; onRemoved: () => void }) {
+  const dashboard = useDashboard()
   const actions = useSpending()
   const { notify } = useToast()
   const safely = useSafeAction()
@@ -31,10 +31,10 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
   const removeRef = useRef<HTMLButtonElement>(null)
   const categoryId = useId()
 
-  const source = describeSource(t, d.accounts, d.statements)
-  const goal = t.goalId ? d.goals.find((g) => g.goal.id === t.goalId)?.goal : undefined
-  const budget = t.budgetId ? d.budgets.rows.find((b) => b.id === t.budgetId) : undefined
-  const sourceLine = source.kind === 'manual' ? `${source.label} · ${accountLabel(t.accountId, d.accounts)}` : source.label
+  const source = describeSource(transaction, dashboard.accounts, dashboard.statements)
+  const goal = transaction.goalId ? dashboard.goals.find((row) => row.goal.id === transaction.goalId)?.goal : undefined
+  const budget = transaction.budgetId ? dashboard.budgets.rows.find((row) => row.id === transaction.budgetId) : undefined
+  const sourceLine = source.kind === 'manual' ? `${source.label} · ${accountLabel(transaction.accountId, dashboard.accounts)}` : source.label
 
   // Close first: the page behind a modal dialog is inert, so focus can only move once it has gone.
   const finish = () => {
@@ -46,15 +46,15 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     setBusy(true)
     let removed: RemovedOwn | null = null
     const ok = await safely(async () => {
-      removed = await actions.removeOwnTransactions([t.id])
-    }, messages.transactions_remove_error({ merchant: t.merchant }))
+      removed = await actions.removeOwnTransactions([transaction.id])
+    }, messages.transactions_remove_error({ merchant: transaction.merchant }))
     setBusy(false)
     if (!ok || !removed) return
     const undo: RemovedOwn = removed
     track('transaction_deleted', { source: source.kind })
     finish()
     notify({
-      message: messages.transactions_toast_removed({ merchant: t.merchant, amount: formatSignedMoney(t.amount) }),
+      message: messages.transactions_toast_removed({ merchant: transaction.merchant, amount: formatSignedMoney(transaction.amount) }),
       action: { label: messages.common_undo(), onClick: () => void safely(() => actions.restoreOwnTransactions(undo)) },
     })
   }
@@ -62,8 +62,8 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
   async function hideFromBank(bank: string | null) {
     setBusy(true)
     const ok = await safely(
-      () => actions.hideTransactions([{ id: t.id, accountId: t.accountId, date: t.date }]),
-      messages.transactions_remove_error({ merchant: t.merchant }),
+      () => actions.hideTransactions([{ id: transaction.id, accountId: transaction.accountId, date: transaction.date }]),
+      messages.transactions_remove_error({ merchant: transaction.merchant }),
     )
     setBusy(false)
     if (!ok) return
@@ -72,9 +72,9 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     notify({
       message:
         bank === null
-          ? messages.transactions_toast_hidden_unknown_bank({ merchant: t.merchant })
-          : messages.transactions_toast_hidden({ merchant: t.merchant, bank }),
-      action: { label: messages.common_undo(), onClick: () => void safely(() => actions.unhideTransactions([t.id])) },
+          ? messages.transactions_toast_hidden_unknown_bank({ merchant: transaction.merchant })
+          : messages.transactions_toast_hidden({ merchant: transaction.merchant, bank }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => actions.unhideTransactions([transaction.id])) },
     })
   }
 
@@ -105,27 +105,27 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
   return (
     <>
       <DialogBody>
-        <Amount as="p" size="display" cents={t.amount} />
+        <Amount as="p" size="display" cents={transaction.amount} />
         <p className="mt-2 text-sm text-foreground-secondary">{sourceLine}</p>
-        {showDescription(t) && <p className="mt-0.5 text-sm text-foreground-muted">{t.description}</p>}
+        {showDescription(transaction) && <p className="mt-0.5 text-sm text-foreground-muted">{transaction.description}</p>}
 
         <div className="mt-7 flex flex-col gap-5">
-          {t.amount < 0 && isSpendingCategory(t.category) ? (
+          {transaction.amount < 0 && isSpendingCategory(transaction.category) ? (
             <div>
               <label htmlFor={categoryId} className="text-sm text-foreground-secondary">
                 {messages.transactions_sheet_category_label()}
               </label>
               <div className="mt-1.5">
-                <CategoryPicker transaction={t} variant="field" id={categoryId} />
+                <CategoryPicker transaction={transaction} variant="field" id={categoryId} />
               </div>
             </div>
           ) : (
             // Money in, and moves between savings and debt, aren't purchases: their category isn't a choice.
             <p className="text-sm text-foreground-secondary">
-              {messages.transactions_sheet_category_label()} <span className="ml-1 text-ink">{CATEGORY_LABELS[t.category]}</span>
+              {messages.transactions_sheet_category_label()} <span className="ml-1 text-ink">{CATEGORY_LABELS[transaction.category]}</span>
             </p>
           )}
-          <GoalLine t={t} goal={goal} />
+          <GoalLine transaction={transaction} goal={goal} />
           {budget && (
             <p className="text-sm text-foreground-secondary">
               <ParaglideMessage
@@ -141,7 +141,7 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
       <DialogFooter>
         {confirming ? (
           <RemoveConfirmation
-            t={t}
+            transaction={transaction}
             source={source}
             whole={confirming === 'statement'}
             busy={busy}

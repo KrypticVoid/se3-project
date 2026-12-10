@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, type SpendingCategory } from './categories'
 
 export type MerchantHint = {
@@ -54,7 +54,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
       category: hint.category,
       // More history with a merchant, more trust in the match.
       confidence: Math.min(0.98, match * (0.85 + Math.min(hint.count, 20) / 133)),
-      reason: m.transactions_suggestion_reason_history({ count: hint.count, merchant: hint.merchant, category: CATEGORY_LABELS[hint.category] }),
+      reason: messages.transactions_suggestion_reason_history({ count: hint.count, merchant: hint.merchant, category: CATEGORY_LABELS[hint.category] }),
       source: 'history',
     })
   }
@@ -65,7 +65,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
     offer({
       category,
       confidence: unambiguous ? 0.72 : 0.55,
-      reason: m.transactions_suggestion_reason_keyword({ category: CATEGORY_LABELS[category].toLowerCase() }),
+      reason: messages.transactions_suggestion_reason_keyword({ category: CATEGORY_LABELS[category].toLowerCase() }),
       source: 'keyword',
     })
   }

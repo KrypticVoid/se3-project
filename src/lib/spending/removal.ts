@@ -1,5 +1,5 @@
 import type { IsoDate } from '~/lib/dates'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { bankName } from './accounts'
 import type { Account, HiddenTransaction, Statement, Transaction } from './schema'
 
@@ -102,14 +102,14 @@ export function describeSource(
   accounts: Account[],
   statements: Statement[],
 ): TransactionSource {
-  if (t.source === 'manual') return { kind: 'manual', label: m.transactions_source_manual() }
+  if (t.source === 'manual') return { kind: 'manual', label: messages.transactions_source_manual() }
   if (t.source === 'statement') {
     const statement = statements.find((s) => s.id === t.statementId) ?? null
-    const label = statement ? m.transactions_source_statement({ fileName: statement.fileName }) : m.transactions_source_statement_unknown()
+    const label = statement ? messages.transactions_source_statement({ fileName: statement.fileName }) : messages.transactions_source_statement_unknown()
     return { kind: 'statement', label, statement }
   }
   const account = accounts.find((a) => a.id === t.accountId) ?? null
-  if (!account) return { kind: 'bank', label: m.transactions_source_bank_unknown(), bank: null, account: null }
+  if (!account) return { kind: 'bank', label: messages.transactions_source_bank_unknown(), bank: null, account: null }
   const bank = bankName(account.institution)
-  return { kind: 'bank', label: m.transactions_source_bank({ bank, account: `${account.name} ·· ${account.mask}` }), bank, account }
+  return { kind: 'bank', label: messages.transactions_source_bank({ bank, account: `${account.name} ·· ${account.mask}` }), bank, account }
 }

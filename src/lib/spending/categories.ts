@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** In the order pickers and budgets show them. */
 export const SPENDING_CATEGORIES = [
@@ -30,38 +30,38 @@ export const categorySchema = z.enum(CATEGORIES)
 
 // Getters, so each read gives the words in the current language.
 export const CATEGORY_LABELS: Readonly<Record<Category, string>> = {
-  get groceries() { return m.category_groceries() },
-  get dining() { return m.category_dining() },
-  get transport() { return m.category_transport() },
-  get shopping() { return m.category_shopping() },
-  get home() { return m.category_home() },
-  get bills() { return m.category_bills() },
-  get subscriptions() { return m.category_subscriptions() },
-  get health() { return m.category_health() },
-  get entertainment() { return m.category_entertainment() },
-  get travel() { return m.category_travel() },
-  get other() { return m.category_other() },
-  get income() { return m.category_income() },
-  get savings() { return m.category_savings() },
-  get debt() { return m.category_debt() },
+  get groceries() { return messages.category_groceries() },
+  get dining() { return messages.category_dining() },
+  get transport() { return messages.category_transport() },
+  get shopping() { return messages.category_shopping() },
+  get home() { return messages.category_home() },
+  get bills() { return messages.category_bills() },
+  get subscriptions() { return messages.category_subscriptions() },
+  get health() { return messages.category_health() },
+  get entertainment() { return messages.category_entertainment() },
+  get travel() { return messages.category_travel() },
+  get other() { return messages.category_other() },
+  get income() { return messages.category_income() },
+  get savings() { return messages.category_savings() },
+  get debt() { return messages.category_debt() },
 }
 
 /** Short names for tight spots like the category chips in the add dialog. */
 export const CATEGORY_SHORT_LABELS: Readonly<Record<Category, string>> = {
-  get groceries() { return m.category_groceries() },
-  get dining() { return m.category_dining() },
-  get transport() { return m.category_transport() },
-  get shopping() { return m.category_shopping() },
-  get home() { return m.category_home_short() },
-  get bills() { return m.category_bills_short() },
-  get subscriptions() { return m.category_subscriptions() },
-  get health() { return m.category_health_short() },
-  get entertainment() { return m.category_entertainment_short() },
-  get travel() { return m.category_travel() },
-  get other() { return m.category_other() },
-  get income() { return m.category_income() },
-  get savings() { return m.category_savings() },
-  get debt() { return m.category_debt() },
+  get groceries() { return messages.category_groceries() },
+  get dining() { return messages.category_dining() },
+  get transport() { return messages.category_transport() },
+  get shopping() { return messages.category_shopping() },
+  get home() { return messages.category_home_short() },
+  get bills() { return messages.category_bills_short() },
+  get subscriptions() { return messages.category_subscriptions() },
+  get health() { return messages.category_health_short() },
+  get entertainment() { return messages.category_entertainment_short() },
+  get travel() { return messages.category_travel() },
+  get other() { return messages.category_other() },
+  get income() { return messages.category_income() },
+  get savings() { return messages.category_savings() },
+  get debt() { return messages.category_debt() },
 }
 
 /** The soft pastel families behind category chips (tokens in app.css); neutral is the plain surface. */

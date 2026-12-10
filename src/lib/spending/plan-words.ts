@@ -12,7 +12,7 @@ import {
   type IsoDate,
 } from '~/lib/dates'
 import { formatMoney, formatMoneyWholeOrCents, roundCents, roundDownCents } from '~/lib/money'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { BudgetRow, Dashboard, GoalRow } from './insights'
 
 /** Only "over" and "warn" are coloured; everything else reads quietly. */
@@ -39,8 +39,8 @@ const sentences = (...parts: (string | null)[]) => parts.filter(Boolean).join(' 
 export function listNames(names: string[]) {
   const [first = '', second = ''] = names
   if (names.length <= 1) return first
-  if (names.length === 2) return m.plan_list_two({ first, second })
-  return m.plan_list_more({ first, second, count: names.length - 2 })
+  if (names.length === 2) return messages.plan_list_two({ first, second })
+  return messages.plan_list_more({ first, second, count: names.length - 2 })
 }
 
 /* ---------------------------------------------------------------- budgets */
@@ -50,31 +50,31 @@ function perDayLine(row: BudgetRow) {
   const days = row.daysLeft + 1
   if (days <= 1) {
     return row.budget.period.kind === 'monthly'
-      ? m.plan_budget_line_today_month_end({ month: formatMonthName(monthKey(row.window.to)) })
-      : m.plan_budget_line_today_last_day()
+      ? messages.plan_budget_line_today_month_end({ month: formatMonthName(monthKey(row.window.to)) })
+      : messages.plan_budget_line_today_last_day()
   }
-  return m.plan_budget_line_per_day({ amount: perDay(row.perDay ?? 0), count: days })
+  return messages.plan_budget_line_per_day({ amount: perDay(row.perDay ?? 0), count: days })
 }
 
 /** "R 4 764,32 of R 4 900,00 spent.": to the cent, like a bank. */
-export const budgetAmounts = (row: BudgetRow) => m.plan_budget_amounts({ spent: formatMoney(row.spent), limit: formatMoney(row.limit) })
+export const budgetAmounts = (row: BudgetRow) => messages.plan_budget_amounts({ spent: formatMoney(row.spent), limit: formatMoney(row.limit) })
 
 /** First match wins: not started, over, ended, heading over, tight, regular only, untouched, fine. */
 export function budgetWords(row: BudgetRow): Words {
-  const left = m.plan_budget_left({ amount: money(Math.max(0, row.remaining)) })
+  const left = messages.plan_budget_left({ amount: money(Math.max(0, row.remaining)) })
   const monthly = row.budget.period.kind === 'monthly'
 
   if (row.phase === 'upcoming') {
     const each = row.limit / Math.max(1, row.windowDays)
     const from = formatDay(row.window.from)
     return {
-      word: m.plan_budget_word_starts({ date: from }),
+      word: messages.plan_budget_word_starts({ date: from }),
       tone: 'quiet',
-      hero: m.plan_budget_hero_to_spend({ amount: money(row.limit) }),
+      hero: messages.plan_budget_hero_to_spend({ amount: money(row.limit) }),
       line:
         row.windowDays > 1
-          ? m.plan_budget_line_upcoming({ count: row.windowDays, date: from, amount: perDay(each) })
-          : m.plan_budget_line_upcoming_one_day({ date: from }),
+          ? messages.plan_budget_line_upcoming({ count: row.windowDays, date: from, amount: perDay(each) })
+          : messages.plan_budget_line_upcoming_one_day({ date: from }),
     }
   }
 
@@ -82,63 +82,63 @@ export function budgetWords(row: BudgetRow): Words {
     const difference = money(Math.abs(row.remaining))
     const verdict =
       row.remaining > 0
-        ? m.plan_budget_under({ amount: difference })
+        ? messages.plan_budget_under({ amount: difference })
         : row.remaining < 0
-          ? m.plan_budget_over({ amount: difference })
-          : m.plan_budget_on_budget()
-    return { word: verdict, tone: 'quiet', hero: verdict, line: m.plan_budget_line_ended({ date: formatDayYear(row.window.to) }) }
+          ? messages.plan_budget_over({ amount: difference })
+          : messages.plan_budget_on_budget()
+    return { word: verdict, tone: 'quiet', hero: verdict, line: messages.plan_budget_line_ended({ date: formatDayYear(row.window.to) }) }
   }
 
   if (row.status === 'over') {
-    const over = m.plan_budget_over({ amount: money(row.spent - row.limit) })
+    const over = messages.plan_budget_over({ amount: money(row.spent - row.limit) })
     return {
       word: over,
       tone: 'over',
       hero: over,
       // Where it goes from here, calmly: a fresh month, or how long the stretch still runs.
       line: monthly
-        ? m.plan_budget_line_afresh({ date: formatDay(addDays(row.window.to, 1)) })
+        ? messages.plan_budget_line_afresh({ date: formatDay(addDays(row.window.to, 1)) })
         : row.daysLeft > 0
-          ? m.plan_budget_line_runs_until({ date: formatDay(row.window.to) })
-          : m.plan_budget_line_today_last(),
+          ? messages.plan_budget_line_runs_until({ date: formatDay(row.window.to) })
+          : messages.plan_budget_line_today_last(),
     }
   }
 
   if (row.status === 'near' && row.projected > row.limit) {
     return {
-      word: m.plan_budget_word_heading_over(),
+      word: messages.plan_budget_word_heading_over(),
       tone: 'warn',
       hero: left,
-      line: m.plan_budget_line_heading_over({ amount: money(row.projected), date: formatDay(row.window.to) }),
+      line: messages.plan_budget_line_heading_over({ amount: money(row.projected), date: formatDay(row.window.to) }),
     }
   }
 
   if (row.status === 'near') {
-    return { word: m.plan_budget_word_tight(), tone: 'warn', hero: left, line: perDayLine(row) }
+    return { word: messages.plan_budget_word_tight(), tone: 'warn', hero: left, line: perDayLine(row) }
   }
 
   // Only regular payments so far (rent, a subscription): nothing more is likely this month.
   if (monthly && row.spent > 0 && row.fixed === row.spent) {
     return {
-      word: m.plan_budget_paid_for_month(),
+      word: messages.plan_budget_paid_for_month(),
       tone: 'quiet',
-      hero: m.plan_budget_paid_for_month(),
-      line: m.plan_budget_line_paid({ amount: money(row.fixed) }),
+      hero: messages.plan_budget_paid_for_month(),
+      line: messages.plan_budget_line_paid({ amount: money(row.fixed) }),
     }
   }
 
   if (row.spent === 0) {
     const days = row.daysLeft + 1
     return {
-      word: m.plan_budget_word_untouched(),
+      word: messages.plan_budget_word_untouched(),
       tone: 'quiet',
       hero: left,
       line:
         days > 1
-          ? m.plan_budget_line_untouched({ amount: perDay(row.perDay ?? 0), count: days })
+          ? messages.plan_budget_line_untouched({ amount: perDay(row.perDay ?? 0), count: days })
           : monthly
-            ? m.plan_budget_line_untouched_month_end({ month: formatMonthName(monthKey(row.window.to)) })
-            : m.plan_budget_line_untouched_last_day(),
+            ? messages.plan_budget_line_untouched_month_end({ month: formatMonthName(monthKey(row.window.to)) })
+            : messages.plan_budget_line_untouched_last_day(),
     }
   }
 
@@ -149,18 +149,18 @@ export function budgetWords(row: BudgetRow): Words {
 export function budgetPeriod(row: BudgetRow) {
   const from = formatDay(row.window.from)
   const to = formatDayYear(row.window.to)
-  if (row.phase !== 'active') return m.plan_budget_period_dates({ from, to })
+  if (row.phase !== 'active') return messages.plan_budget_period_dates({ from, to })
   const count = row.daysLeft + 1
   if (row.budget.period.kind === 'monthly') {
     const month = formatMonthName(monthKey(row.window.from))
-    return row.daysLeft === 0 ? m.plan_budget_period_month_last_day({ month }) : m.plan_budget_period_month_days_left({ month, count })
+    return row.daysLeft === 0 ? messages.plan_budget_period_month_last_day({ month }) : messages.plan_budget_period_month_days_left({ month, count })
   }
-  return row.daysLeft === 0 ? m.plan_budget_period_dates_last_day({ from, to }) : m.plan_budget_period_dates_days_left({ from, to, count })
+  return row.daysLeft === 0 ? messages.plan_budget_period_dates_last_day({ from, to }) : messages.plan_budget_period_dates_days_left({ from, to, count })
 }
 
 /** "Mostly at Takealot and Woolworths". */
 export function budgetPlaces(row: BudgetRow) {
-  return row.topMerchants.length ? m.plan_budget_places({ names: listNames(row.topMerchants.map((top) => top.merchant)) }) : null
+  return row.topMerchants.length ? messages.plan_budget_places({ names: listNames(row.topMerchants.map((top) => top.merchant)) }) : null
 }
 
 /** The month's budgets as one sentence, with at most one quieter line under it. */
@@ -173,7 +173,7 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   const monthTotal = Object.values(b.monthSpent).reduce((total, v) => total + v, 0)
 
   if (d.empty && b.rows.length === 0) {
-    return { text: m.plan_budgets_verdict_empty(), note: null }
+    return { text: messages.plan_budgets_verdict_empty(), note: null }
   }
 
   const active = b.rows.filter((r) => r.phase === 'active')
@@ -187,17 +187,17 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   if (counted.length === 0) {
     if (b.rows.length === 0) {
       return monthTotal > 0
-        ? { text: m.plan_budgets_verdict_none_set({ month, amount: money(monthTotal) }), note: null }
-        : { text: m.plan_budgets_verdict_nothing_spent({ month }), note: null }
+        ? { text: messages.plan_budgets_verdict_none_set({ month, amount: money(monthTotal) }), note: null }
+        : { text: messages.plan_budgets_verdict_nothing_spent({ month }), note: null }
     }
     // Only budgets outside the monthly categories (a trip, Date nights): say how they're doing instead.
     const over = active.filter((r) => r.status === 'over')
     const heading = active.filter((r) => r.status === 'near')
-    if (over.length) return { text: m.plan_budgets_verdict_others_over({ count: over.length, names: listNames(over.map((r) => r.name)) }), note: null }
+    if (over.length) return { text: messages.plan_budgets_verdict_others_over({ count: over.length, names: listNames(over.map((r) => r.name)) }), note: null }
     if (heading.length) {
-      return { text: m.plan_budgets_verdict_others_close({ count: heading.length, names: listNames(heading.map((r) => r.name)) }), note: null }
+      return { text: messages.plan_budgets_verdict_others_close({ count: heading.length, names: listNames(heading.map((r) => r.name)) }), note: null }
     }
-    return { text: active.length ? m.plan_budgets_verdict_on_track() : m.plan_budgets_verdict_none_running(), note: null }
+    return { text: active.length ? messages.plan_budgets_verdict_on_track() : messages.plan_budgets_verdict_none_running(), note: null }
   }
 
   const limit = counted.reduce((total, r) => total + r.limit, 0)
@@ -209,12 +209,12 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
     const [first = '', second = ''] = over.map((r) => r.name)
     const text =
       over.length === 0
-        ? m.plan_budgets_verdict_over({ amount })
+        ? messages.plan_budgets_verdict_over({ amount })
         : over.length === 1
-          ? m.plan_budgets_verdict_over_one({ amount, name: first })
+          ? messages.plan_budgets_verdict_over_one({ amount, name: first })
           : over.length === 2
-            ? m.plan_budgets_verdict_over_two({ amount, first, second })
-            : m.plan_budgets_verdict_over_most({ amount, first, second })
+            ? messages.plan_budgets_verdict_over_two({ amount, first, second })
+            : messages.plan_budgets_verdict_over_most({ amount, first, second })
     return { text, note: null }
   }
 
@@ -222,8 +222,8 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   const daysLeft = b.daysInMonth - b.day
   const text =
     daysLeft === 0
-      ? m.plan_budgets_verdict_left_today({ amount: left, month })
-      : m.plan_budgets_verdict_left({ amount: left, perDay: perDay((limit - spent) / (daysLeft + 1)), count: daysLeft + 1 })
+      ? messages.plan_budgets_verdict_left_today({ amount: left, month })
+      : messages.plan_budgets_verdict_left({ amount: left, perDay: perDay((limit - spent) / (daysLeft + 1)), count: daysLeft + 1 })
 
   // One quieter line: what's already over, else what's heading that way, else spending with no budget.
   const allOver = active.filter((r) => r.status === 'over')
@@ -235,12 +235,12 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   const [onlyOver] = allOver
   const note = allOver.length
     ? onlyOver && allOver.length === 1
-      ? m.plan_budgets_note_one_over({ name: onlyOver.name, amount: money(onlyOver.spent - onlyOver.limit) })
-      : m.plan_budgets_note_many_over({ names: listNames(allOver.map((r) => r.name)) })
+      ? messages.plan_budgets_note_one_over({ name: onlyOver.name, amount: money(onlyOver.spent - onlyOver.limit) })
+      : messages.plan_budgets_note_many_over({ names: listNames(allOver.map((r) => r.name)) })
     : heading.length
-      ? m.plan_budgets_note_heading_over({ names: listNames(heading.map((r) => r.name)) })
+      ? messages.plan_budgets_note_heading_over({ names: listNames(heading.map((r) => r.name)) })
       : unbudgeted > 0
-        ? m.plan_budgets_note_unbudgeted({ amount: money(unbudgeted), month })
+        ? messages.plan_budgets_note_unbudgeted({ amount: money(unbudgeted), month })
         : null
   return { text, note }
 }
@@ -259,16 +259,16 @@ const monthsApart = (from: IsoDate, to: IsoDate) =>
 /** "R 22 000 to go", "R 14 000 still owed", "R 30 000 saved", "Paid off". */
 export function goalHero(row: GoalRow) {
   const saving = row.goal.kind === 'save'
-  if (row.remaining <= 0) return saving ? m.plan_goal_hero_saved({ amount: money(row.current) }) : m.plan_goal_hero_paid_off()
-  return saving ? m.plan_goal_hero_to_go({ amount: money(row.remaining) }) : m.plan_goal_hero_owed({ amount: money(row.current) })
+  if (row.remaining <= 0) return saving ? messages.plan_goal_hero_saved({ amount: money(row.current) }) : messages.plan_goal_hero_paid_off()
+  return saving ? messages.plan_goal_hero_to_go({ amount: money(row.remaining) }) : messages.plan_goal_hero_owed({ amount: money(row.current) })
 }
 
 /** "R 8 000,00 of R 30 000,00 saved.": to the cent, like a bank. */
 export function goalAmounts(row: GoalRow) {
   const target = formatMoney(row.goal.target)
   return row.goal.kind === 'save'
-    ? m.plan_goal_amounts_saved({ amount: formatMoney(row.current), target })
-    : m.plan_goal_amounts_paid_off({ amount: formatMoney(Math.max(0, row.goal.target - row.current)), target })
+    ? messages.plan_goal_amounts_saved({ amount: formatMoney(row.current), target })
+    : messages.plan_goal_amounts_paid_off({ amount: formatMoney(Math.max(0, row.goal.target - row.current)), target })
 }
 
 /** Reached, early, on time, late at this pace, past its date, just started or not moving. */
@@ -280,74 +280,74 @@ export function goalWords(row: GoalRow, asOf: IsoDate): Words {
   if (row.remaining <= 0) {
     const on = row.reachedOn ? formatDayYear(row.reachedOn) : null
     return {
-      word: saving ? m.plan_goal_word_reached() : m.plan_goal_word_paid_off(),
+      word: saving ? messages.plan_goal_word_reached() : messages.plan_goal_word_paid_off(),
       tone: 'quiet',
       hero,
-      line: on ? (saving ? m.plan_goal_line_reached_on({ date: on }) : m.plan_goal_line_paid_off_on({ date: on })) : m.plan_goal_line_done(),
+      line: on ? (saving ? messages.plan_goal_line_reached_on({ date: on }) : messages.plan_goal_line_paid_off_on({ date: on })) : messages.plan_goal_line_done(),
     }
   }
 
   const due = goal.dueDate ?? null
-  const needs = due && row.monthlyNeeded !== null ? m.plan_goal_line_needs({ date: monthBeside(due, asOf), amount: money(row.monthlyNeeded) }) : null
+  const needs = due && row.monthlyNeeded !== null ? messages.plan_goal_line_needs({ date: monthBeside(due, asOf), amount: money(row.monthlyNeeded) }) : null
   /** "About R 2 000 a month lately, ready around Mar 2027." */
   const around = (pace: number, date: IsoDate) => {
     const inputs = { pace: money(pace), date: monthYear(date) }
-    return saving ? m.plan_goal_line_around_save(inputs) : m.plan_goal_line_around_debt(inputs)
+    return saving ? messages.plan_goal_line_around_save(inputs) : messages.plan_goal_line_around_debt(inputs)
   }
   const projected = row.projectedDate
 
   if (due && asOf > due) {
     const lately = projected && row.pace !== null && row.pace > 0 ? around(row.pace, projected) : null
-    return { word: m.plan_goal_word_past_due(), tone: 'warn', hero, line: sentences(m.plan_goal_line_was_due({ date: monthYear(due) }), lately) }
+    return { word: messages.plan_goal_word_past_due(), tone: 'warn', hero, line: sentences(messages.plan_goal_line_was_due({ date: monthYear(due) }), lately) }
   }
 
   if (row.pace === null) {
-    return { word: m.plan_goal_word_just_started(), tone: 'quiet', hero, line: needs ?? m.plan_goal_line_just_started() }
+    return { word: messages.plan_goal_word_just_started(), tone: 'quiet', hero, line: needs ?? messages.plan_goal_line_just_started() }
   }
 
   if (row.pace <= 0) {
     const still =
       row.pace < 0
         ? saving
-          ? m.plan_goal_line_save_fell()
-          : m.plan_goal_line_debt_grew()
+          ? messages.plan_goal_line_save_fell()
+          : messages.plan_goal_line_debt_grew()
         : saving
-          ? m.plan_goal_line_save_idle()
-          : m.plan_goal_line_debt_idle()
-    return { word: m.plan_goal_word_not_moving(), tone: 'quiet', hero, line: sentences(still, needs) }
+          ? messages.plan_goal_line_save_idle()
+          : messages.plan_goal_line_debt_idle()
+    return { word: messages.plan_goal_word_not_moving(), tone: 'quiet', hero, line: sentences(still, needs) }
   }
 
   if (!projected) {
     // Moving, but more than ten years out at this pace.
-    const away = m.plan_goal_line_years_away({ pace: money(row.pace) })
+    const away = messages.plan_goal_line_years_away({ pace: money(row.pace) })
     return due
-      ? { word: m.plan_goal_word_late(), tone: 'warn', hero, line: sentences(away, needs) }
-      : { word: m.plan_goal_word_years_away(), tone: 'quiet', hero, line: away }
+      ? { word: messages.plan_goal_word_late(), tone: 'warn', hero, line: sentences(away, needs) }
+      : { word: messages.plan_goal_word_years_away(), tone: 'quiet', hero, line: away }
   }
 
   if (!due) {
-    return { word: m.plan_goal_word_around({ date: monthYear(projected) }), tone: 'quiet', hero, line: around(row.pace, projected) }
+    return { word: messages.plan_goal_word_around({ date: monthYear(projected) }), tone: 'quiet', hero, line: around(row.pace, projected) }
   }
 
   const ahead = monthsApart(projected, due)
   const ready = { pace: money(row.pace), date: monthYear(projected) }
   if (projected <= due && ahead >= 1) {
     const inputs = { ...ready, count: ahead, due: monthBeside(due, projected) }
-    const line = saving ? m.plan_goal_line_early_save(inputs) : m.plan_goal_line_early_debt(inputs)
-    return { word: m.plan_goal_word_early(), tone: 'quiet', hero, line }
+    const line = saving ? messages.plan_goal_line_early_save(inputs) : messages.plan_goal_line_early_debt(inputs)
+    return { word: messages.plan_goal_word_early(), tone: 'quiet', hero, line }
   }
   if (projected <= due || ahead === 0) {
-    const line = saving ? m.plan_goal_line_on_time_save(ready) : m.plan_goal_line_on_time_debt(ready)
-    return { word: m.plan_goal_word_on_time(), tone: 'quiet', hero, line }
+    const line = saving ? messages.plan_goal_line_on_time_save(ready) : messages.plan_goal_line_on_time_debt(ready)
+    return { word: messages.plan_goal_word_on_time(), tone: 'quiet', hero, line }
   }
-  return { word: m.plan_goal_word_late(), tone: 'warn', hero, line: sentences(around(row.pace, projected), needs) }
+  return { word: messages.plan_goal_word_late(), tone: 'warn', hero, line: sentences(around(row.pace, projected), needs) }
 }
 
 /** The goals tab's verdict: what's still to save and still owed, and which goal runs late. */
 export function goalSentence(goals: GoalRow[], asOf: IsoDate): Sentence {
-  if (goals.length === 0) return { text: m.plan_goals_verdict_empty(), note: null }
+  if (goals.length === 0) return { text: messages.plan_goals_verdict_empty(), note: null }
   const open = goals.filter((g) => g.remaining > 0)
-  if (open.length === 0) return { text: m.plan_goals_verdict_all_reached(), note: null }
+  if (open.length === 0) return { text: messages.plan_goals_verdict_all_reached(), note: null }
 
   const saving = open.filter((g) => g.goal.kind === 'save')
   const owing = open.filter((g) => g.goal.kind === 'debt')
@@ -359,28 +359,28 @@ export function goalSentence(goals: GoalRow[], asOf: IsoDate): Sentence {
   const debtName = oneDebt && owing.length === 1 ? oneDebt.goal.name : null
   let text: string
   if (saving.length && owing.length) {
-    if (saveName !== null && debtName !== null) text = m.plan_goals_verdict_both({ toSave, saveName, owed, debtName })
-    else if (saveName !== null) text = m.plan_goals_verdict_both_debts({ toSave, saveName, owed, debts: owing.length })
-    else if (debtName !== null) text = m.plan_goals_verdict_both_goals({ toSave, goals: saving.length, owed, debtName })
-    else text = m.plan_goals_verdict_both_counts({ toSave, goals: saving.length, owed, debts: owing.length })
+    if (saveName !== null && debtName !== null) text = messages.plan_goals_verdict_both({ toSave, saveName, owed, debtName })
+    else if (saveName !== null) text = messages.plan_goals_verdict_both_debts({ toSave, saveName, owed, debts: owing.length })
+    else if (debtName !== null) text = messages.plan_goals_verdict_both_goals({ toSave, goals: saving.length, owed, debtName })
+    else text = messages.plan_goals_verdict_both_counts({ toSave, goals: saving.length, owed, debts: owing.length })
   } else if (saving.length) {
     text =
       saveName !== null
-        ? m.plan_goals_verdict_save_one({ amount: toSave, name: saveName })
-        : m.plan_goals_verdict_save_many({ amount: toSave, count: saving.length })
+        ? messages.plan_goals_verdict_save_one({ amount: toSave, name: saveName })
+        : messages.plan_goals_verdict_save_many({ amount: toSave, count: saving.length })
   } else {
     text =
       debtName !== null
-        ? m.plan_goals_verdict_owe_one({ amount: owed, name: debtName })
-        : m.plan_goals_verdict_owe_many({ amount: owed, count: owing.length })
+        ? messages.plan_goals_verdict_owe_one({ amount: owed, name: debtName })
+        : messages.plan_goals_verdict_owe_many({ amount: owed, count: owing.length })
   }
 
   const late = open.filter((g) => goalWords(g, asOf).tone === 'warn').map((g) => g.goal.name)
-  const early = open.filter((g) => goalWords(g, asOf).word === m.plan_goal_word_early()).map((g) => g.goal.name)
+  const early = open.filter((g) => goalWords(g, asOf).word === messages.plan_goal_word_early()).map((g) => g.goal.name)
   const note = late.length
-    ? m.plan_goals_note_late({ count: late.length, names: listNames(late) })
+    ? messages.plan_goals_note_late({ count: late.length, names: listNames(late) })
     : early.length
-      ? m.plan_goals_note_early({ count: early.length, names: listNames(early) })
+      ? messages.plan_goals_note_early({ count: early.length, names: listNames(early) })
       : null
   return { text, note }
 }
@@ -403,10 +403,10 @@ export function budgetGroups(rows: BudgetRow[]): PlanGroup<BudgetRow>[] {
     .sort((a, b) => a.window.from.localeCompare(b.window.from))
   const done = rows.filter((r) => r.phase === 'ended').sort((a, b) => b.window.to.localeCompare(a.window.to))
   return [
-    { id: 'look' as const, label: m.plan_budgets_group_look(), rows: look, folded: false },
-    { id: 'track' as const, label: m.plan_budgets_group_track(), rows: track, folded: false },
-    { id: 'dated' as const, label: m.plan_budgets_group_dated(), rows: dated, folded: false },
-    { id: 'done' as const, label: m.plan_group_finished(), rows: done, folded: true },
+    { id: 'look' as const, label: messages.plan_budgets_group_look(), rows: look, folded: false },
+    { id: 'track' as const, label: messages.plan_budgets_group_track(), rows: track, folded: false },
+    { id: 'dated' as const, label: messages.plan_budgets_group_dated(), rows: dated, folded: false },
+    { id: 'done' as const, label: messages.plan_group_finished(), rows: done, folded: true },
   ].filter((g) => g.rows.length > 0)
 }
 
@@ -419,9 +419,9 @@ export function goalGroups(rows: GoalRow[], asOf: IsoDate): PlanGroup<GoalRow>[]
   const paying = open.filter((g) => g.goal.kind === 'debt').sort((a, b) => late(a) - late(b))
   const done = rows.filter((g) => g.remaining <= 0).sort((a, b) => (b.reachedOn ?? '').localeCompare(a.reachedOn ?? ''))
   return [
-    { id: 'saving' as const, label: m.plan_goals_group_saving(), rows: saving, folded: false },
-    { id: 'paying' as const, label: m.plan_goals_group_paying(), rows: paying, folded: false },
-    { id: 'done' as const, label: m.plan_group_finished(), rows: done, folded: true },
+    { id: 'saving' as const, label: messages.plan_goals_group_saving(), rows: saving, folded: false },
+    { id: 'paying' as const, label: messages.plan_goals_group_paying(), rows: paying, folded: false },
+    { id: 'done' as const, label: messages.plan_group_finished(), rows: done, folded: true },
   ].filter((g) => g.rows.length > 0)
 }
 

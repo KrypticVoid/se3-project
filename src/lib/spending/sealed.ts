@@ -1,13 +1,13 @@
 import type { z } from 'zod'
 import { open, seal, VaultError } from '~/lib/crypto/envelope'
 import { vaultKey } from '~/lib/keyring'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { Envelope, SettingName } from './schema'
 
 /** The device copy won't open with this account's key (or was tampered with). */
 export class VaultUnreadableError extends Error {
   constructor() {
-    super(m.error_vault_unreadable())
+    super(messages.error_vault_unreadable())
     this.name = 'VaultUnreadableError'
   }
 }

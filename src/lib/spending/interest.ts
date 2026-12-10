@@ -1,6 +1,6 @@
 import { addMonths, daysBetween, type IsoDate } from '~/lib/dates'
 import { roundCents } from '~/lib/money'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 // Monthly interest on what's still owed; cards and loans differ by a few rand, hence "about".
 
@@ -18,8 +18,8 @@ export const formatRate = (percent: number) => `${Number(percent.toFixed(2))}%`
 export function monthsText(months: number): string {
   const years = Math.floor(months / 12)
   const rest = months % 12
-  if (!years) return m.plan_interest_months({ count: months })
-  return rest ? m.plan_interest_years_months({ years, months: rest }) : m.plan_interest_years({ count: years })
+  if (!years) return messages.plan_interest_months({ count: months })
+  return rest ? messages.plan_interest_years_months({ years, months: rest }) : messages.plan_interest_years({ count: years })
 }
 
 /** What the debt adds in interest in a month. */

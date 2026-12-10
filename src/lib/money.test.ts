@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  CURRENCY_SIGN,
   MINUS,
   formatMoney,
   formatMoneyCompact,
@@ -222,6 +223,10 @@ describe('formatting', () => {
     assert.equal(plain(formatMoney(-0.4)), 'R 0,00')
     assert.equal(plain(formatMoney(1234.5)), 'R 12,35')
     assert.equal(plain(formatMoney(-1234.5)), `${MINUS}R 12,35`)
+  })
+  it('takes the currency sign from the locale, the same one the amounts show', () => {
+    assert.equal(CURRENCY_SIGN, 'R')
+    assert.ok(formatMoney(100).startsWith(CURRENCY_SIGN))
   })
   it('uses non-breaking spaces so an amount never wraps', () => {
     assert.ok(!formatMoney(123456).includes(' '))

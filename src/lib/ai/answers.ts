@@ -20,35 +20,35 @@ const percent = (ratio: number | null) => (ratio === null ? null : Math.round(ra
 const label = (category: Category) => CATEGORY_LABELS[category]
 
 function compared(delta: Delta, money = true) {
-  const value = (n: number) => (money ? rand(n) : n)
+  const value = (amount: number) => (money ? rand(amount) : amount)
   return { now: value(delta.current), before: delta.previous === null ? null : value(delta.previous), changePercent: percent(delta.change) }
 }
 
-export function spendingSummary(d: Dashboard) {
+export function spendingSummary(dashboard: Dashboard) {
   return {
-    period: PERIOD_OPTIONS.find((p) => p.id === d.period)?.label ?? d.period,
-    dates: { from: d.window.range.from, to: d.window.range.to },
-    comparedWith: d.comparable ? d.window.previousLabel : 'nothing (not enough history on this device)',
-    today: d.asOf,
+    period: PERIOD_OPTIONS.find((option) => option.id === dashboard.period)?.label ?? dashboard.period,
+    dates: { from: dashboard.window.range.from, to: dashboard.window.range.to },
+    comparedWith: dashboard.comparable ? dashboard.window.previousLabel : 'nothing (not enough history on this device)',
+    today: dashboard.asOf,
     totals: {
-      spent: compared(d.totals.spent),
-      income: compared(d.totals.income),
-      dailyAverage: compared(d.totals.dailyAverage),
-      purchases: compared(d.totals.purchases, false),
+      spent: compared(dashboard.totals.spent),
+      income: compared(dashboard.totals.income),
+      dailyAverage: compared(dashboard.totals.dailyAverage),
+      purchases: compared(dashboard.totals.purchases, false),
     },
-    categories: d.categories
-      .filter((c) => c.spent > 0)
-      .map((c) => ({
-        category: label(c.category),
-        spent: rand(c.spent),
-        sharePercent: percent(c.share),
-        before: c.previous === null ? null : rand(c.previous),
-        changePercent: percent(c.change),
-        purchases: c.count,
+    categories: dashboard.categories
+      .filter((categoryRow) => categoryRow.spent > 0)
+      .map((categoryRow) => ({
+        category: label(categoryRow.category),
+        spent: rand(categoryRow.spent),
+        sharePercent: percent(categoryRow.share),
+        before: categoryRow.previous === null ? null : rand(categoryRow.previous),
+        changePercent: percent(categoryRow.change),
+        purchases: categoryRow.count,
       })),
-    topMerchants: d.merchants.slice(0, 10).map((m) => ({ merchant: m.merchant, category: label(m.category), spent: rand(m.spent), purchases: m.count })),
-    notesShownInTheApp: d.insights.map((i) => ({ tone: i.tone, title: i.title, detail: i.body })),
-    lastTwelveMonths: d.trend.map((t) => ({ month: t.label, spent: rand(t.spent), ...(t.partial ? { monthSoFar: true } : {}) })),
+    topMerchants: dashboard.merchants.slice(0, 10).map((merchantRow) => ({ merchant: merchantRow.merchant, category: label(merchantRow.category), spent: rand(merchantRow.spent), purchases: merchantRow.count })),
+    notesShownInTheApp: dashboard.insights.map((insight) => ({ tone: insight.tone, title: insight.title, detail: insight.body })),
+    lastTwelveMonths: dashboard.trend.map((point) => ({ month: point.label, spent: rand(point.spent), ...(point.partial ? { monthSoFar: true } : {}) })),
   }
 }
 
@@ -56,97 +56,97 @@ const BUDGET_STATUS: Record<BudgetStatus, string> = { ok: 'on track', near: 'clo
 const GOAL_STATUS: Record<GoalStatus, string> = { done: 'reached', 'on-track': 'on track', behind: 'behind', open: 'no due date' }
 
 /** In Budgets & goals' words ("Mar 2027", or more than ten years away); null when done or stalled. */
-function around(g: GoalRow): string | null {
-  if (g.projectedDate) return formatMonthYearShort(monthKey(g.projectedDate))
-  return g.remaining > 0 && g.pace !== null && g.pace > 0 ? 'more than ten years away' : null
+function around(goal: GoalRow): string | null {
+  if (goal.projectedDate) return formatMonthYearShort(monthKey(goal.projectedDate))
+  return goal.remaining > 0 && goal.pace !== null && goal.pace > 0 ? 'more than ten years away' : null
 }
 
-export function budgetsAndGoals(d: Dashboard) {
-  const b = d.budgets
+export function budgetsAndGoals(dashboard: Dashboard) {
+  const budgets = dashboard.budgets
   return {
-    today: d.asOf,
-    dayOfMonth: `${b.day} of ${b.daysInMonth}`,
-    budgets: b.rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      category: r.category ? label(r.category) : null,
-      period: r.periodLabel,
-      phase: r.phase,
-      limit: rand(r.limit),
-      spent: rand(r.spent),
-      left: rand(r.remaining),
-      projectedByTheEnd: rand(r.projected),
-      daysLeft: r.daysLeft,
+    today: dashboard.asOf,
+    dayOfMonth: `${budgets.day} of ${budgets.daysInMonth}`,
+    budgets: budgets.rows.map((budget) => ({
+      id: budget.id,
+      name: budget.name,
+      category: budget.category ? label(budget.category) : null,
+      period: budget.periodLabel,
+      phase: budget.phase,
+      limit: rand(budget.limit),
+      spent: rand(budget.spent),
+      left: rand(budget.remaining),
+      projectedByTheEnd: rand(budget.projected),
+      daysLeft: budget.daysLeft,
       /** Per day from today to the end, today included; null when not running or nothing's left. */
-      perDayFromToday: randOrNull(r.perDay),
+      perDayFromToday: randOrNull(budget.perDay),
       /** Debit orders and subscriptions already in `spent`; the rest is day-to-day spending. */
-      regularPaymentsInSpent: rand(r.fixed),
+      regularPaymentsInSpent: rand(budget.fixed),
       /** Monthly budgets only: the whole month before; null without that history. */
-      spentLastMonth: randOrNull(r.lastMonth),
-      status: BUDGET_STATUS[r.status],
+      spentLastMonth: randOrNull(budget.lastMonth),
+      status: BUDGET_STATUS[budget.status],
     })),
-    goals: d.goals.map((g) => ({
-      id: g.goal.id,
-      name: g.goal.name,
-      kind: g.goal.kind === 'save' ? 'savings' : 'paying off debt',
-      target: rand(g.goal.target),
-      [g.goal.kind === 'save' ? 'saved' : 'stillOwed']: rand(g.current),
-      left: rand(g.remaining),
-      progressPercent: percent(g.progress),
-      thisMonth: rand(g.thisMonth),
-      dueDate: g.goal.dueDate ?? null,
-      neededPerMonth: randOrNull(g.monthlyNeeded),
+    goals: dashboard.goals.map((goal) => ({
+      id: goal.goal.id,
+      name: goal.goal.name,
+      kind: goal.goal.kind === 'save' ? 'savings' : 'paying off debt',
+      target: rand(goal.goal.target),
+      [goal.goal.kind === 'save' ? 'saved' : 'stillOwed']: rand(goal.current),
+      left: rand(goal.remaining),
+      progressPercent: percent(goal.progress),
+      thisMonth: rand(goal.thisMonth),
+      dueDate: goal.goal.dueDate ?? null,
+      neededPerMonth: randOrNull(goal.monthlyNeeded),
       /** The last three months' average; negative when it went backwards, null under two weeks in. */
-      pacePerMonthLately: randOrNull(g.pace),
-      [g.goal.kind === 'save' ? 'readyAround' : 'paidOffAround']: around(g),
-      status: GOAL_STATUS[g.status],
-      debt: g.goal.kind === 'debt' ? debtFacts(g) : undefined,
+      pacePerMonthLately: randOrNull(goal.pace),
+      [goal.goal.kind === 'save' ? 'readyAround' : 'paidOffAround']: around(goal),
+      status: GOAL_STATUS[goal.status],
+      debt: goal.goal.kind === 'debt' ? debtFacts(goal) : undefined,
     })),
     spentThisMonthByCategory: Object.fromEntries(
-      SPENDING_CATEGORIES.filter((c) => b.monthSpent[c] > 0).map((c) => [label(c), rand(b.monthSpent[c])]),
+      SPENDING_CATEGORIES.filter((category) => budgets.monthSpent[category] > 0).map((category) => [label(category), rand(budgets.monthSpent[category])]),
     ),
     suggestedMonthlyLimits: Object.fromEntries(
-      SPENDING_CATEGORIES.flatMap((c) => {
-        const cents = b.suggestions[c]
-        return cents ? [[label(c), rand(cents)]] : []
+      SPENDING_CATEGORIES.flatMap((category) => {
+        const cents = budgets.suggestions[category]
+        return cents ? [[label(category), rand(cents)]] : []
       }),
     ),
   }
 }
 
 /** A debt's interest, as the Budgets & goals page shows it. */
-function debtFacts(g: GoalRow) {
-  const i = g.interest
+function debtFacts(goal: GoalRow) {
+  const interest = goal.interest
   return {
-    interestRatePerYear: g.goal.interestRate ?? null,
-    plannedRepayment: g.goal.repayment !== undefined ? rand(g.goal.repayment) : null,
-    linkedCard: g.goal.accountId ?? null,
-    ...(i
+    interestRatePerYear: goal.goal.interestRate ?? null,
+    plannedRepayment: goal.goal.repayment !== undefined ? rand(goal.goal.repayment) : null,
+    linkedCard: goal.goal.accountId ?? null,
+    ...(interest
       ? {
-          interestThisMonth: rand(i.perMonth),
-          paymentUsed: i.payment === null ? null : { amount: rand(i.payment), from: i.paymentFrom === 'planned' ? 'their plan' : 'their recent pace' },
-          clearsAround: i.clearsOn ? formatMonthYearShort(monthKey(i.clearsOn)) : i.payment === null ? null : 'never: the payment doesn’t cover the interest',
-          interestStillToPay: i.payoff ? rand(i.payoff.interest) : null,
+          interestThisMonth: rand(interest.perMonth),
+          paymentUsed: interest.payment === null ? null : { amount: rand(interest.payment), from: interest.paymentFrom === 'planned' ? 'their plan' : 'their recent pace' },
+          clearsAround: interest.clearsOn ? formatMonthYearShort(monthKey(interest.clearsOn)) : interest.payment === null ? null : 'never: the payment doesn’t cover the interest',
+          interestStillToPay: interest.payoff ? rand(interest.payoff.interest) : null,
         }
       : {}),
   }
 }
 
-export function recurringPayments(d: Dashboard) {
-  const r = d.recurring
+export function recurringPayments(dashboard: Dashboard) {
+  const recurring = dashboard.recurring
   return {
-    today: d.asOf,
-    monthlyTotal: rand(r.monthlyTotal),
-    payments: r.payments.map((p) => ({
-      merchant: p.merchant,
-      kind: p.kind,
-      category: label(p.category),
-      amount: rand(Math.abs(p.amount)),
-      ...(p.previousAmount !== null ? { previousAmount: rand(Math.abs(p.previousAmount)) } : {}),
-      lastCharged: p.lastDate,
-      nextDue: p.nextDate,
+    today: dashboard.asOf,
+    monthlyTotal: rand(recurring.monthlyTotal),
+    payments: recurring.payments.map((payment) => ({
+      merchant: payment.merchant,
+      kind: payment.kind,
+      category: label(payment.category),
+      amount: rand(Math.abs(payment.amount)),
+      ...(payment.previousAmount !== null ? { previousAmount: rand(Math.abs(payment.previousAmount)) } : {}),
+      lastCharged: payment.lastDate,
+      nextDue: payment.nextDate,
     })),
-    stopped: r.cancelled.map((c) => ({ merchant: c.merchant, amount: rand(Math.abs(c.amount)), lastCharged: c.lastDate })),
+    stopped: recurring.cancelled.map((payment) => ({ merchant: payment.merchant, amount: rand(Math.abs(payment.amount)), lastCharged: payment.lastDate })),
   }
 }
 
@@ -167,36 +167,36 @@ export function findTransactions(all: DashboardTransaction[], accounts: Account[
   const direction = query.direction ?? 'out'
   const text = query.text?.trim().toLowerCase()
   const seen = new Set<string>()
-  const matches = all.filter((t) => {
-    if (seen.has(t.id)) return false
-    seen.add(t.id)
-    if (direction === 'out' && t.amount >= 0) return false
-    if (direction === 'in' && t.amount <= 0) return false
-    if (query.category && t.category !== query.category) return false
-    if (query.from && t.date < query.from) return false
-    if (query.to && t.date > query.to) return false
-    if (text && !t.merchant.toLowerCase().includes(text) && !t.description.toLowerCase().includes(text)) return false
+  const matches = all.filter((transaction) => {
+    if (seen.has(transaction.id)) return false
+    seen.add(transaction.id)
+    if (direction === 'out' && transaction.amount >= 0) return false
+    if (direction === 'in' && transaction.amount <= 0) return false
+    if (query.category && transaction.category !== query.category) return false
+    if (query.from && transaction.date < query.from) return false
+    if (query.to && transaction.date > query.to) return false
+    if (text && !transaction.merchant.toLowerCase().includes(text) && !transaction.description.toLowerCase().includes(text)) return false
     return true
   })
   matches.sort((a, b) =>
     query.sort === 'largest' ? Math.abs(b.amount) - Math.abs(a.amount) || (b.date < a.date ? -1 : 1) : b.date < a.date ? -1 : b.date > a.date ? 1 : 0,
   )
-  const accountName = new Map(accounts.map((a) => [a.id, a.name]))
-  const goalName = new Map(goals.map((g) => [g.goal.id, g.goal.name]))
-  const dates = all.map((t) => t.date).sort()
+  const accountName = new Map(accounts.map((account) => [account.id, account.name]))
+  const goalName = new Map(goals.map((goal) => [goal.goal.id, goal.goal.name]))
+  const dates = all.map((transaction) => transaction.date).sort()
   return {
     searched: { from: dates[0] ?? null, to: dates.at(-1) ?? null },
     count: matches.length,
-    total: rand(matches.reduce((sum, t) => sum + t.amount, 0)),
-    listed: matches.slice(0, query.limit ?? 15).map((t) => ({
-      id: t.id,
-      date: t.date,
-      merchant: t.merchant,
-      category: label(t.category),
-      amount: rand(t.amount),
-      account: accountName.get(t.accountId) ?? null,
-      from: SOURCE_WORDS[t.source ?? 'bank'],
-      ...(t.goalId ? { countsTowards: goalName.get(t.goalId) ?? 'a goal' } : {}),
+    total: rand(matches.reduce((sum, transaction) => sum + transaction.amount, 0)),
+    listed: matches.slice(0, query.limit ?? 15).map((transaction) => ({
+      id: transaction.id,
+      date: transaction.date,
+      merchant: transaction.merchant,
+      category: label(transaction.category),
+      amount: rand(transaction.amount),
+      account: accountName.get(transaction.accountId) ?? null,
+      from: SOURCE_WORDS[transaction.source ?? 'bank'],
+      ...(transaction.goalId ? { countsTowards: goalName.get(transaction.goalId) ?? 'a goal' } : {}),
     })),
   }
 }
@@ -218,56 +218,56 @@ export const appSettings = (theme: ThemePreference, prefs: Pick<Preferences, 'de
   addShortcut: prefs.shortcuts,
 })
 
-export function accountsAndSettings(d: Dashboard, settings: AppSettings) {
+export function accountsAndSettings(dashboard: Dashboard, settings: AppSettings) {
   return {
-    accounts: d.accounts.map((a) => ({
-      id: a.id,
-      name: a.name,
-      kind: a.kind,
-      lastFour: a.mask,
-      bank: bankName(a.institution),
-      from: a.origin === 'statement' ? 'an uploaded statement' : 'a connected bank',
-      balance: a.balance === null ? null : rand(a.balance),
+    accounts: dashboard.accounts.map((account) => ({
+      id: account.id,
+      name: account.name,
+      kind: account.kind,
+      lastFour: account.mask,
+      bank: bankName(account.institution),
+      from: account.origin === 'statement' ? 'an uploaded statement' : 'a connected bank',
+      balance: account.balance === null ? null : rand(account.balance),
     })),
-    statements: d.statements.map((s) => ({
-      id: s.id,
-      fileName: s.fileName,
-      account: s.account.name,
-      from: s.from,
-      to: s.to,
-      transactions: s.imported,
-      uploaded: s.uploadedAt.slice(0, 10),
+    statements: dashboard.statements.map((statement) => ({
+      id: statement.id,
+      fileName: statement.fileName,
+      account: statement.account.name,
+      from: statement.from,
+      to: statement.to,
+      transactions: statement.imported,
+      uploaded: statement.uploadedAt.slice(0, 10),
     })),
-    settings: { ...settings, defaultPeriod: PERIOD_OPTIONS.find((p) => p.id === settings.defaultPeriod)?.label ?? settings.defaultPeriod },
+    settings: { ...settings, defaultPeriod: PERIOD_OPTIONS.find((option) => option.id === settings.defaultPeriod)?.label ?? settings.defaultPeriod },
   }
 }
 
-export function safeToSpend(d: Dashboard, input: GetSafeToSpendInput) {
-  const s = d.safeToSpend
-  const budget = input.category ? d.budgets.rows.find((r) => r.category === input.category && r.phase === 'active') : undefined
+export function safeToSpend(dashboard: Dashboard, input: GetSafeToSpendInput) {
+  const safe = dashboard.safeToSpend
+  const budget = input.category ? dashboard.budgets.rows.find((row) => row.category === input.category && row.phase === 'active') : undefined
   const asked = input.amount !== undefined ? randsToCents(input.amount) : null
   return {
-    today: d.asOf,
-    safeToSpend: s
+    today: dashboard.asOf,
+    safeToSpend: safe
       ? {
-          everydayBalance: rand(s.balance),
-          accounts: s.accounts,
-          until: s.until,
-          untilWhat: s.payday ? `payday (${s.payday.from})` : 'the end of the month (no regular salary found)',
-          debitOrdersStillToGo: s.bills.map((b) => ({ merchant: b.merchant, amount: rand(b.amount), due: b.date })),
-          debitOrdersTotal: rand(s.billsTotal),
-          safe: rand(s.safe),
-          perDay: randOrNull(s.perDay),
-          daysLeft: s.days,
+          everydayBalance: rand(safe.balance),
+          accounts: safe.accounts,
+          until: safe.until,
+          untilWhat: safe.payday ? `payday (${safe.payday.from})` : 'the end of the month (no regular salary found)',
+          debitOrdersStillToGo: safe.bills.map((bill) => ({ merchant: bill.merchant, amount: rand(bill.amount), due: bill.date })),
+          debitOrdersTotal: rand(safe.billsTotal),
+          safe: rand(safe.safe),
+          perDay: randOrNull(safe.perDay),
+          daysLeft: safe.days,
         }
       : 'unknown: no everyday account with a balance from a bank',
     ...(asked !== null
       ? {
           check: {
             amount: rand(asked),
-            leftAfter: s ? rand(s.safe - asked) : null,
-            perDayAfter: s && s.safe - asked > 0 ? rand(roundCents((s.safe - asked) / s.days)) : null,
-            fits: s ? s.safe - asked >= 0 : null,
+            leftAfter: safe ? rand(safe.safe - asked) : null,
+            perDayAfter: safe && safe.safe - asked > 0 ? rand(roundCents((safe.safe - asked) / safe.days)) : null,
+            fits: safe ? safe.safe - asked >= 0 : null,
             budget: budget ? { name: budget.name, left: rand(budget.remaining), leftAfter: rand(budget.remaining - asked) } : null,
           },
         }
@@ -275,28 +275,28 @@ export function safeToSpend(d: Dashboard, input: GetSafeToSpendInput) {
   }
 }
 
-function payoffWords(p: Payoff | null, asOf: string) {
-  return p ? { months: p.months, clearsAround: formatMonthYearShort(monthKey(addMonths(asOf, p.months))), interest: rand(p.interest) } : 'never clears'
+function payoffWords(payoff: Payoff | null, asOf: string) {
+  return payoff ? { months: payoff.months, clearsAround: formatMonthYearShort(monthKey(addMonths(asOf, payoff.months))), interest: rand(payoff.interest) } : 'never clears'
 }
 
 /** Every figure comes from the interest module, so the model never does the arithmetic. */
-export function planDebtPayoff(d: Dashboard, input: PlanDebtPayoffInput) {
-  const debts = d.goals.filter((g) => g.goal.kind === 'debt' && g.remaining > 0)
+export function planDebtPayoff(dashboard: Dashboard, input: PlanDebtPayoffInput) {
+  const debts = dashboard.goals.filter((row) => row.goal.kind === 'debt' && row.remaining > 0)
   if (!input.goalId && input.owed === undefined) {
     return {
       debts: debts
-        .map((g) => ({
-          id: g.goal.id,
-          name: g.goal.name,
-          owed: rand(g.remaining),
-          interestRatePerYear: g.goal.interestRate ?? null,
-          interestThisMonth: g.interest ? rand(g.interest.perMonth) : null,
+        .map((row) => ({
+          id: row.goal.id,
+          name: row.goal.name,
+          owed: rand(row.remaining),
+          interestRatePerYear: row.goal.interestRate ?? null,
+          interestThisMonth: row.interest ? rand(row.interest.perMonth) : null,
         }))
         .sort((a, b) => (b.interestRatePerYear ?? -1) - (a.interestRatePerYear ?? -1)),
       note: 'Highest rate first: extra money cleared off the top one saves the most interest. Debts without a rate need one for figures.',
     }
   }
-  const goal = input.goalId ? debts.find((g) => g.goal.id === input.goalId) : undefined
+  const goal = input.goalId ? debts.find((row) => row.goal.id === input.goalId) : undefined
   if (input.goalId && !goal) return { problem: 'No debt goal with that id still owing. Look again with get_budgets_and_goals.' }
   const rate = input.interestRate ?? goal?.goal.interestRate
   if (rate === undefined) return { problem: 'No interest rate for this debt. Ask the customer for it (it is on their statement), then save it on the goal.' }
@@ -308,25 +308,25 @@ export function planDebtPayoff(d: Dashboard, input: PlanDebtPayoffInput) {
   const lumpSum = input.lumpSum !== undefined ? randsToCents(input.lumpSum) : 0
   const change = payment !== null && (extra || lumpSum) ? payMore(owed, rate, payment, { extra, lumpSum }) : null
   return {
-    today: d.asOf,
+    today: dashboard.asOf,
     ...(goal ? { goal: goal.goal.name } : {}),
     owed: rand(owed),
     interestRatePerYear: rate,
     interestThisMonth: rand(monthlyInterest(owed, rate)),
     monthlyPayment: payment === null ? null : rand(payment),
-    atThatPayment: payment === null ? null : payoffWords(payoff(owed, rate, payment), d.asOf),
+    atThatPayment: payment === null ? null : payoffWords(payoff(owed, rate, payment), dashboard.asOf),
     ...(change
       ? {
           payingMore: {
             extraPerMonth: rand(extra),
             lumpSumNow: rand(lumpSum),
-            result: payoffWords(change.after, d.asOf),
+            result: payoffWords(change.after, dashboard.asOf),
             monthsSooner: change.monthsSooner,
             interestSaved: change.interestSaved === null ? null : rand(change.interestSaved),
           },
         }
       : {}),
-    ...(input.clearBy && input.clearBy > d.asOf ? { toClearBy: { date: input.clearBy, monthlyPayment: rand(paymentToClear(owed, rate, monthsUntil(d.asOf, input.clearBy))) } } : {}),
+    ...(input.clearBy && input.clearBy > dashboard.asOf ? { toClearBy: { date: input.clearBy, monthlyPayment: rand(paymentToClear(owed, rate, monthsUntil(dashboard.asOf, input.clearBy))) } } : {}),
     toClearInAYear: rand(paymentToClear(owed, rate, 12)),
   }
 }

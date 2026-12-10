@@ -92,9 +92,9 @@ describe('joining this device’s choices with the backup’s', () => {
   })
 
   it('takes the more private answer for each choice on a tie', () => {
-    const a = choices({ read: true, sort: true, changedAt: 7 })
-    const b = choices({ read: null, sort: false, changedAt: 7 })
-    assert.deepEqual(newerAi(a, b), { on: true, read: null, sort: false, changedAt: 7 })
+    const first = choices({ read: true, sort: true, changedAt: 7 })
+    const second = choices({ read: null, sort: false, changedAt: 7 })
+    assert.deepEqual(newerAi(first, second), { on: true, read: null, sort: false, changedAt: 7 })
     assert.equal(newerAi(choices({ read: false, changedAt: 7 }), choices({ read: null, changedAt: 7 })).read, false)
   })
 

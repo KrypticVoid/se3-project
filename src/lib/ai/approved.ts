@@ -9,7 +9,7 @@ registerSignOutCleanup(() => shown.clear())
 export const CHANGED_SINCE =
   'Nothing was changed: things have moved on since the customer said yes, so this is no longer the change they saw. Look again, and propose it afresh if it still makes sense.'
 
-const fingerprint = (p: Proposal) => JSON.stringify([p.title, p.lines, p.note, p.problem])
+const fingerprint = (proposal: Proposal) => JSON.stringify([proposal.title, proposal.lines, proposal.note, proposal.problem])
 
 export function rememberAnswer(toolCallId: string, proposal: Proposal) {
   shown.set(toolCallId, fingerprint(proposal))

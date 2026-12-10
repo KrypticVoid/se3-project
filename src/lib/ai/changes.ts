@@ -31,14 +31,14 @@ function valid<T>(parsed: { success: true; data: T } | { success: false; error: 
   throw new ToolProblem(parsed.error.issues[0]?.message ?? messages.ai_problem_invalid())
 }
 
-export function budgetToSave(input: SaveBudgetInput, d: Pick<Dashboard, 'budgets' | 'asOf'>) {
-  const rows = d.budgets.rows
+export function budgetToSave(input: SaveBudgetInput, dashboard: Pick<Dashboard, 'budgets' | 'asOf'>) {
+  const rows = dashboard.budgets.rows
   let before: Budget | null = null
   if (input.budgetId) {
-    before = rows.find((r) => r.id === input.budgetId)?.budget ?? null
+    before = rows.find((row) => row.id === input.budgetId)?.budget ?? null
     if (!before) throw new ToolProblem(ASK_AGAIN.budget)
   } else if (input.category && !input.from && !input.to) {
-    before = rows.find((r) => r.category === input.category && r.budget.period.kind === 'monthly')?.budget ?? null
+    before = rows.find((row) => row.category === input.category && row.budget.period.kind === 'monthly')?.budget ?? null
   }
 
   const category = input.category ?? before?.category ?? null
@@ -48,9 +48,9 @@ export function budgetToSave(input: SaveBudgetInput, d: Pick<Dashboard, 'budgets
 
   let period: Budget['period'] = before?.period ?? { kind: 'monthly' }
   if (input.from || input.to) {
-    const from = input.from ?? (before?.period.kind === 'dates' ? before.period.from : d.asOf)
+    const from = input.from ?? (before?.period.kind === 'dates' ? before.period.from : dashboard.asOf)
     const to = input.to ?? (before?.period.kind === 'dates' ? before.period.to : undefined)
-    const { earliest, latest } = budgetDateBounds(d.asOf)
+    const { earliest, latest } = budgetDateBounds(dashboard.asOf)
     if (!to) throw new ToolProblem(messages.ai_problem_budget_end())
     if (from > to) throw new ToolProblem(messages.ai_problem_budget_order())
     if (from < earliest) throw new ToolProblem(messages.ai_problem_budget_earliest({ date: formatDayYear(earliest) }))
@@ -59,22 +59,22 @@ export function budgetToSave(input: SaveBudgetInput, d: Pick<Dashboard, 'budgets
     period = { kind: 'dates', from, to }
   }
   if (period.kind === 'monthly' && category) {
-    const taken = rows.find((r) => r.category === category && r.budget.period.kind === 'monthly' && r.id !== before?.id)
+    const taken = rows.find((row) => row.category === category && row.budget.period.kind === 'monthly' && row.id !== before?.id)
     if (taken) throw new ToolProblem(messages.ai_problem_budget_taken({ category: CATEGORY_LABELS[category], id: taken.id }))
   }
   const budget = valid(budgetSchema.safeParse({ id: before?.id ?? newId('bud'), name, category, limit, period }))
   return { budget, before }
 }
 
-export function budgetToDelete(budgetId: string, d: Pick<Dashboard, 'budgets'>): Budget {
-  const budget = d.budgets.rows.find((r) => r.id === budgetId)?.budget
+export function budgetToDelete(budgetId: string, dashboard: Pick<Dashboard, 'budgets'>): Budget {
+  const budget = dashboard.budgets.rows.find((row) => row.id === budgetId)?.budget
   if (!budget) throw new ToolProblem(ASK_AGAIN.budget)
   return budget
 }
 
-export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'accounts' | 'asOf'>) {
-  const goals = d.goals.map((g) => g.goal)
-  const before = input.goalId ? (goals.find((g) => g.id === input.goalId) ?? null) : null
+export function goalToSave(input: SaveGoalInput, dashboard: Pick<Dashboard, 'goals' | 'accounts' | 'asOf'>) {
+  const goals = dashboard.goals.map((goalRow) => goalRow.goal)
+  const before = input.goalId ? (goals.find((candidate) => candidate.id === input.goalId) ?? null) : null
   if (input.goalId && !before) throw new ToolProblem(ASK_AGAIN.goal)
 
   const kind = input.kind ?? before?.kind
@@ -82,9 +82,9 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
   if (before && kind !== before.kind) throw new ToolProblem(messages.ai_problem_goal_switch())
   const name = (input.name ?? before?.name ?? '').trim()
   if (!name) throw new ToolProblem(messages.ai_problem_goal_name())
-  if (goals.some((g) => g.id !== before?.id && sameName(g.name, name))) throw new ToolProblem(messages.ai_problem_goal_name_taken({ name }))
+  if (goals.some((other) => other.id !== before?.id && sameName(other.name, name))) throw new ToolProblem(messages.ai_problem_goal_name_taken({ name }))
   // A debt's target is what was owed when tracking began, less what's counted since; the customer says what's owed now.
-  const row = before ? d.goals.find((g) => g.goal.id === before.id) : undefined
+  const row = before ? dashboard.goals.find((candidate) => candidate.goal.id === before.id) : undefined
   const counted = kind === 'debt' && before && row ? before.target - row.remaining : 0
   const target = input.target !== undefined ? randsToCents(input.target) + counted : before?.target
   if (!target) throw new ToolProblem(kind === 'save' ? messages.ai_problem_goal_target() : messages.ai_problem_debt_owed())
@@ -94,8 +94,8 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
 
   const dueDate = input.removeDueDate ? undefined : (input.dueDate ?? before?.dueDate)
   if (input.dueDate && !input.removeDueDate) {
-    const latest = latestGoalDate(d.asOf)
-    if (input.dueDate <= d.asOf) throw new ToolProblem(messages.ai_problem_goal_date_past())
+    const latest = latestGoalDate(dashboard.asOf)
+    if (input.dueDate <= dashboard.asOf) throw new ToolProblem(messages.ai_problem_goal_date_past())
     if (input.dueDate > latest) throw new ToolProblem(messages.ai_problem_goal_date_latest({ date: formatDayYear(latest) }))
   }
 
@@ -104,7 +104,7 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
   if (interestRate !== undefined && (interestRate < 0 || interestRate > MAX_INTEREST_RATE)) throw new ToolProblem(messages.ai_problem_rate_max({ max: MAX_INTEREST_RATE }))
   const repayment = debt ? (input.monthlyRepayment !== undefined ? randsToCents(input.monthlyRepayment) : before?.repayment) : undefined
   const accountId = debt ? (input.cardAccountId ?? before?.accountId) : undefined
-  if (input.cardAccountId && !d.accounts.some((a) => a.id === input.cardAccountId && a.kind === 'credit')) {
+  if (input.cardAccountId && !dashboard.accounts.some((account) => account.id === input.cardAccountId && account.kind === 'credit')) {
     throw new ToolProblem('That isn’t one of the customer’s credit card accounts. Look again with get_accounts_and_settings.')
   }
 
@@ -119,7 +119,7 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
       ...(accountId ? { accountId } : {}),
       ...(interestRate !== undefined ? { interestRate } : {}),
       ...(repayment !== undefined ? { repayment } : {}),
-      createdAt: before?.createdAt ?? d.asOf,
+      createdAt: before?.createdAt ?? dashboard.asOf,
     }),
   )
   /** What the card and the toast show: the amount to reach, or what a debt will have owing. */
@@ -127,25 +127,25 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
   return { goal, before, amount }
 }
 
-export function goalToDelete(goalId: string, d: Pick<Dashboard, 'goals'>): Goal {
-  const goal = d.goals.find((g) => g.goal.id === goalId)?.goal
+export function goalToDelete(goalId: string, dashboard: Pick<Dashboard, 'goals'>): Goal {
+  const goal = dashboard.goals.find((row) => row.goal.id === goalId)?.goal
   if (!goal) throw new ToolProblem(ASK_AGAIN.goal)
   return goal
 }
 
-export function transactionToAdd(input: AddTransactionInput, d: Pick<Dashboard, 'accounts' | 'goals' | 'merchantIndex' | 'asOf'>): Transaction {
-  const date = input.date ?? d.asOf
-  const from = historyStart(d.asOf)
-  if (date > d.asOf) throw new ToolProblem(messages.ai_problem_date_future())
+export function transactionToAdd(input: AddTransactionInput, dashboard: Pick<Dashboard, 'accounts' | 'goals' | 'merchantIndex' | 'asOf'>): Transaction {
+  const date = input.date ?? dashboard.asOf
+  const from = historyStart(dashboard.asOf)
+  if (date > dashboard.asOf) throw new ToolProblem(messages.ai_problem_date_future())
   if (date < from) throw new ToolProblem(messages.ai_problem_date_earliest({ date: formatDayYear(from) }))
 
   // Statements aren't accounts money moves through; with none connected, it goes to the manual one.
-  const payableAccounts = d.accounts.filter((a) => a.origin !== 'statement')
-  const accountId = input.accountId ?? payableAccounts.find((a) => a.kind === 'cheque')?.id ?? payableAccounts[0]?.id ?? MANUAL_ACCOUNT_ID
-  const accountOk = accountId === MANUAL_ACCOUNT_ID ? payableAccounts.length === 0 : payableAccounts.some((a) => a.id === accountId)
+  const payableAccounts = dashboard.accounts.filter((account) => account.origin !== 'statement')
+  const accountId = input.accountId ?? payableAccounts.find((account) => account.kind === 'cheque')?.id ?? payableAccounts[0]?.id ?? MANUAL_ACCOUNT_ID
+  const accountOk = accountId === MANUAL_ACCOUNT_ID ? payableAccounts.length === 0 : payableAccounts.some((account) => account.id === accountId)
   if (!accountOk) throw new ToolProblem(ASK_AGAIN.account)
 
-  const goal = input.goalId ? d.goals.find((g) => g.goal.id === input.goalId)?.goal : undefined
+  const goal = input.goalId ? dashboard.goals.find((row) => row.goal.id === input.goalId)?.goal : undefined
   if (input.goalId && !goal) throw new ToolProblem(ASK_AGAIN.goal)
   const amount = randsToCents(input.amount)
   const merchant = input.merchant?.trim() ?? ''
@@ -155,7 +155,7 @@ export function transactionToAdd(input: AddTransactionInput, d: Pick<Dashboard, 
   let transaction: Transaction
   switch (input.type) {
     case 'spent': {
-      const guess = merchant ? suggestCategories(merchant, d.merchantIndex)[0] : undefined
+      const guess = merchant ? suggestCategories(merchant, dashboard.merchantIndex)[0] : undefined
       const category: SpendingCategory = input.category ?? (guess && guess.confidence >= AUTO_PICK ? guess.category : 'other')
       transaction = { ...base, merchant: merchant || CATEGORY_LABELS[category], description: note, category, amount: -amount }
       break
@@ -178,49 +178,49 @@ export function transactionToAdd(input: AddTransactionInput, d: Pick<Dashboard, 
   return valid(transactionSchema.safeParse(transaction))
 }
 
-function transactionsById(ids: readonly string[], d: Pick<Dashboard, 'allTransactions'>): DashboardTransaction[] {
+function transactionsById(ids: readonly string[], dashboard: Pick<Dashboard, 'allTransactions'>): DashboardTransaction[] {
   const wanted = new Set(ids)
-  const found = d.allTransactions.filter((t) => wanted.has(t.id))
+  const found = dashboard.allTransactions.filter((transaction) => wanted.has(transaction.id))
   if (!found.length) throw new ToolProblem(ASK_AGAIN.transactions)
   return found
 }
 
 /** A null category puts them back in the bank's own; `skipped` counts what can't take one. */
-export function transactionsToRecategorize(input: RecategorizeTransactionsInput, d: Pick<Dashboard, 'allTransactions'>) {
-  const rows = transactionsById(input.transactionIds, d).filter((t) => t.amount < 0 && isSpendingCategory(t.category))
+export function transactionsToRecategorize(input: RecategorizeTransactionsInput, dashboard: Pick<Dashboard, 'allTransactions'>) {
+  const rows = transactionsById(input.transactionIds, dashboard).filter((transaction) => transaction.amount < 0 && isSpendingCategory(transaction.category))
   if (!rows.length) throw new ToolProblem(messages.ai_problem_purchases_only())
   const category = input.category === 'bank' ? null : input.category
   return { rows, category, skipped: new Set(input.transactionIds).size - rows.length }
 }
 
 /** `own` ones are deleted; the bank keeps `bank` ones, so they're only left out. */
-export function transactionsToRemove(ids: readonly string[], d: Pick<Dashboard, 'allTransactions'>) {
-  const found = transactionsById(ids, d)
+export function transactionsToRemove(ids: readonly string[], dashboard: Pick<Dashboard, 'allTransactions'>) {
+  const found = transactionsById(ids, dashboard)
   return {
-    own: found.filter((t) => t.source === 'manual' || t.source === 'statement'),
-    bank: found.filter((t) => (t.source ?? 'bank') === 'bank'),
+    own: found.filter((transaction) => transaction.source === 'manual' || transaction.source === 'statement'),
+    bank: found.filter((transaction) => (transaction.source ?? 'bank') === 'bank'),
   }
 }
 
 /** A null goal stops it counting towards `before`. */
-export function transactionToCount(input: CountTowardsGoalInput, d: Pick<Dashboard, 'allTransactions' | 'goals'>) {
-  const [t] = transactionsById([input.transactionId], d)
-  if (!t) throw new ToolProblem(ASK_AGAIN.transactions)
-  const goals = d.goals.map((g) => g.goal)
-  const before = t.goalLinked ? (goals.find((g) => g.id === t.goalId) ?? null) : null
+export function transactionToCount(input: CountTowardsGoalInput, dashboard: Pick<Dashboard, 'allTransactions' | 'goals'>) {
+  const [transaction] = transactionsById([input.transactionId], dashboard)
+  if (!transaction) throw new ToolProblem(ASK_AGAIN.transactions)
+  const goals = dashboard.goals.map((row) => row.goal)
+  const before = transaction.goalLinked ? (goals.find((candidate) => candidate.id === transaction.goalId) ?? null) : null
   if (input.goalId === null) {
     if (!before) throw new ToolProblem(messages.ai_problem_not_linked())
-    return { t, goal: null, before }
+    return { transaction, goal: null, before }
   }
-  const goal = goals.find((g) => g.id === input.goalId)
+  const goal = goals.find((candidate) => candidate.id === input.goalId)
   if (!goal) throw new ToolProblem(ASK_AGAIN.goal)
-  const status = linkStatus(t, goal, goals, d.allTransactions)
+  const status = linkStatus(transaction, goal, goals, dashboard.allTransactions)
   if (!status.ok) throw new ToolProblem(messages.ai_problem_cannot_count({ goal: goal.name, reason: statusLine(status) ?? messages.ai_problem_already_counted() }))
-  return { t, goal, before }
+  return { transaction, goal, before }
 }
 
-export function statementToRemove(statementId: string, d: Pick<Dashboard, 'statements'>): Statement {
-  const statement = d.statements.find((s) => s.id === statementId)
+export function statementToRemove(statementId: string, dashboard: Pick<Dashboard, 'statements'>): Statement {
+  const statement = dashboard.statements.find((candidate) => candidate.id === statementId)
   if (!statement) throw new ToolProblem(ASK_AGAIN.statement)
   return statement
 }

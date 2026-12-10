@@ -16,8 +16,8 @@ const summary = z.record(z.string(), z.unknown())
 export const readRequestSchema = z.object({ spending: summary, plans: summary, recurring: summary })
 export type ReadRequest = z.infer<typeof readRequestSchema>
 
-export function readRequest(d: Dashboard): ReadRequest {
-  return { spending: spendingSummary(d), plans: budgetsAndGoals(d), recurring: recurringPayments(d) }
+export function readRequest(dashboard: Dashboard): ReadRequest {
+  return { spending: spendingSummary(dashboard), plans: budgetsAndGoals(dashboard), recurring: recurringPayments(dashboard) }
 }
 
 const NOTE_CATEGORIES = [...SPENDING_CATEGORIES, 'none'] as const
@@ -82,21 +82,21 @@ export function keepAmountsWhole(text: string): string {
 /** Trim the model's answer to what the overview has room for, and drop anything empty. */
 export function tidyRead(raw: ReadOutput): AiRead {
   const notes = raw.notes
-    .filter((n) => n.title.trim() && n.body.trim())
+    .filter((note) => note.title.trim() && note.body.trim())
     .slice(0, AI_READ_LIMITS.notes)
     .map(
-      (n, i): AiNote => ({
+      (note, i): AiNote => ({
         id: `ai-${i}`,
-        tone: n.tone,
-        title: keepAmountsWhole(clip(n.title, 80)),
-        body: keepAmountsWhole(clip(n.body, 220)),
-        ...(n.category !== 'none' ? { category: n.category as SpendingCategory } : {}),
-        followUp: clip(n.followUp || `Tell me more about this: ${n.title}`, 100),
+        tone: note.tone,
+        title: keepAmountsWhole(clip(note.title, 80)),
+        body: keepAmountsWhole(clip(note.body, 220)),
+        ...(note.category !== 'none' ? { category: note.category as SpendingCategory } : {}),
+        followUp: clip(note.followUp || `Tell me more about this: ${note.title}`, 100),
       }),
     )
   const questions = raw.questions
-    .map((q) => clip(q, 90))
-    .filter((q) => q.length > 3)
+    .map((question) => clip(question, 90))
+    .filter((question) => question.length > 3)
     .slice(0, AI_READ_LIMITS.questions)
   return { headline: keepAmountsWhole(clip(raw.headline, 260)), notes, questions }
 }

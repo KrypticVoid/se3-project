@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useAiMode } from '~/hooks/useAiMode'
 import { useAskOrora } from '~/hooks/useAskOrora'
+import { m } from '~/paraglide/messages.js'
 import { AskNotice } from './AskNotice'
 
 /** Lends the app's conversation a place on screen. */
@@ -19,15 +20,15 @@ export function AskPage() {
     // Stays here, so turning AI back on carries straight on.
     return (
       <AskNotice
-        title="AI mode is off"
-        body="While it’s off, nothing about your money is sent to Claude. Your overview still has its own notes."
+        title={m.ai_ask_page_off_title()}
+        body={m.ai_ask_page_off_body()}
         action={
           <button type="button" onClick={() => setOn(true, 'ask')} className="btn btn-primary px-5">
-            Turn on AI mode
+            {m.ai_ask_page_off_turn_on()}
           </button>
         }
       />
     )
   }
-  return <AskNotice title="Ask ORORA isn’t on for your account" body="Your overview still has the notes worth knowing about this period." />
+  return <AskNotice title={m.ai_ask_page_unavailable_title()} body={m.ai_ask_page_unavailable_body()} />
 }

@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import { Switch } from '~/components/ui/Switch'
 import { useAiMode } from '~/hooks/useAiMode'
+import { m } from '~/paraglide/messages.js'
 
 /** AI mode in the account menu; the whole row toggles it, and the menu stays open so the change shows. */
 export function AiModeMenuRow() {
@@ -12,7 +13,7 @@ export function AiModeMenuRow() {
     <label className="menu-item cursor-pointer justify-between">
       <span className="flex items-center gap-[0.65rem]">
         <Icon name="sparkle" className="size-4.5 text-foreground-muted" />
-        <span id={titleId}>AI mode</span>
+        <span id={titleId}>{m.ai_mode_menu_label()}</span>
       </span>
       <Switch size="sm" checked={ai.on} onChange={(on) => ai.setOn(on, 'menu')} labelledBy={titleId} />
     </label>

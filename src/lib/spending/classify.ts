@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, type SpendingCategory } from './categories'
 
 export type MerchantHint = {
@@ -49,12 +50,11 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
     const name = normalize(hint.merchant)
     const match = name === query ? 1 : name.startsWith(query) || query.startsWith(name) ? 0.9 : name.includes(query) ? 0.72 : 0
     if (!match) continue
-    const times = hint.count === 1 ? 'once' : `${hint.count} times`
     offer({
       category: hint.category,
       // More history with a merchant, more trust in the match.
       confidence: Math.min(0.98, match * (0.85 + Math.min(hint.count, 20) / 133)),
-      reason: `You've paid ${hint.merchant} ${times}, filed under ${CATEGORY_LABELS[hint.category]}`,
+      reason: m.transactions_suggestion_reason_history({ count: hint.count, merchant: hint.merchant, category: CATEGORY_LABELS[hint.category] }),
       source: 'history',
     })
   }
@@ -65,7 +65,7 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
     offer({
       category,
       confidence: unambiguous ? 0.72 : 0.55,
-      reason: `Looks like ${CATEGORY_LABELS[category].toLowerCase()}`,
+      reason: m.transactions_suggestion_reason_keyword({ category: CATEGORY_LABELS[category].toLowerCase() }),
       source: 'keyword',
     })
   }
@@ -83,8 +83,8 @@ export function matchMerchants(text: string, merchants: MerchantHint[], limit = 
       const rank = name.startsWith(query) ? 0 : name.split(' ').some((word) => word.startsWith(query)) ? 1 : name.includes(query) ? 2 : 3
       return { hint, rank }
     })
-    .filter((m) => m.rank < 3)
+    .filter((match) => match.rank < 3)
     .sort((a, b) => a.rank - b.rank || b.hint.count - a.hint.count)
     .slice(0, limit)
-    .map((m) => m.hint)
+    .map((match) => match.hint)
 }

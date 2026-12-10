@@ -6,6 +6,7 @@ import { formatDay, formatWeekday } from '~/lib/dates'
 import { accountLabel } from '~/lib/spending/accounts'
 import type { DashboardTransaction } from '~/lib/spending/insights'
 import { SOURCE_MARKERS, sourceOf, type SortDir, type SortKey } from '~/lib/spending/transaction-filters'
+import { m } from '~/paraglide/messages.js'
 import { CategoryPicker } from './CategoryPicker'
 import { showDescription } from './show-description'
 import { SortHeader } from './SortHeader'
@@ -28,24 +29,24 @@ export function TransactionTable({
     <table className="w-full table-fixed text-sm [&_tr>*:first-child]:pl-4 sm:[&_tr>*:first-child]:pl-6 lg:[&_tr>*:first-child]:pl-9 [&_tr>*:last-child]:pr-4 sm:[&_tr>*:last-child]:pr-6 lg:[&_tr>*:last-child]:pr-9">
       <thead className="sticky top-0 z-10 bg-page text-left text-xs text-foreground-secondary">
         <tr className="h-11 border-b border-border-light">
-          <SortHeader label="Date" column="date" sort={sort} dir={dir} onSort={onSort} className="w-32 lg:w-40" />
-          <SortHeader label="Merchant" column="merchant" sort={sort} dir={dir} onSort={onSort} />
+          <SortHeader label={m.transactions_column_date()} column="date" sort={sort} dir={dir} onSort={onSort} className="w-32 lg:w-40" />
+          <SortHeader label={m.transactions_column_merchant()} column="merchant" sort={sort} dir={dir} onSort={onSort} />
           <th scope="col" className="w-44 px-3 font-semibold">
-            Category
+            {m.transactions_column_category()}
           </th>
           <th scope="col" className="hidden w-44 px-3 font-semibold xl:table-cell">
-            Account
+            {m.transactions_column_account()}
           </th>
-          <SortHeader label="Amount" column="amount" sort={sort} dir={dir} onSort={onSort} align="right" className="w-36" />
+          <SortHeader label={m.transactions_column_amount()} column="amount" sort={sort} dir={dir} onSort={onSort} align="right" className="w-36" />
           <th scope="col" className="w-14 px-2 lg:w-20">
-            <span className="sr-only">Details</span>
+            <span className="sr-only">{m.transactions_column_details()}</span>
           </th>
         </tr>
       </thead>
       <tbody className="divide-y divide-border-light">
         {rows.map((t) => {
-          const marker = SOURCE_MARKERS[sourceOf(t)]
-          const details = `Details for ${t.merchant} on ${formatDay(t.date)}`
+          const marker = SOURCE_MARKERS[sourceOf(t)]?.()
+          const details = m.transactions_row_details_label({ merchant: t.merchant, date: formatDay(t.date) })
           return (
             // Not one big click target: the category is a control of its own.
             <tr key={t.id} className="h-13.5 hover:bg-surface/60">
@@ -82,7 +83,7 @@ export function TransactionTable({
                   aria-hidden="true"
                   onClick={() => onOpen(t.id)}
                   className="btn btn-ghost size-8 min-h-8 p-0 text-foreground-muted"
-                  title="Details"
+                  title={m.transactions_row_details_title()}
                 >
                   <Icon name="chevron-right" className="size-4" />
                 </button>

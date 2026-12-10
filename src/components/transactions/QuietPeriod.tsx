@@ -3,6 +3,7 @@ import { EmptyState } from '~/components/ui/EmptyState'
 import { useDashboard } from '~/hooks/useDashboard'
 import { useSpending } from '~/hooks/useSpending'
 import { usePreferences } from '~/hooks/usePreferences'
+import { m } from '~/paraglide/messages.js'
 
 /** Transactions exist, just none in the period on screen. */
 export function QuietPeriod() {
@@ -13,7 +14,7 @@ export function QuietPeriod() {
   return (
     <EmptyState
       illustration="magnifier"
-      title={`Nothing in ${d.window.label}`}
+      title={m.transactions_quiet_period_title({ period: d.window.label })}
       action={
         period !== '12m' && (
           <button
@@ -31,7 +32,7 @@ export function QuietPeriod() {
             }
             className="btn btn-secondary px-4 text-sm"
           >
-            Show the last 12 months
+            {m.transactions_quiet_period_show_year_button()}
           </button>
         )
       }

@@ -2,6 +2,7 @@ import { useDashboard } from '~/hooks/useDashboard'
 import { MANUAL_ACCOUNT_ID, MANUAL_ACCOUNT_LABEL } from '~/lib/spending/accounts'
 import { CATEGORIES, CATEGORY_LABELS, type Category } from '~/lib/spending/categories'
 import { FLOW_LABELS, FLOWS, SOURCE_LABELS, SOURCES, sourceOf, type Flow, type Source } from '~/lib/spending/transaction-filters'
+import { m } from '~/paraglide/messages.js'
 import { FilterSelect } from './FilterSelect'
 
 export type FilterValues = { category?: Category; flow?: Flow; account?: string; source?: Source }
@@ -17,35 +18,35 @@ export function FilterControls({ category, flow, account, source, onChange }: Fi
   return (
     <>
       <FilterSelect
-        label="Category"
+        label={m.transactions_filter_category_label()}
         width="lg:w-40 xl:w-44"
         value={category ?? ''}
         onChange={(v) => onChange({ category: v || undefined })}
-        options={[{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
+        options={[{ value: '', label: m.transactions_filter_category_all() }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))]}
       />
       <FilterSelect
-        label="Type"
+        label={m.transactions_filter_type_label()}
         width="lg:w-40"
         value={flow ?? ''}
         onChange={(v) => onChange({ flow: v || undefined })}
-        options={[{ value: '', label: 'All types' }, ...FLOWS.map((f) => ({ value: f, label: FLOW_LABELS[f] }))]}
+        options={[{ value: '', label: m.transactions_filter_type_all() }, ...FLOWS.map((f) => ({ value: f, label: FLOW_LABELS[f]() }))]}
       />
       {(accountOptions.length > 1 || account) && (
         <FilterSelect
-          label="Account"
+          label={m.transactions_filter_account_label()}
           width="lg:w-44 xl:w-52"
           value={account ?? ''}
           onChange={(v) => onChange({ account: v || undefined })}
-          options={[{ value: '', label: 'All accounts' }, ...accountOptions]}
+          options={[{ value: '', label: m.transactions_filter_account_all() }, ...accountOptions]}
         />
       )}
       {(sources.length > 1 || source) && (
         <FilterSelect
-          label="Source"
+          label={m.transactions_filter_source_label()}
           width="lg:w-40"
           value={source ?? ''}
           onChange={(v) => onChange({ source: v || undefined })}
-          options={[{ value: '', label: 'All sources' }, ...SOURCES.map((s) => ({ value: s, label: SOURCE_LABELS[s] }))]}
+          options={[{ value: '', label: m.transactions_filter_source_all() }, ...SOURCES.map((s) => ({ value: s, label: SOURCE_LABELS[s]() }))]}
         />
       )}
     </>

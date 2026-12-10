@@ -7,8 +7,7 @@ import { track } from '~/lib/analytics'
 import { formatDay } from '~/lib/dates'
 import { CATEGORY_LABELS, isSpendingCategory, SPENDING_CATEGORIES, type Category, type SpendingCategory } from '~/lib/spending/categories'
 import type { DashboardTransaction } from '~/lib/spending/insights'
-
-const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))
+import { m } from '~/paraglide/messages.js'
 
 /** Moves a purchase to another category at once; never disabled, so focus stays put. */
 export function CategoryPicker({
@@ -43,15 +42,15 @@ export function CategoryPicker({
         startTransition(() => setSaved({ category: next, replaced }))
         track('transaction_recategorized')
       } catch {
-        notify({ tone: 'error', message: `Couldn’t move ${t.merchant} to ${CATEGORY_LABELS[next]}. Please try again.` })
+        notify({ tone: 'error', message: m.transactions_recategorize_error({ merchant: t.merchant, category: CATEGORY_LABELS[next] }) })
       }
     })
   }
 
   const edited = t.recategorized && (
-    <span className="shrink-0 text-accent-text" title={`Changed by you (the bank said ${CATEGORY_LABELS[t.bankCategory]})`}>
+    <span className="shrink-0 text-accent-text" title={m.transactions_category_edited_title({ category: CATEGORY_LABELS[t.bankCategory] })}>
       <Icon name="pencil" className="size-3" />
-      <span className="sr-only">Changed by you</span>
+      <span className="sr-only">{m.transactions_category_edited_label()}</span>
     </span>
   )
 
@@ -60,11 +59,11 @@ export function CategoryPicker({
       <Select
         id={id}
         variant={variant === 'field' ? 'field' : 'quiet'}
-        aria-label={id ? undefined : `Category for ${t.merchant} on ${formatDay(t.date)}`}
-        label="Categories"
+        aria-label={id ? undefined : m.transactions_category_picker_label({ merchant: t.merchant, date: formatDay(t.date) })}
+        label={m.transactions_category_picker_list_label()}
         value={value}
         onChange={(next) => isSpendingCategory(next) && commit(next)}
-        options={CATEGORY_OPTIONS}
+        options={SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
         className={variant === 'field' ? 'min-w-0 flex-1' : ''}
       />
       {edited}

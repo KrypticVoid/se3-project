@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { getRouteApi } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '~/components/ui/EmptyState'
@@ -11,6 +12,7 @@ import { setPreferences } from '~/lib/preferences'
 import { pageForFirstRow, pageWindow } from '~/lib/row-fit'
 import { isSpendingCategory } from '~/lib/spending/categories'
 import { filterTransactions, sortTransactions, type SortKey } from '~/lib/spending/transaction-filters'
+import { m } from '~/paraglide/messages.js'
 import { FilterControls } from './FilterControls'
 import { Filters } from './Filters'
 import { NoTransactionsYet } from './NoTransactionsYet'
@@ -136,7 +138,7 @@ export function TransactionsPage() {
   return (
     <section ref={sectionRef} aria-labelledby="transactions-title" className="flex min-h-0 flex-col border-t border-border-light max-lg:flex-1">
       <h2 id="transactions-title" className="sr-only">
-        Transactions, {d.window.label}
+        {m.transactions_title_with_period({ period: d.window.label })}
       </h2>
 
       <Filters
@@ -154,7 +156,7 @@ export function TransactionsPage() {
         // The table's header sticks to the top, so only the bottom edge fades.
         data-fade="bottom"
         className={`min-h-0 focus-visible:outline-offset-[-3px] ${compact ? 'flex-1 overflow-y-auto overscroll-contain' : 'scroll-area'}`}
-        aria-label="Transactions list"
+        aria-label={m.transactions_list_label()}
       >
         {visible.length === 0 ? (
           d.transactions.length === 0 ? (
@@ -162,16 +164,16 @@ export function TransactionsPage() {
           ) : (
             <EmptyState
               illustration="magnifier"
-              title="No transactions match"
+              title={m.transactions_no_match_title()}
               action={
                 activeFilters > 0 && (
                   <button type="button" onClick={clearAll} className="btn btn-secondary px-4 text-sm">
-                    Clear filters
+                    {m.transactions_no_match_clear_button()}
                   </button>
                 )
               }
             >
-              Try another search, filter or period.
+              {m.transactions_no_match_body()}
             </EmptyState>
           )
         ) : wide ? (
@@ -184,16 +186,20 @@ export function TransactionsPage() {
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-light px-5 py-3 sm:px-7 lg:px-9">
         <ResultCount count={filtered.length} />
         <p className="text-xs text-foreground-secondary sm:text-sm">
-          <span className="font-semibold text-ink">{formatCount(filtered.length)}</span> {filtered.length === 1 ? 'transaction' : 'transactions'}
+          <ParaglideMessage
+            message={m.transactions_footer_count}
+            inputs={{ count: filtered.length, shown: formatCount(filtered.length) }}
+            markup={{ num: ({ children }) => <span className="font-semibold text-ink">{children}</span> }}
+          />
           <span className="hidden sm:inline">
-            {moneyOut > 0 && <> · {formatMoneyWhole(moneyOut)} out</>}
-            {moneyIn > 0 && <> · {formatMoneyWhole(moneyIn)} in</>}
+            {moneyOut > 0 && <> · {m.transactions_footer_money_out({ amount: formatMoneyWhole(moneyOut) })}</>}
+            {moneyIn > 0 && <> · {m.transactions_footer_money_in({ amount: formatMoneyWhole(moneyIn) })}</>}
           </span>
           {/* Phones: the pager says where you are, and the screen decides the page length. */}
           {filtered.length > 0 && !compact && (
             <span className="text-foreground-muted">
               {' '}
-              · showing {first + 1}–{first + visible.length}
+              · {m.transactions_footer_showing({ from: first + 1, to: first + visible.length })}
             </span>
           )}
         </p>

@@ -184,6 +184,7 @@ export function PlanPage() {
           key={shownGoal.goal.id}
           row={shownGoal}
           asOf={d.asOf}
+          compact={compact}
           titleId="plan-detail-title"
           headingRef={headingRef}
           onEdit={() => setGoalEditor({ goal: shownGoal.goal })}

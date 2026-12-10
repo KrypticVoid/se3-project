@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PaceLegend, type LegendItem } from '~/components/charts/PaceLegend'
 import { PaceLine } from '~/components/charts/PaceLine'
 import { PaceTable, type PaceColumn } from '~/components/charts/PaceTable'
-import type { ChartStep, Comparison, PlotLine } from '~/components/charts/pace-line'
+import type { ChartStep, Comparison, PlotLine, Target } from '~/components/charts/pace-line'
 import { Icon } from '~/components/ui/Icon'
 import type { Granularity } from '~/lib/spending/periods'
 
@@ -12,6 +12,8 @@ type PlanChartProps = {
   granularity: Granularity
   line: PlotLine
   comparison?: Comparison | null
+  target?: Target | null
+  labelSpacing?: number
   /** The chart's accessible name, and the table's caption. */
   label: string
   /** Shown once there are two lines to tell apart; the dashes say which is which as well as the colour. */
@@ -19,8 +21,8 @@ type PlanChartProps = {
   columns: PaceColumn[]
 }
 
-/** A budget's running total with its key, and the same numbers as a table a button away. */
-export function PlanChart({ compact, buckets, granularity, line, comparison = null, label, legend, columns }: PlanChartProps) {
+/** A budget's or goal's running total with its key, and the same numbers as a table a button away. */
+export function PlanChart({ compact, buckets, granularity, line, comparison = null, target = null, labelSpacing, label, legend, columns }: PlanChartProps) {
   const [asTable, setAsTable] = useState(false)
   const rows = buckets
     .map((_, i) => i)
@@ -52,6 +54,8 @@ export function PlanChart({ compact, buckets, granularity, line, comparison = nu
             granularity={granularity}
             lines={[line]}
             comparison={comparison}
+            target={target}
+            labelSpacing={labelSpacing}
             label={label}
           />
         </div>

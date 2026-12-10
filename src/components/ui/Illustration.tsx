@@ -3,7 +3,7 @@ import type { DecorationName, IllustrationName } from './illustration-names'
 export type { IllustrationName } from './illustration-names'
 
 // Bump when the artwork changes: the files keep their names and are cached for a day (vite.config.ts).
-const ART_VERSION = 2
+const ART_VERSION = 3
 
 type IllustrationProps = {
   name: IllustrationName | DecorationName

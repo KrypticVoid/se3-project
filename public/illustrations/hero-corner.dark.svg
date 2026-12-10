@@ -1,19 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 400" width="520" height="400">
   <!-- GENERATED from hero-corner.svg by scripts/build-dark-illustrations.mjs. Do not edit. -->
-  <!-- ORORA decorative corner: the ORORA mark as a flat pastel supergraphic, with an ink thread. Anchor to a top-right corner. -->
+  <!-- ORORA decorative corner: the ORORA mark as a pastel supergraphic, its line drawn as an ink thread. Anchor to a top-right corner. -->
   <defs>
     <!-- ink: a gentle hand wobble on the linework -->
     <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
       <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5" result="warp"/>
       <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
     </filter>
+    <!-- the rays fade out as they rise, gone by the top edge, so the crop never shows -->
+    <linearGradient id="ray" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="0">
+      <stop offset="0" stop-color="#32386f"/>
+      <stop offset="0.45" stop-color="#32386f" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#32386f" stop-opacity="0"/>
+    </linearGradient>
   </defs>
-  <!-- the ORORA mark blown up: a peach pill under a lavender pill, as in the mark, cropped by the corner -->
-  <g transform="translate(236 -96) scale(7)" fill="none" stroke-width="7">
-    <rect x="26.5" y="1.5" width="19" height="39" rx="9.5" transform="rotate(45 36 21)" stroke="#5e4b57"/>
-    <rect x="4.5" y="23.5" width="39" height="19" rx="9.5" stroke="#32386f"/>
+  <!-- the rays, blown up, rising off the top edge -->
+  <g fill="url(#ray)">
+    <rect x="218.3" y="119.9" width="18" height="124.2" rx="9"/>
+    <rect x="244.6" y="75" width="18" height="167.4" rx="9"/>
+    <rect x="270.9" y="93.7" width="18" height="143.1" rx="9"/>
+    <rect x="297.2" y="36.2" width="18" height="189" rx="9"/>
+    <rect x="323.6" y="48.7" width="18" height="159.3" rx="9"/>
+    <rect x="349.9" y="-17.7" width="18" height="205.2" rx="9"/>
+    <rect x="376.2" y="-8.5" width="18" height="175.5" rx="9"/>
+    <rect x="402.6" y="-66.2" width="18" height="216" rx="9"/>
+    <rect x="428.9" y="-48.1" width="18" height="186.3" rx="9"/>
+    <rect x="455.2" y="-91.5" width="18" height="224.1" rx="9"/>
+    <rect x="481.5" y="-66.2" width="18" height="197.1" rx="9"/>
   </g>
+  <!-- the line rising through the rays, ending in its dot -->
   <g fill="none" stroke="#c9d0ea" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
-    <path stroke-width="3.2" d="M150 40 C214 30 250 78 262 128 C272 170 300 196 314 182 C328 166 300 156 288 176 C272 204 300 250 372 252"/>
+    <path stroke-width="3.2" d="M170.2 224 C184.2 250 210.2 262 216.2 246 C221.2 231 199.2 234 202.2 250 C205.2 264 228.2 261 246.2 258 C249.7 257.4 260.1 256.5 267.1 254.9 C274.2 253.2 281.2 251.1 288.1 248.2 C295.1 245.4 302.1 241.9 309.1 237.9 C316.1 233.8 323 228.9 330.1 224 C337.1 219 344 213.4 351 207.9 C358 202.5 365 196.7 372 191.3 C378.9 185.9 385.9 180.5 393 175.8 C399.9 171 406.9 166.6 413.9 162.9 C420.9 159.3 427.8 156.3 434.8 153.9 C441.8 151.5 448.9 149.7 455.7 148.5 C462.8 147.1 469.8 146.6 476.8 146.2 C483.8 145.8 494.2 145.8 497.7 145.7"/>
+  </g>
+  <g stroke="#c9d0ea" stroke-width="2.4" stroke-linejoin="round" filter="url(#ink)">
+    <circle cx="493.7" cy="145.7" r="9" fill="#5e4b57"/>
+    <path fill="#5e4b57" d="M176 116.2Q181.5 130.3 195.8 136Q181.5 141.5 176 155.8Q170.3 141.5 156.2 136Q170.3 130.3 176 116.2Z"/>
+    <path fill="#5e4b57" d="M214 73.1Q216.9 80.9 224.9 84Q216.9 86.9 214 94.9Q210.9 86.9 203.1 84Q210.9 80.9 214 73.1Z"/>
+    <path fill="#5e4b57" d="M262 35.9Q264.7 43.1 272.1 46Q264.7 48.7 262 56.1Q259.1 48.7 251.9 46Q259.1 43.1 262 35.9Z"/>
   </g>
 </svg>

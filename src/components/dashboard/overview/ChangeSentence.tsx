@@ -1,20 +1,33 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
+import type { ReactNode } from 'react'
 import { formatPercent } from '~/lib/money'
 import type { Dashboard } from '~/lib/spending/insights'
+import { m } from '~/paraglide/messages.js'
 
 /** "25% more than the same days last month": the words carry the meaning, the colour only echoes it. */
 export function ChangeSentence({ dashboard: d }: { dashboard: Dashboard }) {
   const change = d.totals.spent.change
   const className = 'mt-2 text-md text-foreground-secondary lg:short:mt-1.5'
-  if (change === null) return <p className={className}>Nothing earlier to compare with yet.</p>
-  const against = d.period === 'this-month' ? 'the same days last month' : d.window.previousLabel
-  if (Math.abs(change) < 0.005) return <p className={className}>About the same as {against}.</p>
+  if (change === null) return <p className={className}>{m.overview_change_none()}</p>
+  const sameDays = d.period === 'this-month'
+  const range = d.window.previousLabel
+  if (Math.abs(change) < 0.005) {
+    return <p className={className}>{sameDays ? m.overview_change_flat_same_days() : m.overview_change_flat_range({ range })}</p>
+  }
   const up = change > 0
+  const percent = formatPercent(Math.abs(change))
+  const markup = {
+    change: ({ children }: { children?: ReactNode }) => (
+      <span className={`font-medium ${up ? 'text-danger-text' : 'text-success-text'}`}>{children}</span>
+    ),
+  }
   return (
     <p className={className}>
-      <span className={`font-medium ${up ? 'text-danger-text' : 'text-success-text'}`}>
-        {formatPercent(Math.abs(change))} {up ? 'more' : 'less'}
-      </span>{' '}
-      than {against}
+      {sameDays ? (
+        <ParaglideMessage message={up ? m.overview_change_up_same_days : m.overview_change_down_same_days} inputs={{ percent }} markup={markup} />
+      ) : (
+        <ParaglideMessage message={up ? m.overview_change_up_range : m.overview_change_down_range} inputs={{ percent, range }} markup={markup} />
+      )}
     </p>
   )
 }

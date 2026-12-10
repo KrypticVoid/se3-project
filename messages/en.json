@@ -193,6 +193,155 @@
   "money_error_too_large": "Keep it to {max} or less.",
   "money_error_too_precise": "Amounts go to the cent, so two decimals at most.",
   "money_error_zero": "Enter an amount above R 0.",
+  "overview_line_food_hint": "Groceries and eating out",
+  "overview_line_food_label": "Food",
+  "overview_line_food_phrase": "food",
+  "overview_line_in_label": "Money in",
+  "overview_line_in_phrase": "money in",
+  "overview_line_left_hint": "Money in minus spending",
+  "overview_line_left_label": "Left over",
+  "overview_line_left_phrase": "money left over",
+  "overview_line_owed_hint": "On the debts you track",
+  "overview_line_owed_label": "Still owed",
+  "overview_line_owed_phrase": "your debt",
+  "overview_line_paid_debt_label": "Paid towards debt",
+  "overview_line_paid_debt_phrase": "debt payments",
+  "overview_line_saved_hint": "In your savings goals",
+  "overview_line_saved_in_label": "Put into savings",
+  "overview_line_saved_in_phrase": "money saved",
+  "overview_line_saved_label": "In savings",
+  "overview_line_saved_phrase": "your savings",
+  "overview_line_spent_label": "All spending",
+  "overview_line_spent_phrase": "all spending",
+  "overview_lines_list": "{items} and {last}",
+  "overview_lines_phrase_more": "{first} and {count} more",
+  "overview_lines_phrase_pair": "{first} and {second}",
+  "overview_note_biggest_body": "{merchant} on {date}, in {category}.",
+  "overview_note_biggest_title": "Biggest purchase: {amount}",
+  "overview_note_budget_near_body": "At this pace you'll spend about {projected} by {date}, {over} more than your {limit} budget.",
+  "overview_note_budget_near_title": "{name} could go over budget",
+  "overview_note_budget_over_body": "You've spent {spent} of your {limit} budget.",
+  "overview_note_budget_over_month_body": "You've spent {spent} of your {limit} budget this month.",
+  "overview_note_budget_over_title": "{name} is over budget",
+  "overview_note_budgets_near_body": "At this pace, {list} will pass their limits.",
+  "overview_note_budgets_near_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} budget could go over",
+        "countPlural=other": "{count} budgets could go over"
+      }
+    }
+  ],
+  "overview_note_budgets_over_body": "{list}.",
+  "overview_note_budgets_over_item": "{name} ({amount} over)",
+  "overview_note_budgets_over_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} budget is over",
+        "countPlural=other": "{count} budgets are over"
+      }
+    }
+  ],
+  "overview_note_cancelled_body": "Its last charge was on {date}, which saves you {amount} a month.",
+  "overview_note_cancelled_title": "No more {merchant}",
+  "overview_note_category_down_title": "{category} is down {percent}",
+  "overview_note_category_less_range_body": "{amount} less than in {range}.",
+  "overview_note_category_less_same_days_body": "{amount} less than the same days last month.",
+  "overview_note_category_more_range_at_body": "{amount} more than in {range}, mostly at {merchant}.",
+  "overview_note_category_more_range_body": "{amount} more than in {range}.",
+  "overview_note_category_more_same_days_at_body": "{amount} more than the same days last month, mostly at {merchant}.",
+  "overview_note_category_more_same_days_body": "{amount} more than the same days last month.",
+  "overview_note_category_up_title": "{category} is up {percent}",
+  "overview_note_credit_body": "Add it as a debt with its interest rate to see what it costs you and how much paying it off sooner saves.",
+  "overview_note_credit_title": "{account} owes {amount}",
+  "overview_note_debt_paid_body": "All {target} of it. Nicely done.",
+  "overview_note_debt_paid_title": "{goal} is paid off",
+  "overview_note_goal_behind_debt_body": "To clear it by {date}, pay about {amount} a month.",
+  "overview_note_goal_behind_save_body": "To reach {target} by {date}, put away about {amount} a month.",
+  "overview_note_goal_behind_title": "{goal} is falling behind",
+  "overview_note_goal_progress_body": "You're {percent} of the way there.",
+  "overview_note_goal_progress_debt_title": "{amount} off {goal} this month",
+  "overview_note_goal_progress_save_title": "{amount} into {goal} this month",
+  "overview_note_goal_reached_body": "{saved} saved of {target}. Time to set the next one?",
+  "overview_note_goal_reached_title": "You reached {goal}",
+  "overview_note_interest_body": "At {rate} a year, on {owed} still owed.",
+  "overview_note_interest_sooner_body": "Paying {extra} more a month clears it {months} sooner and saves about {saved}.",
+  "overview_note_interest_title": "{debt} costs about {amount} a month in interest",
+  "overview_note_interest_unpaid_body": "At {rate} a year. Paying about {payment} a month would clear it within a year.",
+  "overview_note_list_more": "{first}, {second} and {count} more",
+  "overview_note_list_pair": "{first} and {second}",
+  "overview_note_price_body": "It was {previous} a month: {yearly} more a year.",
+  "overview_note_price_title": "{merchant} went up to {amount}",
+  "overview_note_safe_month_end_body": [
+    {
+      "declarations": ["input count", "input perDay", "input total", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About {perDay} a day until the end of the month, after the {count} debit order still to go off ({total}).",
+        "countPlural=other": "About {perDay} a day until the end of the month, after the {count} debit orders still to go off ({total})."
+      }
+    }
+  ],
+  "overview_note_safe_month_end_no_bills_body": "About {perDay} a day until the end of the month, with no debit orders due before then.",
+  "overview_note_safe_month_end_title": "{amount} safe to spend until month-end",
+  "overview_note_safe_payday_body": [
+    {
+      "declarations": ["input count", "input perDay", "input date", "input total", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About {perDay} a day until payday on {date}, after the {count} debit order still to go off ({total}).",
+        "countPlural=other": "About {perDay} a day until payday on {date}, after the {count} debit orders still to go off ({total})."
+      }
+    }
+  ],
+  "overview_note_safe_payday_no_bills_body": "About {perDay} a day until payday on {date}, with no debit orders due before then.",
+  "overview_note_safe_payday_title": "{amount} safe to spend until payday",
+  "overview_note_safe_short_any_title": "Debit orders could take your account below zero",
+  "overview_note_safe_short_month_end_body": [
+    {
+      "declarations": ["input count", "input total", "input short", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The {count} debit order still to go off before the end of the month comes to {total}, {short} more than is in it now.",
+        "countPlural=other": "The {count} debit orders still to go off before the end of the month come to {total}, {short} more than is in it now."
+      }
+    }
+  ],
+  "overview_note_safe_short_payday_body": [
+    {
+      "declarations": ["input count", "input date", "input total", "input short", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The {count} debit order still to go off before payday on {date} comes to {total}, {short} more than is in it now.",
+        "countPlural=other": "The {count} debit orders still to go off before payday on {date} come to {total}, {short} more than is in it now."
+      }
+    }
+  ],
+  "overview_note_safe_short_title": "Debit orders could take {account} below zero",
+  "overview_note_spending_down_title": "Spending is down {percent}",
+  "overview_note_spending_less_range_body": "That's {amount} less than in {range}.",
+  "overview_note_spending_less_same_days_body": "That's {amount} less than the same days last month.",
+  "overview_note_spending_more_range_body": "That's {amount} more than in {range}.",
+  "overview_note_spending_more_same_days_body": "That's {amount} more than the same days last month.",
+  "overview_note_spending_up_title": "Spending is up {percent}",
+  "overview_note_subscriptions_body": "{names}.",
+  "overview_note_subscriptions_more_body": "{names} and {count} more.",
+  "overview_note_subscriptions_title": [
+    {
+      "declarations": ["input count", "input total", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{total} a month on {count} subscription",
+        "countPlural=other": "{total} a month on {count} subscriptions"
+      }
+    }
+  ],
+  "overview_note_weekends_body": "{percent} of your eating out, shopping, entertainment and travel spending happened on a Saturday or Sunday.",
+  "overview_note_weekends_title": "Weekends cost the most",
   "period_last_month": "Last month",
   "period_last_months": [
     {

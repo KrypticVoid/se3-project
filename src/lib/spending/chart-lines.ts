@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { m } from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, spendingCategorySchema, type SpendingCategory } from './categories'
 
 // Must not import insights.ts, which imports this.
@@ -41,20 +42,26 @@ export type LineMeta = {
   noun?: 'purchase' | 'payment'
 }
 
-const META: Record<Exclude<LineId, CategoryLine>, LineMeta> = {
-  spent: { label: 'All spending', short: 'All spending', phrase: 'all spending', noun: 'purchase' },
-  food: { label: 'Food', short: 'Food', phrase: 'food', hint: 'Groceries and eating out', noun: 'purchase' },
-  in: { label: 'Money in', short: 'Money in', phrase: 'money in', noun: 'payment' },
-  left: { label: 'Left over', short: 'Left over', phrase: 'money left over', hint: 'Money in minus spending' },
-  'paid-debt': { label: 'Paid towards debt', short: 'Paid towards debt', phrase: 'debt payments' },
-  'saved-in': { label: 'Put into savings', short: 'Put into savings', phrase: 'money saved' },
-  owed: { label: 'Still owed', short: 'Still owed', phrase: 'your debt', hint: 'On the debts you track' },
-  saved: { label: 'In savings', short: 'In savings', phrase: 'your savings', hint: 'In your savings goals' },
+type LineWords = { label: () => string; phrase: () => string; hint?: () => string; noun?: LineMeta['noun'] }
+
+const META: Record<Exclude<LineId, CategoryLine>, LineWords> = {
+  spent: { label: m.overview_line_spent_label, phrase: m.overview_line_spent_phrase, noun: 'purchase' },
+  food: { label: m.overview_line_food_label, phrase: m.overview_line_food_phrase, hint: m.overview_line_food_hint, noun: 'purchase' },
+  in: { label: m.overview_line_in_label, phrase: m.overview_line_in_phrase, noun: 'payment' },
+  left: { label: m.overview_line_left_label, phrase: m.overview_line_left_phrase, hint: m.overview_line_left_hint },
+  'paid-debt': { label: m.overview_line_paid_debt_label, phrase: m.overview_line_paid_debt_phrase },
+  'saved-in': { label: m.overview_line_saved_in_label, phrase: m.overview_line_saved_in_phrase },
+  owed: { label: m.overview_line_owed_label, phrase: m.overview_line_owed_phrase, hint: m.overview_line_owed_hint },
+  saved: { label: m.overview_line_saved_label, phrase: m.overview_line_saved_phrase, hint: m.overview_line_saved_hint },
 }
 
 export function lineMeta(id: LineId): LineMeta {
   const category = categoryOf(id)
-  if (!category) return META[id as Exclude<LineId, CategoryLine>]
+  if (!category) {
+    const words = META[id as Exclude<LineId, CategoryLine>]
+    const label = words.label()
+    return { label, short: label, phrase: words.phrase(), hint: words.hint?.(), noun: words.noun }
+  }
   const label = CATEGORY_LABELS[category]
   return { label, short: CATEGORY_SHORT_LABELS[category], phrase: label.toLowerCase(), noun: 'purchase' }
 }
@@ -67,14 +74,16 @@ export function selectionPhrase(ids: readonly LineId[]): string {
   // Two short names read better whole; longer ones would only be cut short.
   const [only] = rest
   const second = rest.length === 1 && only ? lineMeta(only).phrase : ''
-  return second && lead.length + second.length <= 24 ? `${lead} and ${second}` : `${lead} and ${rest.length} more`
+  return second && lead.length + second.length <= 24
+    ? m.overview_lines_phrase_pair({ first: lead, second })
+    : m.overview_lines_phrase_more({ first: lead, count: rest.length })
 }
 
 /** "Food", "Food and all spending", "Food, all spending and paid towards debt". */
 export function listLabels(ids: readonly LineId[]): string {
   const names = ids.map((id, i) => (i === 0 ? lineMeta(id).label : lineMeta(id).label.toLowerCase()))
   if (names.length <= 1) return names.join('')
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  return m.overview_lines_list({ items: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' })
 }
 
 /** Drops unknown and repeated ids, and lines of another kind than the first; at most three survive. */

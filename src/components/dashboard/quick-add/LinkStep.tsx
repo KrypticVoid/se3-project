@@ -5,7 +5,7 @@ import { Icon } from '~/components/ui/Icon'
 import { formatSignedMoney } from '~/lib/money'
 import { linkCandidates, linkRowDetail, linkStatus, MAX_CANDIDATES, MAX_RESULTS, searchTransactions, statusLine } from '~/lib/spending/goal-links'
 import type { DashboardTransaction } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { Chip } from './Chip'
 import { ChoiceRow } from './ChoiceRow'
 import { goalOf } from './quick-add-flow'
@@ -56,7 +56,7 @@ export function LinkStep({
       <Question id={questionId} focus={!picked && !notThere}>
         {question}
       </Question>
-      <p className="mt-1.5 text-md text-foreground-secondary">{m.quick_add_link_intro()}</p>
+      <p className="mt-1.5 text-md text-foreground-secondary">{messages.quick_add_link_intro()}</p>
       <div className={`relative ${ANSWERS}`}>
         <Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-foreground-muted" />
         <input
@@ -64,8 +64,8 @@ export function LinkStep({
           type="search"
           autoComplete="off"
           enterKeyHint="search"
-          aria-label={m.quick_add_link_search_label()}
-          placeholder={m.quick_add_link_search_placeholder()}
+          aria-label={messages.quick_add_link_search_label()}
+          placeholder={messages.quick_add_link_search_placeholder()}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onSearchKey}
@@ -75,7 +75,7 @@ export function LinkStep({
       {rows.length > 0 && (
         <>
           <p id={`${ids}-rows`} className="mt-4 text-sm text-foreground-muted">
-            {searching ? m.quick_add_link_matches_heading() : m.quick_add_link_recent_heading()}
+            {searching ? messages.quick_add_link_matches_heading() : messages.quick_add_link_recent_heading()}
           </p>
           <div role="group" aria-labelledby={`${ids}-rows`} className="mt-2 flex flex-col gap-2">
             {rows.map((t) => {
@@ -100,7 +100,7 @@ export function LinkStep({
       )}
       {searching && (rows.length === 0 || results.length > MAX_RESULTS) && (
         <p role="status" className="mt-2.5 text-sm text-foreground-muted">
-          {rows.length === 0 ? m.quick_add_link_no_matches({ query: query.trim() }) : m.quick_add_link_more_results()}
+          {rows.length === 0 ? messages.quick_add_link_no_matches({ query: query.trim() }) : messages.quick_add_link_more_results()}
         </p>
       )}
       <div className="mt-2">
@@ -109,8 +109,8 @@ export function LinkStep({
           focus={notThere}
           onClick={onNotThere}
           chip={<Chip icon="plus" tint="neutral" />}
-          title={m.quick_add_link_not_there_title()}
-          detail={m.quick_add_link_not_there_detail()}
+          title={messages.quick_add_link_not_there_title()}
+          detail={messages.quick_add_link_not_there_detail()}
         />
       </div>
       <FieldError id={`${ids}-link-error`} message={errors.link} alert />

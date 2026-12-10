@@ -4,7 +4,7 @@ import { addMonths, formatMonthYearShort, monthKey, type IsoDate } from '~/lib/d
 import { formatMoneyWhole } from '~/lib/money'
 import { extraSteps, formatRate, monthsText, payMore, paymentToClear } from '~/lib/spending/interest'
 import type { GoalRow } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 const CHIP =
   'btn btn-secondary min-h-9 px-3 text-sm max-lg:min-h-11 aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text'
@@ -24,7 +24,7 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
     return (
       <p className="mb-5 text-sm text-foreground-muted lg:short:mb-3">
         <ParaglideMessage
-          message={m.plan_interest_add_rate}
+          message={messages.plan_interest_add_rate}
           markup={{
             action: ({ children }) => (
               <button type="button" onClick={onEdit} className="inline-action font-medium text-accent-text hover:underline">
@@ -42,13 +42,13 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
   let course: string
   if (payment !== null && payoff && interest.clearsOn) {
     const inputs = { payment: formatMoneyWhole(payment), date: monthOf(interest.clearsOn), interest: formatMoneyWhole(payoff.interest) }
-    course = interest.paymentFrom === 'planned' ? m.plan_interest_course_planned(inputs) : m.plan_interest_course_pace(inputs)
+    course = interest.paymentFrom === 'planned' ? messages.plan_interest_course_planned(inputs) : messages.plan_interest_course_pace(inputs)
   } else if (payment !== null) {
-    course = m.plan_interest_course_not_covered({ payment: formatMoneyWhole(payment), amount: formatMoneyWhole(inAYear) })
+    course = messages.plan_interest_course_not_covered({ payment: formatMoneyWhole(payment), amount: formatMoneyWhole(inAYear) })
   } else if (interest.toClearByDue && row.goal.dueDate) {
-    course = m.plan_interest_course_by_due({ amount: formatMoneyWhole(interest.toClearByDue), date: monthOf(row.goal.dueDate) })
+    course = messages.plan_interest_course_by_due({ amount: formatMoneyWhole(interest.toClearByDue), date: monthOf(row.goal.dueDate) })
   } else {
-    course = m.plan_interest_course_in_a_year({ amount: formatMoneyWhole(inAYear) })
+    course = messages.plan_interest_course_in_a_year({ amount: formatMoneyWhole(inAYear) })
   }
 
   const change = payment !== null && extra !== null ? payMore(owed, rate, payment, { extra }) : null
@@ -62,10 +62,10 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
     <section aria-labelledby="interest-title" className="mb-5 border-t border-border-light pt-4 lg:short:mb-3 lg:short:pt-3">
       <p className="text-md text-ink">
         <span id="interest-title" className="pane-title mr-2">
-          {m.plan_interest_title()}
+          {messages.plan_interest_title()}
         </span>
         <ParaglideMessage
-          message={m.plan_interest_per_month}
+          message={messages.plan_interest_per_month}
           inputs={{ amount: formatMoneyWhole(interest.perMonth), rate: formatRate(rate) }}
           markup={{ num: ({ children }) => <span className="num">{children}</span> }}
         />
@@ -74,7 +74,7 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
 
       {steps.length > 0 && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div role="group" aria-label={m.plan_interest_extra_label()} className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label={messages.plan_interest_extra_label()} className="flex flex-wrap gap-1.5">
             {steps.map((step, index) => (
               <button key={step} type="button" aria-pressed={extra === step} onClick={() => setPicked(extra === step ? null : index)} className={CHIP}>
                 +{formatMoneyWhole(step)}
@@ -84,18 +84,18 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 text-sm text-ink">
             {clearBy && sooner?.monthsSooner ? (
               <ParaglideMessage
-                message={m.plan_interest_extra_result_sooner}
+                message={messages.plan_interest_extra_result_sooner}
                 inputs={{ ...clearBy, duration: monthsText(sooner.monthsSooner) }}
                 markup={{ num: ({ children }) => <span className="num">{children}</span> }}
               />
             ) : clearBy ? (
               <ParaglideMessage
-                message={m.plan_interest_extra_result}
+                message={messages.plan_interest_extra_result}
                 inputs={clearBy}
                 markup={{ num: ({ children }) => <span className="num">{children}</span> }}
               />
             ) : (
-              <span className="text-foreground-muted">{m.plan_interest_extra_hint()}</span>
+              <span className="text-foreground-muted">{messages.plan_interest_extra_hint()}</span>
             )}
           </p>
         </div>

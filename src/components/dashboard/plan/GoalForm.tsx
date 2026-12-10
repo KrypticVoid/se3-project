@@ -13,7 +13,7 @@ import { errorText } from '~/lib/error-text'
 import type { Dashboard } from '~/lib/spending/insights'
 import { latestGoalDate, newId } from '~/lib/spending/plan-rules'
 import type { Goal } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { DeleteButton } from './DeleteButton'
 import { DeleteFooter } from './DeleteFooter'
 import { focusFirstInvalid } from './focus-first-invalid'
@@ -86,7 +86,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
       track('goal_saved', { operation: initial ? 'updated' : 'created', goal_type: kind, has_due_date: Boolean(dueDate) })
       onClose()
     } catch (error) {
-      setFormError(errorText(error, m.plan_form_save_failed()))
+      setFormError(errorText(error, messages.plan_form_save_failed()))
     } finally {
       setSaving(false)
     }
@@ -99,13 +99,13 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
       <DialogBody>
         <FormAlert message={formError} />
         <Segmented
-          label={m.plan_goal_kind_label()}
+          label={messages.plan_goal_kind_label()}
           value={kind}
           onChange={(v) => setKind(v)}
           options={[
             // Short enough to sit whole beside its partner on a phone.
-            { value: 'save', label: m.plan_goal_kind_save() },
-            { value: 'debt', label: m.plan_goal_kind_debt() },
+            { value: 'save', label: messages.plan_goal_kind_save() },
+            { value: 'debt', label: messages.plan_goal_kind_debt() },
           ]}
         />
         <Field
@@ -113,8 +113,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
           data-autofocus
           className="mt-3"
           labelClassName={FIELD_LABEL}
-          label={m.plan_form_name_label()}
-          placeholder={kind === 'save' ? m.plan_goal_name_placeholder_save() : m.plan_goal_name_placeholder_debt()}
+          label={messages.plan_form_name_label()}
+          placeholder={kind === 'save' ? messages.plan_goal_name_placeholder_save() : messages.plan_goal_name_placeholder_debt()}
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
@@ -128,7 +128,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
           <MoneyField
             id={`${ids}-target`}
             labelClassName={FIELD_LABEL}
-            label={kind === 'save' ? m.plan_goal_target_label_save() : m.plan_goal_target_label_debt()}
+            label={kind === 'save' ? messages.plan_goal_target_label_save() : messages.plan_goal_target_label_debt()}
             value={target}
             onValueChange={(text, _cents, how) => {
               setTarget(text)
@@ -144,7 +144,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
               labelClassName={FIELD_LABEL}
               label={
                 <>
-                  {m.plan_goal_start_label()} <span className="font-normal text-foreground-muted">{m.plan_form_optional()}</span>
+                  {messages.plan_goal_start_label()} <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>
                 </>
               }
               value={start}
@@ -161,13 +161,13 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
               labelClassName={FIELD_LABEL}
               label={
                 <>
-                  {m.plan_goal_rate_label()} <span className="font-normal text-foreground-muted">{m.plan_form_optional()}</span>
+                  {messages.plan_goal_rate_label()} <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>
                 </>
               }
               inputMode="decimal"
               autoComplete="off"
-              placeholder={m.plan_goal_rate_placeholder()}
-              hint={m.plan_goal_rate_hint()}
+              placeholder={messages.plan_goal_rate_placeholder()}
+              hint={messages.plan_goal_rate_hint()}
               value={rate}
               onChange={(e) => {
                 setRate(tidyRate(e.target.value))
@@ -184,10 +184,10 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
             labelClassName={FIELD_LABEL}
             label={
               <>
-                {m.plan_goal_repayment_label()} <span className="font-normal text-foreground-muted">{m.plan_form_optional()}</span>
+                {messages.plan_goal_repayment_label()} <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>
               </>
             }
-            hint={m.plan_goal_repayment_hint()}
+            hint={messages.plan_goal_repayment_hint()}
             value={repayment}
             onValueChange={(text, _cents, how) => {
               setRepayment(text)
@@ -198,8 +198,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
         )}
         <div className="mt-3">
           <label htmlFor={`${ids}-due`} className={FIELD_LABEL}>
-            {kind === 'save' ? m.plan_goal_due_label_save() : m.plan_goal_due_label_debt()}{' '}
-            <span className="font-normal text-foreground-muted">{m.plan_form_optional()}</span>
+            {kind === 'save' ? messages.plan_goal_due_label_save() : messages.plan_goal_due_label_debt()}{' '}
+            <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>
           </label>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {[3, 6, 12].map((n) => (
@@ -213,7 +213,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
                 }}
                 className="btn btn-secondary min-h-10 px-3 text-sm aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text"
               >
-                {m.plan_goal_due_chip({ month: formatMonthShort(monthKey(months(n))), count: n })}
+                {messages.plan_goal_due_chip({ month: formatMonthShort(monthKey(months(n))), count: n })}
               </button>
             ))}
             <input
@@ -237,14 +237,14 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
         {kind === 'debt' && creditAccounts.length > 0 && (
           <SelectField
             id={`${ids}-account`}
-            label={m.plan_goal_account_label()}
+            label={messages.plan_goal_account_label()}
             value={accountId}
             onChange={(value) => {
               setAccountId(value)
               clear('account')
             }}
             options={[
-              { value: '', label: m.plan_goal_account_none() },
+              { value: '', label: messages.plan_goal_account_none() },
               ...creditAccounts.map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` })),
             ]}
             error={errors.account}
@@ -252,15 +252,15 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
         )}
       </DialogBody>
       {deleting && remove ? (
-        <DeleteFooter question={m.plan_goal_delete_question()} busy={saving} onDelete={remove} onKeep={() => setDeleting(false)} />
+        <DeleteFooter question={messages.plan_goal_delete_question()} busy={saving} onDelete={remove} onKeep={() => setDeleting(false)} />
       ) : (
         <DialogFooter>
           {remove && <DeleteButton onClick={() => setDeleting(true)} />}
           <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-            {m.common_cancel()}
+            {messages.common_cancel()}
           </button>
           <button type="submit" disabled={saving} className="btn btn-primary px-5">
-            {saving ? m.common_saving() : initial ? m.plan_goal_save() : m.plan_goal_create()}
+            {saving ? messages.common_saving() : initial ? messages.plan_goal_save() : messages.plan_goal_create()}
           </button>
         </DialogFooter>
       )}

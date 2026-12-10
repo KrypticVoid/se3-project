@@ -14,7 +14,7 @@ import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/l
 import type { Dashboard } from '~/lib/spending/insights'
 import { budgetDateBounds, newId } from '~/lib/spending/plan-rules'
 import type { Budget } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { DeleteButton } from './DeleteButton'
 import { DeleteFooter } from './DeleteFooter'
 import { focusFirstInvalid } from './focus-first-invalid'
@@ -87,7 +87,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
       track('budget_saved', { operation: initial ? 'updated' : 'created', period_type: repeat })
       onClose()
     } catch (error) {
-      setFormError(errorText(error, m.plan_form_save_failed()))
+      setFormError(errorText(error, messages.plan_form_save_failed()))
     } finally {
       setSaving(false)
     }
@@ -99,7 +99,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
         <FormAlert message={formError} />
         <SelectField
           id={`${ids}-category`}
-          label={m.plan_budget_category_label()}
+          label={messages.plan_budget_category_label()}
           value={category}
           onChange={(v) => {
             setCategory(v)
@@ -107,7 +107,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           }}
           options={[
             ...SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
-            { value: '', label: m.plan_budget_category_none() },
+            { value: '', label: messages.plan_budget_category_none() },
           ]}
           describedBy={existing && category ? `${ids}-category-error` : undefined}
         />
@@ -118,10 +118,10 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
             role={errors.category ? 'alert' : undefined}
             className={`mt-1 text-xs ${errors.category ? 'font-medium text-danger-text' : 'text-foreground-secondary'}`}
           >
-            {m.plan_budget_category_taken({ category: CATEGORY_LABELS[category] })}{' '}
+            {messages.plan_budget_category_taken({ category: CATEGORY_LABELS[category] })}{' '}
             {onEditOther && (
               <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => onEditOther(existing)}>
-                {m.plan_budget_category_edit_other()}
+                {messages.plan_budget_category_edit_other()}
               </button>
             )}
           </p>
@@ -132,10 +132,10 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           labelClassName={FIELD_LABEL}
           label={
             <>
-              {m.plan_form_name_label()} {category && <span className="font-normal text-foreground-muted">{m.plan_form_optional()}</span>}
+              {messages.plan_form_name_label()} {category && <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>}
             </>
           }
-          placeholder={category ? CATEGORY_LABELS[category] : m.plan_budget_name_placeholder()}
+          placeholder={category ? CATEGORY_LABELS[category] : messages.plan_budget_name_placeholder()}
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
@@ -149,7 +149,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           id={`${ids}-amount`}
           className="mt-3"
           labelClassName={FIELD_LABEL}
-          label={m.plan_budget_limit_label()}
+          label={messages.plan_budget_limit_label()}
           data-autofocus=""
           value={amount}
           onValueChange={(text, _cents, how) => {
@@ -160,7 +160,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           hint={
             suggestion && (
               <>
-                {m.plan_budget_limit_usual({
+                {messages.plan_budget_limit_usual({
                   amount: formatMoneyWhole(suggestion),
                   category: CATEGORY_LABELS[category as SpendingCategory].toLowerCase(),
                 })}{' '}
@@ -172,7 +172,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
                     clear('amount')
                   }}
                 >
-                  {m.plan_budget_limit_use()}
+                  {messages.plan_budget_limit_use()}
                 </button>
               </>
             )
@@ -180,12 +180,12 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
         />
         <div className="mt-3">
           <Segmented
-            label={m.plan_budget_repeat_label()}
+            label={messages.plan_budget_repeat_label()}
             value={repeat}
             onChange={(v) => setRepeat(v)}
             options={[
-              { value: 'monthly', label: m.plan_budget_repeat_monthly() },
-              { value: 'dates', label: m.plan_budget_repeat_dates() },
+              { value: 'monthly', label: messages.plan_budget_repeat_monthly() },
+              { value: 'dates', label: messages.plan_budget_repeat_dates() },
             ]}
           />
         </div>
@@ -196,7 +196,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
               name="from"
               type="date"
               labelClassName={FIELD_LABEL}
-              label={m.plan_budget_from_label()}
+              label={messages.plan_budget_from_label()}
               value={from}
               min={initial?.period.kind === 'dates' && initial.period.from < bounds.earliest ? initial.period.from : bounds.earliest}
               max={bounds.latest}
@@ -211,7 +211,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
               name="to"
               type="date"
               labelClassName={FIELD_LABEL}
-              label={m.plan_budget_to_label()}
+              label={messages.plan_budget_to_label()}
               value={to}
               min={from || bounds.earliest}
               max={initial?.period.kind === 'dates' && initial.period.to > bounds.latest ? initial.period.to : bounds.latest}
@@ -225,15 +225,15 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
         )}
       </DialogBody>
       {deleting && remove ? (
-        <DeleteFooter question={m.plan_budget_delete_question()} busy={saving} onDelete={remove} onKeep={() => setDeleting(false)} />
+        <DeleteFooter question={messages.plan_budget_delete_question()} busy={saving} onDelete={remove} onKeep={() => setDeleting(false)} />
       ) : (
         <DialogFooter>
           {remove && <DeleteButton onClick={() => setDeleting(true)} />}
           <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-            {m.common_cancel()}
+            {messages.common_cancel()}
           </button>
           <button type="submit" disabled={saving} className="btn btn-primary px-5">
-            {saving ? m.common_saving() : initial ? m.plan_budget_save() : m.plan_budget_create()}
+            {saving ? messages.common_saving() : initial ? messages.plan_budget_save() : messages.plan_budget_create()}
           </button>
         </DialogFooter>
       )}

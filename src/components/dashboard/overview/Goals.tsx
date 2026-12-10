@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Icon } from '~/components/ui/Icon'
 import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { goalWords } from '~/lib/spending/plan-words'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { PLAN_TONE_TEXT } from '../plan/plan-classes'
 import { PaneHeading } from './PaneHeading'
 import type { PaneProps } from './pane-props'
@@ -24,19 +24,19 @@ export function Goals({ dashboard: d, className = '' }: PaneProps) {
         action={
           <Link to="/dashboard/budgets" search={{ view: 'goals' }} className={CARD_LINK}>
             {open.length > shown.length
-              ? m.overview_goals_all({ count: open.length })
+              ? messages.overview_goals_all({ count: open.length })
               : open.length
-                ? m.overview_goals_open()
-                : m.overview_goals_start()}{' '}
+                ? messages.overview_goals_open()
+                : messages.overview_goals_start()}{' '}
             <Icon name="arrow-right" className="size-4" />
           </Link>
         }
       >
-        {m.overview_goals_title()}
+        {messages.overview_goals_title()}
       </PaneHeading>
 
       {shown.length === 0 ? (
-        <p className="mt-1 text-sm leading-relaxed text-foreground-secondary">{m.overview_goals_empty()}</p>
+        <p className="mt-1 text-sm leading-relaxed text-foreground-secondary">{messages.overview_goals_empty()}</p>
       ) : (
         <ul className="mt-1 flex flex-col">
           {shown.map((row) => {

@@ -1,5 +1,5 @@
 import { Dialog } from '~/components/ui/Dialog'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { BudgetForm, type BudgetFormProps } from './BudgetForm'
 
 export function BudgetDialog({ open, initial, dashboard: d, onClose, onSave, onDelete, onEditOther }: BudgetFormProps & { open: boolean }) {
@@ -7,8 +7,8 @@ export function BudgetDialog({ open, initial, dashboard: d, onClose, onSave, onD
     <Dialog
       open={open}
       onClose={onClose}
-      title={initial ? m.plan_budget_dialog_edit_title() : m.plan_budget_dialog_new_title()}
-      description={m.plan_budget_dialog_description()}
+      title={initial ? messages.plan_budget_dialog_edit_title() : messages.plan_budget_dialog_new_title()}
+      description={messages.plan_budget_dialog_description()}
     >
       {/* Keyed, so switching to another budget starts its form afresh. */}
       {open && (

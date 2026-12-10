@@ -11,20 +11,20 @@ import { formatDay } from '~/lib/dates'
 import { formatMoney, formatMoneyWhole, formatSignedMoneyWhole } from '~/lib/money'
 import { kindOf, lineMeta, listLabels, type LineId, type Slot } from '~/lib/spending/chart-lines'
 import type { Period } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { balanceMove } from './balance-move'
 import { LinePicker } from './LinePicker'
 import { CHART_HEIGHT } from './pace-classes'
 import type { PaneProps } from './pane-props'
 
 const months = (count: number) => ({
-  current: () => m.overview_pace_these_months({ count }),
-  previous: () => m.overview_pace_months_before({ count }),
+  current: () => messages.overview_pace_these_months({ count }),
+  previous: () => messages.overview_pace_months_before({ count }),
 })
 
 const LINE_NAMES: Record<Period, { current: () => string; previous: () => string }> = {
-  'this-month': { current: m.overview_pace_this_month, previous: m.overview_pace_last_month },
-  'last-month': { current: m.overview_pace_last_month, previous: m.overview_pace_month_before },
+  'this-month': { current: messages.overview_pace_this_month, previous: messages.overview_pace_last_month },
+  'last-month': { current: messages.overview_pace_last_month, previous: messages.overview_pace_month_before },
   '3m': months(3),
   '6m': months(6),
   '12m': months(12),
@@ -32,10 +32,10 @@ const LINE_NAMES: Record<Period, { current: () => string; previous: () => string
 
 /** The table's per-step column for a lone running total; spending lines say Spent. */
 const STEP_HEADINGS: Partial<Record<LineId, () => string>> = {
-  in: m.overview_pace_column_received,
-  left: m.overview_pace_column_net,
-  'paid-debt': m.overview_pace_column_paid,
-  'saved-in': m.overview_pace_column_saved,
+  in: messages.overview_pace_column_received,
+  left: messages.overview_pace_column_net,
+  'paid-debt': messages.overview_pace_column_paid,
+  'saved-in': messages.overview_pace_column_saved,
 }
 
 /** A column heading with the line's key, so the table reads like the chart. */
@@ -63,14 +63,14 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
   const comparison = names.previous.toLowerCase()
   const label =
     kind === 'balance'
-      ? m.overview_pace_label_balance({ lines: listLabels(ids), range })
+      ? messages.overview_pace_label_balance({ lines: listLabels(ids), range })
       : allSpending
         ? previous
-          ? m.overview_pace_label_spending_compared({ range, comparison })
-          : m.overview_pace_label_spending({ range })
+          ? messages.overview_pace_label_spending_compared({ range, comparison })
+          : messages.overview_pace_label_spending({ range })
         : previous
-          ? m.overview_pace_label_lines_compared({ lines: listLabels(ids), range, comparison })
-          : m.overview_pace_label_lines({ lines: listLabels(ids), range })
+          ? messages.overview_pace_label_lines_compared({ lines: listLabels(ids), range, comparison })
+          : messages.overview_pace_label_lines({ lines: listLabels(ids), range })
 
   const plotLines: PlotLine[] = chosen.map((line) => {
     const meta = lineMeta(line.id)
@@ -111,10 +111,10 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
       ? [
           {
             key: 'step',
-            header: STEP_HEADINGS[single.id]?.() ?? m.overview_pace_column_spent(),
+            header: STEP_HEADINGS[single.id]?.() ?? messages.overview_pace_column_spent(),
             cell: (i) => formatMoney(single.steps?.[i] ?? 0),
           },
-          { key: 'so-far', header: m.overview_pace_column_so_far(), cell: (i) => whole(single.values[i]), strong: true },
+          { key: 'so-far', header: messages.overview_pace_column_so_far(), cell: (i) => whole(single.values[i]), strong: true },
           ...(previous ? [{ key: 'previous', header: names.previous, cell: (i: number) => whole(previous[i]), edge: true }] : []),
         ]
       : single
@@ -122,7 +122,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
             { key: single.id, header: keyed(slots[single.id], lineMeta(single.id).label), cell: (i) => whole(single.values[i]), strong: true },
             {
               key: 'change',
-              header: m.overview_pace_column_change(),
+              header: messages.overview_pace_column_change(),
               edge: true,
               cell: (i) => {
                 const now = single.values[i]
@@ -149,7 +149,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
         <h2 id="pace-title" className="pane-title flex min-w-0 items-baseline gap-1 overflow-visible">
           {/* Real spaces between the words, so the heading's name reads as a sentence. */}
           <ParaglideMessage
-            message={kind === 'total' ? m.overview_pace_heading_total : m.overview_pace_heading_balance}
+            message={kind === 'total' ? messages.overview_pace_heading_total : messages.overview_pace_heading_balance}
             markup={{
               words: ({ children }) => <span className="shrink-0">{children}</span>,
               picker: () => <LinePicker dashboard={d} value={ids} slots={slots} onChange={choose} />,
@@ -165,7 +165,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
             onClick={() => setAsTable((v) => !v)}
           >
             <Icon name={asTable ? 'chart' : 'table'} className="size-4" />
-            {asTable ? m.overview_pace_view_chart() : m.overview_pace_view_table()}
+            {asTable ? messages.overview_pace_view_chart() : messages.overview_pace_view_table()}
           </button>
         </div>
       </div>
@@ -174,7 +174,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
         // A goal set up after this period: say so, rather than drawing an empty frame.
         <div className={`mt-2 flex w-full items-center justify-center px-6 ${CHART_HEIGHT}`}>
           <p className="max-w-xs text-center text-sm leading-relaxed text-foreground-secondary">
-            {since ? m.overview_pace_untracked_since({ date: formatDay(since) }) : m.overview_pace_untracked()}
+            {since ? messages.overview_pace_untracked_since({ date: formatDay(since) }) : messages.overview_pace_untracked()}
           </p>
         </div>
       ) : asTable ? (
@@ -183,7 +183,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
           granularity={d.series.granularity}
           columns={columns}
           rows={rows}
-          caption={allSpending ? m.overview_pace_label_spending({ range }) : label}
+          caption={allSpending ? messages.overview_pace_label_spending({ range }) : label}
           className={`mt-2 ${CHART_HEIGHT}`}
         />
       ) : (

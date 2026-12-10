@@ -1,5 +1,5 @@
 import type { Slot } from '~/lib/spending/chart-lines'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { LineKey } from './LineKey'
 
 /** `dashed`: a line's projection; `previous`: the grey dotted line it's measured against. */
@@ -9,7 +9,7 @@ export function PaceLegend({ items, className = '' }: { items: LegendItem[]; cla
   return (
     <ul
       className={`min-w-0 items-center gap-4 text-xs text-foreground-secondary ${className}`}
-      aria-label={m.chart_legend_label()}
+      aria-label={messages.chart_legend_label()}
       data-lines={items.length > 1 && !items.some((item) => item.previous) ? 'many' : undefined}
     >
       {items.map((item) => (

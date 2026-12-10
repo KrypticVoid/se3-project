@@ -8,7 +8,7 @@ import { errorText } from '~/lib/error-text'
 import { CATEGORY_LABELS, type SpendingCategory } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Budget } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { focusFirstInvalid } from './focus-first-invalid'
 import { suggestedBudgets, suggestionProblem, toRands } from './plan-forms'
 
@@ -48,7 +48,7 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
       if (!picked.has(b.id)) return []
       const read = suggestionProblem(amounts[b.id] ?? '')
       if (read.error || !read.cents) {
-        next[b.id] = read.error ?? m.plan_budget_error_limit_required()
+        next[b.id] = read.error ?? messages.plan_budget_error_limit_required()
         return []
       }
       return [{ ...b, limit: read.cents }]
@@ -62,7 +62,7 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
       await onAdd(chosen)
       onClose()
     } catch (error) {
-      setFormError(errorText(error, m.plan_form_save_failed()))
+      setFormError(errorText(error, messages.plan_form_save_failed()))
     } finally {
       setSaving(false)
     }
@@ -94,7 +94,7 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
                   <MoneyInput
                     className="w-36 shrink-0"
                     inputClassName="min-h-10 py-2"
-                    aria-label={m.plan_suggest_amount_label({ category: CATEGORY_LABELS[category] })}
+                    aria-label={messages.plan_suggest_amount_label({ category: CATEGORY_LABELS[category] })}
                     value={amounts[b.id] ?? ''}
                     onValueChange={(text, _cents, how) => {
                       setAmounts((current) => ({ ...current, [b.id]: text }))
@@ -116,7 +116,7 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
                 ) : (
                   noted === b.id && (
                     <p id={`${checkId}-note`} aria-live="polite" className="mt-1 text-right text-xs text-foreground-secondary">
-                      {m.ui_money_typing_note()}
+                      {messages.ui_money_typing_note()}
                     </p>
                   )
                 )}
@@ -135,16 +135,16 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
             }}
             className="btn btn-ghost mt-1 -ml-2 px-2 text-sm font-normal text-accent-text"
           >
-            {m.plan_suggest_show_more({ count: offers.length - SHOWN_FIRST })}
+            {messages.plan_suggest_show_more({ count: offers.length - SHOWN_FIRST })}
           </button>
         )}
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-          {m.common_cancel()}
+          {messages.common_cancel()}
         </button>
         <button type="submit" disabled={saving || picked.size === 0} className="btn btn-primary px-5">
-          {saving ? m.plan_suggest_adding() : picked.size === 0 ? m.plan_suggest_submit_none() : m.plan_suggest_submit({ count: picked.size })}
+          {saving ? messages.plan_suggest_adding() : picked.size === 0 ? messages.plan_suggest_submit_none() : messages.plan_suggest_submit({ count: picked.size })}
         </button>
       </DialogFooter>
     </form>

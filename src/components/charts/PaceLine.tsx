@@ -3,7 +3,7 @@ import { useElementSize } from '~/hooks/useElementSize'
 import { formatCount, formatMoneyCompact, formatMoneyWhole, formatMoneyWholeOrCents } from '~/lib/money'
 import type { LineKind, Slot } from '~/lib/spending/chart-lines'
 import type { Granularity } from '~/lib/spending/periods'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { ChartTooltip } from './ChartTooltip'
 import { LineKey } from './LineKey'
 import { bucketLabel, CONTEXT_COLOR, SLOT_COLORS, type ChartStep, type Comparison, type PlotLine, type Target } from './pace-line'
@@ -13,14 +13,14 @@ const MARGIN = { top: 24, right: 6, bottom: 24, left: 50 }
 // The least gap between x-axis labels, by what they say ("12", "3 Nov", "Sept").
 const LABEL_SPACING: Record<Granularity, number> = { day: 40, week: 60, month: 40 }
 const STEP_TOTAL: Record<Granularity, (inputs: { amount: string }) => string> = {
-  day: m.chart_step_total_day,
-  week: m.chart_step_total_week,
-  month: m.chart_step_total_month,
+  day: messages.chart_step_total_day,
+  week: messages.chart_step_total_week,
+  month: messages.chart_step_total_month,
 }
 const STEP_COUNT: Record<NonNullable<PlotLine['noun']>, (inputs: { count: number; shown: string }) => string> = {
-  purchase: m.chart_step_purchases,
-  payment: m.chart_step_payments,
-  deposit: m.chart_step_deposits,
+  purchase: messages.chart_step_purchases,
+  payment: messages.chart_step_payments,
+  deposit: messages.chart_step_deposits,
 }
 
 // The comparison is dotted as well as grey, and a projection long-dashed, so neither leans on colour alone.
@@ -223,7 +223,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       const value = at(l.values, i)
       const projected = at(l.projection?.values, i)
       if (value !== null) rows.push({ key: l.id, name: l.name, value, slot: l.slot, tone: 'line' })
-      else if (projected !== null) rows.push({ key: `${l.id}-projection`, name: l.projection?.name ?? m.chart_projection_name({ name: l.name }), value: projected, slot: l.slot, tone: 'projection' })
+      else if (projected !== null) rows.push({ key: `${l.id}-projection`, name: l.projection?.name ?? messages.chart_projection_name({ name: l.name }), value: projected, slot: l.slot, tone: 'projection' })
     }
     const before = compare ? at(compare.values, i) : null
     if (compare && before !== null) rows.push({ key: 'comparison', name: compare.name, value: before, tone: 'context' })
@@ -231,7 +231,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   }
 
   const joinsAt = (i: number) =>
-    lines.flatMap((l) => (l.joins ?? []).filter((j) => j.index === i).map((j) => m.chart_started_tracking({ name: j.name })))
+    lines.flatMap((l) => (l.joins ?? []).filter((j) => j.index === i).map((j) => messages.chart_started_tracking({ name: j.name })))
 
   const noteAt = (i: number) => {
     const notes: string[] = []
@@ -248,7 +248,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
         const change = (single.values[i] ?? 0) - (first ?? 0)
         if (first !== null && (single.start !== null || i > firstIndex)) {
           const amount = formatMoneyWholeOrCents(Math.abs(change))
-          notes.push(change === 0 ? m.chart_balance_same() : change < 0 ? m.chart_balance_less({ amount }) : m.chart_balance_more({ amount }))
+          notes.push(change === 0 ? messages.chart_balance_same() : change < 0 ? messages.chart_balance_less({ amount }) : messages.chart_balance_more({ amount }))
         }
       }
     }
@@ -260,8 +260,8 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       ...(buckets[i] ? [bucketLabel(buckets[i], granularity)] : []),
       ...rowsAt(i).map((r) => {
         const inputs = { name: r.name, amount: formatMoneyWhole(r.value) }
-        if (kind !== 'total' || r.tone === 'projection') return m.chart_readout_value(inputs)
-        return r.tone === 'context' ? m.chart_readout_by_then(inputs) : m.chart_readout_so_far(inputs)
+        if (kind !== 'total' || r.tone === 'projection') return messages.chart_readout_value(inputs)
+        return r.tone === 'context' ? messages.chart_readout_by_then(inputs) : messages.chart_readout_so_far(inputs)
       }),
       ...joinsAt(i),
     ].join('. ')
@@ -278,7 +278,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       className="relative h-full min-h-28 touch-pan-y rounded-control focus-visible:outline-offset-4"
       tabIndex={0}
       role="group"
-      aria-label={m.chart_pace_line_label({ label })}
+      aria-label={messages.chart_pace_line_label({ label })}
       aria-describedby={liveId}
       data-lines={many ? 'many' : undefined}
       onKeyDown={onKeyDown}

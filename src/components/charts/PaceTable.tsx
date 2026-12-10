@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import type { Granularity } from '~/lib/spending/periods'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { bucketLabel, type ChartStep } from './pace-line'
 
 export type PaceColumn = { key: string; header: ReactNode; cell: (i: number) => string; strong?: boolean; edge?: boolean }
 
 const STEP_NAMES: Record<Granularity, () => string> = {
-  day: m.chart_table_day_header,
-  week: m.chart_table_week_header,
-  month: m.chart_table_month_header,
+  day: messages.chart_table_day_header,
+  week: messages.chart_table_week_header,
+  month: messages.chart_table_month_header,
 }
 
 /** The chart as a table: the full equivalent for anyone not reading the lines. `className` sets its height. */

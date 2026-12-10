@@ -7,7 +7,7 @@ import { Icon } from '~/components/ui/Icon'
 import { formatMoney, formatMoneyWhole } from '~/lib/money'
 import type { BudgetRow } from '~/lib/spending/insights'
 import { budgetAmounts, budgetPeriod, budgetPlaces, budgetSeries, budgetWords } from '~/lib/spending/plan-words'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { DetailHead } from './DetailHead'
 import { DetailHero } from './DetailHero'
 import { DetailLead } from './DetailLead'
@@ -33,22 +33,22 @@ export function BudgetDetail({
   const words = budgetWords(row)
   const series = budgetSeries(row)
   const monthly = row.budget.period.kind === 'monthly'
-  const facts = [budgetPlaces(row), row.lastMonth !== null ? m.plan_budget_fact_last_month({ amount: formatMoneyWhole(row.lastMonth) }) : null].filter(Boolean)
+  const facts = [budgetPlaces(row), row.lastMonth !== null ? messages.plan_budget_fact_last_month({ amount: formatMoneyWhole(row.lastMonth) }) : null].filter(Boolean)
   // The sentence already says it for these: nothing spent, not started, or only regular payments.
-  const amounts = row.phase === 'upcoming' || row.spent === 0 || words.word === m.plan_budget_paid_for_month() ? null : budgetAmounts(row)
+  const amounts = row.phase === 'upcoming' || row.spent === 0 || words.word === messages.plan_budget_paid_for_month() ? null : budgetAmounts(row)
   const legend: LegendItem[] = [
-    { key: 'spent', text: m.plan_chart_spent(), slot: 0 },
-    ...(series.projection ? [{ key: 'projection', text: m.plan_chart_at_this_pace(), slot: 0 as const, dashed: true }] : []),
-    { key: 'even', text: m.plan_chart_even_pace(), previous: true },
+    { key: 'spent', text: messages.plan_chart_spent(), slot: 0 },
+    ...(series.projection ? [{ key: 'projection', text: messages.plan_chart_at_this_pace(), slot: 0 as const, dashed: true }] : []),
+    { key: 'even', text: messages.plan_chart_even_pace(), previous: true },
   ]
   const whole = (value: number | null | undefined) => (value === null || value === undefined ? '–' : formatMoneyWhole(value))
   const columns: PaceColumn[] = [
-    { key: 'step', header: m.plan_table_spent(), cell: (i) => (series.values[i] === null ? '–' : formatMoney(series.added[i] ?? 0)) },
-    { key: 'so-far', header: m.plan_table_so_far(), cell: (i) => whole(series.values[i]), strong: true },
+    { key: 'step', header: messages.plan_table_spent(), cell: (i) => (series.values[i] === null ? '–' : formatMoney(series.added[i] ?? 0)) },
+    { key: 'so-far', header: messages.plan_table_so_far(), cell: (i) => whole(series.values[i]), strong: true },
     ...(series.projection
-      ? [{ key: 'projection', header: m.plan_chart_at_this_pace(), cell: (i: number) => whole(series.values[i] === null ? series.projection?.[i] : null) }]
+      ? [{ key: 'projection', header: messages.plan_chart_at_this_pace(), cell: (i: number) => whole(series.values[i] === null ? series.projection?.[i] : null) }]
       : []),
-    { key: 'even', header: m.plan_chart_even_pace(), cell: (i) => whole(series.even[i]), edge: true },
+    { key: 'even', header: messages.plan_chart_even_pace(), cell: (i) => whole(series.even[i]), edge: true },
   ]
 
   return (
@@ -60,7 +60,7 @@ export function BudgetDetail({
         title={row.name}
         sub={budgetPeriod(row)}
         onEdit={onEdit}
-        editLabel={m.plan_budget_edit}
+        editLabel={messages.plan_budget_edit}
       />
       <DetailHero tone={words.tone === 'over' ? 'over' : 'ink'}>{words.hero}</DetailHero>
       <DetailLead>
@@ -74,17 +74,17 @@ export function BudgetDetail({
         granularity={series.granularity}
         line={{
           id: 'spent',
-          name: m.plan_chart_spent(),
+          name: messages.plan_chart_spent(),
           slot: 0,
           start: 0,
           values: series.values,
           steps: series.added,
           counts: series.counts,
           noun: 'purchase',
-          projection: series.projection ? { values: series.projection, name: m.plan_chart_at_this_pace() } : null,
+          projection: series.projection ? { values: series.projection, name: messages.plan_chart_at_this_pace() } : null,
         }}
-        comparison={{ name: m.plan_chart_even_pace(), values: series.even }}
-        label={m.plan_budget_chart_label({ name: row.name, amount: formatMoneyWhole(row.limit) })}
+        comparison={{ name: messages.plan_chart_even_pace(), values: series.even }}
+        label={messages.plan_budget_chart_label({ name: row.name, amount: formatMoneyWhole(row.limit) })}
         legend={legend}
         columns={columns}
       />
@@ -94,13 +94,13 @@ export function BudgetDetail({
         <div className="flex items-center gap-4">
           {row.category && monthly && (
             <Link to="/dashboard/transactions" search={{ category: row.category, period: 'this-month' }} className={FOOT_LINK}>
-              {m.plan_budget_see_purchases()}
+              {messages.plan_budget_see_purchases()}
             </Link>
           )}
           {enabled && (
-            <button type="button" onClick={() => ask(m.plan_budget_ask({ name: row.name }), 'insight')} className={FOOT_LINK}>
+            <button type="button" onClick={() => ask(messages.plan_budget_ask({ name: row.name }), 'insight')} className={FOOT_LINK}>
               <Icon name="sparkle" className="size-4" />
-              {m.plan_ask_about_this()}
+              {messages.plan_ask_about_this()}
             </button>
           )}
         </div>

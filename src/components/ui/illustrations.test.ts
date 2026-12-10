@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { BRAND_COPPER, DARK, LIGHT, toDark } from '../../../scripts/illustration-palette.mjs'
+import { DARK, LIGHT, toDark } from '../../../scripts/illustration-palette.mjs'
 import { DECORATIONS, ILLUSTRATIONS } from './illustration-names'
 
 const dir = new URL('../../../public/illustrations/', import.meta.url)
@@ -11,11 +11,6 @@ const lightNames = files.filter((f) => !f.endsWith('.dark.svg')).map((f) => f.sl
 
 const hexesIn = (svg: string) => [...svg.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase())
 const paletteHexes = new Set(Object.values(LIGHT))
-
-/** Off-palette colours a single file may use on purpose. */
-const EXCEPTIONS: Record<string, string[]> = {
-  card: [BRAND_COPPER], // the mini ORORA mark keeps the real brand copper
-}
 
 describe('illustration files', () => {
   it('has a light source and a dark twin for every name, and no unregistered art', () => {
@@ -44,8 +39,7 @@ describe('light sources', () => {
   for (const name of lightNames) {
     it(`${name}.svg uses only the illustration palette`, () => {
       const svg = read(`${name}.svg`)
-      const allowed = new Set([...paletteHexes, ...(EXCEPTIONS[name] ?? [])])
-      const stray = hexesIn(svg).filter((hex) => !allowed.has(hex))
+      const stray = hexesIn(svg).filter((hex) => !paletteHexes.has(hex))
       assert.deepEqual([...new Set(stray)], [], 'add the colour to scripts/illustration-palette.mjs (with a dark value) or use one already there')
       // Colours only as palette hexes: a named colour or rgb() would slip past the dark swap.
       for (const [, attr, value = ''] of svg.matchAll(/\b(fill|stroke|stop-color|flood-color)="([^"]+)"/g)) {
@@ -62,7 +56,6 @@ describe('dark twins', () => {
       if (role === 'glint') assert.equal(DARK[hex], undefined, 'glints stay white in the dark')
       else assert.ok(DARK[hex], `${role} (${hex}) has no dark value and would glare on navy`)
     }
-    assert.ok(DARK[BRAND_COPPER], 'the brand copper follows --color-brand-copper in the dark')
   })
 
   for (const name of lightNames) {

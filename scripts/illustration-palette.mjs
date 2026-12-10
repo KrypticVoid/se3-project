@@ -14,9 +14,6 @@ export const LIGHT = {
   glint: '#ffffff', // glints; stays white in the dark too
 }
 
-// card.svg's logo keeps the brand copper, one step off the old one so a palette find-and-replace misses it.
-export const BRAND_COPPER = '#d98b6d'
-
 // Pastels turn dusky so they don't glare on navy; #ffffff is left out so glints stay white.
 export const DARK = {
   [LIGHT.ink]: '#e4e8f6',
@@ -28,7 +25,6 @@ export const DARK = {
   [LIGHT.powder]: '#4f5f9c',
   [LIGHT.mist]: '#2a3570',
   [LIGHT.lavender]: '#4a4f9e',
-  [BRAND_COPPER]: '#e09477', // the dark theme's --color-brand-copper
 }
 
 // The hero corner is a large shape on the page, where even the dusky fills would glare on #0b1020.

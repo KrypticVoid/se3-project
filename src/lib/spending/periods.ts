@@ -8,16 +8,18 @@ import {
   type IsoDate,
   type MonthKey,
 } from '~/lib/dates'
+import { m } from '~/paraglide/messages.js'
 import type { Period } from './schema'
 
 export type Granularity = 'day' | 'week' | 'month'
 
+// Getters, so each read gives the words in the current language.
 export const PERIOD_OPTIONS: { id: Period; label: string; short: string }[] = [
-  { id: 'this-month', label: 'This month', short: 'This month' },
-  { id: 'last-month', label: 'Last month', short: 'Last month' },
-  { id: '3m', label: 'Last 3 months', short: '3 months' },
-  { id: '6m', label: 'Last 6 months', short: '6 months' },
-  { id: '12m', label: 'Last 12 months', short: '12 months' },
+  { id: 'this-month', get label() { return m.period_this_month() }, get short() { return m.period_this_month() } },
+  { id: 'last-month', get label() { return m.period_last_month() }, get short() { return m.period_last_month() } },
+  { id: '3m', get label() { return m.period_last_months({ count: 3 }) }, get short() { return m.period_months_short({ count: 3 }) } },
+  { id: '6m', get label() { return m.period_last_months({ count: 6 }) }, get short() { return m.period_months_short({ count: 6 }) } },
+  { id: '12m', get label() { return m.period_last_months({ count: 12 }) }, get short() { return m.period_months_short({ count: 12 }) } },
 ]
 
 export const DEFAULT_PERIOD: Period = 'this-month'
@@ -49,7 +51,7 @@ export function periodWindow(period: Period, asOf: IsoDate): PeriodWindow {
         chart: { from: range.from, to: endOfMonth(asOf) },
         granularity: 'day',
         label: formatRange(range),
-        previousLabel: 'the same days last month',
+        previousLabel: m.period_previous_same_days(),
       }
     }
     case 'last-month': {

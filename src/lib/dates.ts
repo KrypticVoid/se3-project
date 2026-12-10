@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { m } from '~/paraglide/messages.js'
 import { LOCALE } from './money'
 
 // Dates are 'YYYY-MM-DD' strings; arithmetic runs in UTC, so server and browser agree.
@@ -121,7 +122,7 @@ export function formatRelativeTime(isoTimestamp: string, now = Date.now()): stri
   const seconds = Math.round((new Date(isoTimestamp).getTime() - now) / 1000)
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
   const abs = Math.abs(seconds)
-  if (abs < 45) return 'just now'
+  if (abs < 45) return m.dates_just_now()
   if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute')
   if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), 'hour')
   return rtf.format(Math.round(seconds / 86_400), 'day')

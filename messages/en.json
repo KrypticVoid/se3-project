@@ -100,7 +100,72 @@
   "auth_strength_weak": "Weak",
   "auth_strength_weak_hint": "Add another word or two.",
   "auth_switch_to_signin": "Sign in",
+  "category_bills": "Bills & utilities",
+  "category_bills_short": "Bills",
+  "category_debt": "Debt",
+  "category_dining": "Eating out",
+  "category_entertainment": "Entertainment",
+  "category_entertainment_short": "Going out",
+  "category_groceries": "Groceries",
+  "category_health": "Health & fitness",
+  "category_health_short": "Health",
+  "category_home": "Home & rent",
+  "category_home_short": "Home",
+  "category_income": "Money in",
+  "category_other": "Other",
+  "category_savings": "Savings",
+  "category_shopping": "Shopping",
+  "category_subscriptions": "Subscriptions",
+  "category_transport": "Transport",
+  "category_travel": "Travel",
+  "chart_balance_less": "{amount} less than at the start",
+  "chart_balance_more": "{amount} more than at the start",
+  "chart_balance_same": "The same as at the start",
+  "chart_legend_label": "Lines",
+  "chart_pace_line_label": "{label}. Use the arrow keys to read each value.",
+  "chart_projection_name": "{name}, at this pace",
+  "chart_readout_by_then": "{name}: {amount} by then",
+  "chart_readout_so_far": "{name}: {amount} so far",
+  "chart_readout_value": "{name}: {amount}",
+  "chart_started_tracking": "Started tracking {name}",
+  "chart_step_deposits": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} deposit",
+        "countPlural=other": "{shown} deposits"
+      }
+    }
+  ],
+  "chart_step_payments": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} payment",
+        "countPlural=other": "{shown} payments"
+      }
+    }
+  ],
+  "chart_step_purchases": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} purchase",
+        "countPlural=other": "{shown} purchases"
+      }
+    }
+  ],
+  "chart_step_total_day": "{amount} that day",
+  "chart_step_total_month": "{amount} that month",
+  "chart_step_total_week": "{amount} that week",
+  "chart_table_day_header": "Day",
+  "chart_table_month_header": "Month",
+  "chart_table_week_header": "Week",
   "common_cancel": "Cancel",
+  "common_close": "Close",
   "common_continue": "Continue",
   "common_copied": "Copied",
   "common_copy": "Copy",
@@ -109,6 +174,7 @@
   "common_saving": "Saving…",
   "common_sign_out": "Sign out",
   "common_try_again": "Try again",
+  "dates_just_now": "just now",
   "error_generic": "Something went wrong. Please try again.",
   "landing_feature_budgets_body": "Monthly limits with a month-end forecast, suggested from your own history.",
   "landing_feature_budgets_title": "Budgets that keep up",
@@ -118,6 +184,37 @@
   "landing_feature_sorted_title": "Every rand, sorted",
   "landing_intro": "ORORA turns your account activity into plain answers: what you spend on, what changed, which subscriptions crept up, and whether you’re on track this month.",
   "landing_title": "See where your money {#accent}really goes{/accent}",
+  "money_error_decimal_mark": "Use one comma or point for the cents, like 1 234,56.",
+  "money_error_grouping": "Check the commas and points, like 1 234,56.",
+  "money_error_minus": "Leave out the minus sign, just the amount.",
+  "money_error_not_a_number": "Use numbers only, like 250 or 99,95.",
+  "money_error_required": "Enter an amount.",
+  "money_error_too_large": "Keep it to {max} or less.",
+  "money_error_too_precise": "Amounts go to the cent, so two decimals at most.",
+  "money_error_zero": "Enter an amount above R 0.",
+  "period_last_month": "Last month",
+  "period_last_months": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Last {count} month",
+        "countPlural=other": "Last {count} months"
+      }
+    }
+  ],
+  "period_months_short": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} month",
+        "countPlural=other": "{count} months"
+      }
+    }
+  ],
+  "period_previous_same_days": "the same days last month",
+  "period_this_month": "This month",
   "recovery_code_explain": "Your data is locked with your password, and nobody at ORORA can unlock it or reset it for you. If you forget your password, this code is the only way back in.",
   "recovery_code_file_account": "Account: {email}",
   "recovery_code_file_code": "Code:    {code}",
@@ -135,5 +232,23 @@
   "recovery_code_new_submit": "Make a new code",
   "recovery_code_replaced_intro": "A newer recovery code was made on another device, so the one shown here no longer works. Enter your password to make a fresh one.",
   "recovery_code_save_title": "Save your recovery code",
-  "recovery_code_saved": "I’ve saved it somewhere safe"
+  "recovery_code_saved": "I’ve saved it somewhere safe",
+  "shell_action_failed": "That didn’t save. Please try again.",
+  "shell_sync_error": "Couldn’t reach your bank just now. Showing what’s on this device.",
+  "shell_sync_error_not_set_up": "{reason} Showing what’s on this device.",
+  "ui_dialog_discard": "Discard",
+  "ui_dialog_discard_prompt": "Discard what you’ve entered?",
+  "ui_dialog_keep_editing": "Keep editing",
+  "ui_field_password_hide": "Hide",
+  "ui_field_password_hide_label": "Hide password",
+  "ui_field_password_show": "Show",
+  "ui_field_password_show_label": "Show password",
+  "ui_money_typing_note": "Numbers only, with up to two decimals for cents.",
+  "ui_theme_toggle_label": "Dark mode",
+  "ui_theme_toggle_to_dark_title": "Switch to dark mode",
+  "ui_theme_toggle_to_light_title": "Switch to light mode",
+  "ui_toast_action_title_mac": "{action} (⌘Z)",
+  "ui_toast_action_title_other": "{action} (Ctrl+Z)",
+  "ui_toast_shortcut_hint_mac": "Press Command Z to {action}.",
+  "ui_toast_shortcut_hint_other": "Press Control Z to {action}."
 }

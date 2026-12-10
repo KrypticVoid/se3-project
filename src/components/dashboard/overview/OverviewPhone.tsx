@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { tabPanel } from '~/components/ui/tab-panel'
 import { TabList } from '~/components/ui/TabList'
+import { useMediaQuery } from '~/hooks/useMediaQuery'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Period } from '~/lib/spending/schema'
 import * as messages from '~/paraglide/messages.js'
@@ -10,6 +11,9 @@ import { Pace } from './Pace'
 import { WhereItWent } from './WhereItWent'
 
 type Story = 'summary' | 'notes' | 'where'
+
+/** The notes have the screen to themselves: three fit on most phones before "Show all". */
+const ROOM_FOR_THREE_NOTES = '(min-height: 740px)'
 
 const STORIES: { id: Story; label: () => string }[] = [
   { id: 'summary', label: messages.overview_story_summary },
@@ -22,6 +26,7 @@ export function OverviewPhone({ dashboard, period }: { dashboard: Dashboard; per
   const [story, setStory] = useState<Story>('summary')
   const scroller = useRef<HTMLDivElement>(null)
   const props = { dashboard, period }
+  const notesShown = useMediaQuery(ROOM_FOR_THREE_NOTES) ? 3 : 2
   const show = (next: Story) => {
     setStory(next)
     // Each story starts at its top, not wherever the last one was left.
@@ -45,7 +50,7 @@ export function OverviewPhone({ dashboard, period }: { dashboard: Dashboard; per
           <Pace {...props} className="flex" />
         </div>
         <div {...tabPanel('story', 'notes')} hidden={story !== 'notes'}>
-          <Insights {...props} compact limit={2} className="flex" />
+          <Insights {...props} compact limit={notesShown} className="flex" />
         </div>
         <div {...tabPanel('story', 'where')} hidden={story !== 'where'}>
           <WhereItWent {...props} compact className="flex" />

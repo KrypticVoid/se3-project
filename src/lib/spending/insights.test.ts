@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { buildDashboard, type DashboardInput } from './insights'
 import type { Budget, Goal, Transaction } from './schema'
 
-const tx = (id: string, date: string, amount: number, category: Transaction['category'], extra: Partial<Transaction> = {}): Transaction => ({
+const makeTransaction = (id: string, date: string, amount: number, category: Transaction['category'], extra: Partial<Transaction> = {}): Transaction => ({
   id,
   date,
   merchant: id,
@@ -37,35 +37,35 @@ function input(transactions: Transaction[]): DashboardInput {
 }
 
 describe('buildDashboard', () => {
-  const d = buildDashboard(
+  const dashboard = buildDashboard(
     input([
-      tx('salary', '2026-11-01', 500_000, 'income'),
-      tx('shop', '2026-11-05', -10_000, 'groceries'),
-      tx('save', '2026-11-10', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
-      tx('pay-card', '2026-11-11', -30_000, 'debt', { goalId: 'g_card', source: 'manual' }),
-      tx('dinner', '2026-11-12', -5_000, 'dining', { budgetId: 'b_dates' }),
-      tx('card-new', '2026-11-15', -7_000, 'shopping', { accountId: 'acc_card' }),
+      makeTransaction('salary', '2026-11-01', 500_000, 'income'),
+      makeTransaction('shop', '2026-11-05', -10_000, 'groceries'),
+      makeTransaction('save', '2026-11-10', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
+      makeTransaction('pay-card', '2026-11-11', -30_000, 'debt', { goalId: 'g_card', source: 'manual' }),
+      makeTransaction('dinner', '2026-11-12', -5_000, 'dining', { budgetId: 'b_dates' }),
+      makeTransaction('card-new', '2026-11-15', -7_000, 'shopping', { accountId: 'acc_card' }),
       // Already in the "owed right now" figure when the goal was set up that day.
-      tx('card-old', '2026-11-01', -9_999, 'shopping', { accountId: 'acc_card' }),
+      makeTransaction('card-old', '2026-11-01', -9_999, 'shopping', { accountId: 'acc_card' }),
       // In the future relative to asOf: ignored.
-      tx('later', '2026-11-25', -1_000, 'groceries'),
+      makeTransaction('later', '2026-11-25', -1_000, 'groceries'),
     ]),
   )
 
   it('leaves savings and debt moves out of spending and income', () => {
-    assert.equal(d.totals.spent.current, 10_000 + 5_000 + 7_000 + 9_999)
-    assert.equal(d.totals.income.current, 500_000)
+    assert.equal(dashboard.totals.spent.current, 10_000 + 5_000 + 7_000 + 9_999)
+    assert.equal(dashboard.totals.income.current, 500_000)
   })
 
   it('counts purchases towards category budgets and assigned budgets', () => {
-    const byId = Object.fromEntries(d.budgets.rows.map((r) => [r.id, r]))
+    const byId = Object.fromEntries(dashboard.budgets.rows.map((budget) => [budget.id, budget]))
     assert.equal(byId.b_groceries?.spent, 10_000)
     assert.equal(byId.b_groceries?.name, 'Groceries')
     assert.equal(byId.b_dates?.spent, 5_000)
   })
 
   it('moves savings and debt goals', () => {
-    const byId = Object.fromEntries(d.goals.map((g) => [g.goal.id, g]))
+    const byId = Object.fromEntries(dashboard.goals.map((goal) => [goal.goal.id, goal]))
     assert.equal(byId.g_holiday?.current, 30_000)
     assert.equal(byId.g_holiday?.progress, 0.3)
     // 2000 owed, 300 paid off, 70 new on the linked card (the same-day bank charge is excluded).
@@ -73,34 +73,34 @@ describe('buildDashboard', () => {
   })
 
   it('compares with the same days last month', () => {
-    assert.deepEqual(d.window.previous, { from: '2026-10-01', to: '2026-10-20' })
+    assert.deepEqual(dashboard.window.previous, { from: '2026-10-01', to: '2026-10-20' })
   })
 })
 
 describe('spending over time', () => {
-  const d = buildDashboard(
+  const dashboard = buildDashboard(
     input([
-      tx('rent', '2026-11-01', -800_000, 'home'),
-      tx('shop', '2026-11-03', -10_000, 'groceries'),
-      tx('save', '2026-11-04', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
-      tx('oct-rent', '2026-10-01', -800_000, 'home'),
-      tx('oct-shop', '2026-10-20', -5_000, 'groceries'),
-      tx('oct-late', '2026-10-31', -7_000, 'groceries'),
+      makeTransaction('rent', '2026-11-01', -800_000, 'home'),
+      makeTransaction('shop', '2026-11-03', -10_000, 'groceries'),
+      makeTransaction('save', '2026-11-04', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
+      makeTransaction('oct-rent', '2026-10-01', -800_000, 'home'),
+      makeTransaction('oct-shop', '2026-10-20', -5_000, 'groceries'),
+      makeTransaction('oct-late', '2026-10-31', -7_000, 'groceries'),
     ]),
   )
-  const buckets = d.series.buckets
+  const buckets = dashboard.series.buckets
 
   it('keeps a running total that ends at the headline figure, recurring payments included', () => {
     assert.equal(buckets.length, 30)
     assert.equal(buckets[0]?.total, 800_000)
     assert.equal(buckets[2]?.total, 810_000)
-    assert.equal(buckets[19]?.total, d.totals.spent.current)
+    assert.equal(buckets[19]?.total, dashboard.totals.spent.current)
     // 21 November is after asOf.
     assert.equal(buckets[20]?.total, null)
   })
 
   it('runs last month alongside, matching the comparison on the same day', () => {
-    assert.equal(buckets[19]?.previous, d.totals.spent.previous)
+    assert.equal(buckets[19]?.previous, dashboard.totals.spent.previous)
     // The days still to come show where last month went; 31 October has no partner.
     assert.equal(buckets[29]?.previous, 805_000)
   })
@@ -109,14 +109,14 @@ describe('spending over time', () => {
 describe('recurring payments', () => {
   it('finds a monthly subscription and its price rise', () => {
     const months = ['06', '07', '08', '09', '10', '11']
-    const netflix = months.map((m, i) => tx(`nf${m}`, `2026-${m}-07`, i < 3 ? -17_900 : -19_900, 'subscriptions', { merchant: 'Netflix' }))
-    const d = buildDashboard(input(netflix))
-    const payment = d.recurring.payments.find((p) => p.merchant === 'Netflix')
+    const netflix = months.map((month, i) => makeTransaction(`nf${month}`, `2026-${month}-07`, i < 3 ? -17_900 : -19_900, 'subscriptions', { merchant: 'Netflix' }))
+    const dashboard = buildDashboard(input(netflix))
+    const payment = dashboard.recurring.payments.find((candidate) => candidate.merchant === 'Netflix')
     assert.ok(payment)
     assert.equal(payment.amount, 19_900)
     assert.equal(payment.previousAmount, 17_900)
     assert.equal(payment.nextDate, '2026-12-07')
-    assert.ok(d.insights.some((i) => i.id === 'price-Netflix'))
+    assert.ok(dashboard.insights.some((insight) => insight.id === 'price-Netflix'))
   })
 })
 
@@ -144,26 +144,26 @@ describe('budget schema', () => {
 
 describe('chart lines', () => {
   const base = [
-    tx('salary', '2026-11-01', 500_000, 'income'),
-    tx('shop', '2026-11-05', -10_000, 'groceries'),
-    tx('save', '2026-11-10', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
-    tx('pay-card', '2026-11-11', -30_000, 'debt', { goalId: 'g_card', source: 'manual' }),
-    tx('dinner', '2026-11-12', -5_000, 'dining', { budgetId: 'b_dates' }),
-    tx('card-new', '2026-11-15', -7_000, 'shopping', { accountId: 'acc_card' }),
-    tx('card-old', '2026-11-01', -9_999, 'shopping', { accountId: 'acc_card' }),
-    tx('oct-shop', '2026-10-04', -4_000, 'groceries'),
-    tx('oct-dinner', '2026-10-09', -6_000, 'dining'),
-    tx('oct-salary', '2026-10-01', 480_000, 'income'),
+    makeTransaction('salary', '2026-11-01', 500_000, 'income'),
+    makeTransaction('shop', '2026-11-05', -10_000, 'groceries'),
+    makeTransaction('save', '2026-11-10', -20_000, 'savings', { goalId: 'g_holiday', source: 'manual' }),
+    makeTransaction('pay-card', '2026-11-11', -30_000, 'debt', { goalId: 'g_card', source: 'manual' }),
+    makeTransaction('dinner', '2026-11-12', -5_000, 'dining', { budgetId: 'b_dates' }),
+    makeTransaction('card-new', '2026-11-15', -7_000, 'shopping', { accountId: 'acc_card' }),
+    makeTransaction('card-old', '2026-11-01', -9_999, 'shopping', { accountId: 'acc_card' }),
+    makeTransaction('oct-shop', '2026-10-04', -4_000, 'groceries'),
+    makeTransaction('oct-dinner', '2026-10-09', -6_000, 'dining'),
+    makeTransaction('oct-salary', '2026-10-01', 480_000, 'income'),
   ]
-  const d = buildDashboard(input(base))
-  const lines = d.series.lines
-  const lastValue = (values: (number | null)[] | undefined) => values?.filter((v) => v !== null).at(-1)
+  const dashboard = buildDashboard(input(base))
+  const lines = dashboard.series.lines
+  const lastValue = (values: (number | null)[] | undefined) => values?.filter((value) => value !== null).at(-1)
 
   it('draws all spending exactly as the series does', () => {
-    assert.deepEqual(lines.spent?.values, d.series.buckets.map((b) => b.total))
-    assert.deepEqual(lines.spent?.previous, d.series.buckets.map((b) => b.previous))
-    assert.deepEqual(lines.spent?.steps?.slice(0, 20), d.series.buckets.slice(0, 20).map((b) => b.spent))
-    assert.deepEqual(lines.spent?.counts?.slice(0, 20), d.series.buckets.slice(0, 20).map((b) => b.count))
+    assert.deepEqual(lines.spent?.values, dashboard.series.buckets.map((bucket) => bucket.total))
+    assert.deepEqual(lines.spent?.previous, dashboard.series.buckets.map((bucket) => bucket.previous))
+    assert.deepEqual(lines.spent?.steps?.slice(0, 20), dashboard.series.buckets.slice(0, 20).map((bucket) => bucket.spent))
+    assert.deepEqual(lines.spent?.counts?.slice(0, 20), dashboard.series.buckets.slice(0, 20).map((bucket) => bucket.count))
     assert.equal(lines.spent?.start, 0)
   })
 
@@ -192,16 +192,16 @@ describe('chart lines', () => {
   })
 
   it('counts money in and what’s left over, which dips below zero before payday', () => {
-    assert.equal(lastValue(lines.in?.values), d.totals.income.current)
-    assert.equal(lastValue(lines.left?.values), d.totals.income.current - d.totals.spent.current)
-    const late = buildDashboard(input([tx('rent', '2026-11-01', -800_000, 'home'), tx('pay', '2026-11-15', 900_000, 'income')]))
+    assert.equal(lastValue(lines.in?.values), dashboard.totals.income.current)
+    assert.equal(lastValue(lines.left?.values), dashboard.totals.income.current - dashboard.totals.spent.current)
+    const late = buildDashboard(input([makeTransaction('rent', '2026-11-01', -800_000, 'home'), makeTransaction('pay', '2026-11-15', 900_000, 'income')]))
     assert.equal(late.series.lines.left?.values[0], -800_000)
     assert.equal(late.series.lines.left?.values[14], 100_000)
     assert.equal(late.series.lines.left?.steps?.[0], -800_000)
   })
 
   it('offers left over only when the period has money in', () => {
-    const none = buildDashboard(input([tx('shop', '2026-11-05', -10_000, 'groceries'), tx('oct-pay', '2026-10-01', 400_000, 'income')]))
+    const none = buildDashboard(input([makeTransaction('shop', '2026-11-05', -10_000, 'groceries'), makeTransaction('oct-pay', '2026-10-01', 400_000, 'income')]))
     assert.equal(none.series.lines.left, undefined)
     assert.ok(none.series.lines.in)
   })
@@ -209,7 +209,7 @@ describe('chart lines', () => {
   it('adds up what was paid towards debt, less any borrowing', () => {
     assert.equal(lines['paid-debt']?.values[9], 0)
     assert.equal(lines['paid-debt']?.values[10], 30_000)
-    const borrowed = buildDashboard(input([...base, tx('borrow', '2026-11-16', 12_000, 'debt', { goalId: 'g_card', source: 'manual' })]))
+    const borrowed = buildDashboard(input([...base, makeTransaction('borrow', '2026-11-16', 12_000, 'debt', { goalId: 'g_card', source: 'manual' })]))
     assert.equal(lastValue(borrowed.series.lines['paid-debt']?.values), 18_000)
     assert.equal(lines['paid-debt']?.counts, null)
   })
@@ -234,7 +234,7 @@ describe('chart lines', () => {
     // The linked card's purchase on the 15th; the bank charge on the day it was set up was already in.
     assert.equal(owed.values[14], 177_000)
     assert.equal(owed.values[20], null)
-    const card = d.goals.find((g) => g.goal.id === 'g_card')
+    const card = dashboard.goals.find((goal) => goal.goal.id === 'g_card')
     assert.equal(lastValue(owed.values), card?.current)
     assert.equal(owed.previous, null)
   })
@@ -242,7 +242,7 @@ describe('chart lines', () => {
   it('follows what’s in savings', () => {
     assert.equal(lines.saved?.values[8], 10_000)
     assert.equal(lines.saved?.values[9], 30_000)
-    assert.equal(lastValue(lines.saved?.values), d.goals.find((g) => g.goal.id === 'g_holiday')?.current)
+    assert.equal(lastValue(lines.saved?.values), dashboard.goals.find((goal) => goal.goal.id === 'g_holiday')?.current)
   })
 
   it('starts a balance at the day before when the goal is older than the chart', () => {
@@ -253,7 +253,7 @@ describe('chart lines', () => {
     // A goal set up after a past period: offered, but with nothing to draw.
     const later = buildDashboard({ ...input(base), period: 'last-month', goals: [{ ...goals[1]!, createdAt: '2026-11-03' }] })
     assert.ok(later.series.lines.owed)
-    assert.ok(later.series.lines.owed?.values.every((v) => v === null))
+    assert.ok(later.series.lines.owed?.values.every((value) => value === null))
     assert.equal(later.series.lines.owed?.since, '2026-11-03')
   })
 
@@ -273,15 +273,15 @@ describe('chart lines', () => {
   it('lines up with week and month steps, reading balances at each step’s end', () => {
     const history = [
       ...base,
-      tx('sep-pay', '2026-09-20', -40_000, 'debt', { goalId: 'g_card', source: 'manual' }),
-      tx('oct-food', '2026-10-03', -3_000, 'groceries'),
+      makeTransaction('sep-pay', '2026-09-20', -40_000, 'debt', { goalId: 'g_card', source: 'manual' }),
+      makeTransaction('oct-food', '2026-10-03', -3_000, 'groceries'),
     ]
     const longer = { ...input(history), goals: [{ ...goals[1]!, createdAt: '2026-07-01' }] }
     for (const period of ['3m', '12m'] as const) {
       const view = buildDashboard({ ...longer, period })
       const { buckets, lines: viewLines } = view.series
       for (const line of Object.values(viewLines)) assert.equal(line?.values.length, buckets.length)
-      const paid = buckets.findIndex((b) => b.from <= '2026-09-20' && b.to >= '2026-09-20')
+      const paid = buckets.findIndex((bucket) => bucket.from <= '2026-09-20' && bucket.to >= '2026-09-20')
       assert.ok(paid > 0)
       assert.equal(viewLines.owed?.values[paid], 160_000)
       assert.equal(viewLines.owed?.values[paid - 1], 200_000)
@@ -294,7 +294,7 @@ describe('chart lines', () => {
 describe('budget rows for the plan', () => {
   const months = ['07', '08', '09', '10', '11']
   // Rent on the 1st of every month: a regular payment, so it's "fixed", never extrapolated.
-  const rent = months.map((m) => tx(`rent-${m}`, `2026-${m}-01`, -800_000, 'home', { merchant: 'Landlord' }))
+  const rent = months.map((month) => makeTransaction(`rent-${month}`, `2026-${month}-01`, -800_000, 'home', { merchant: 'Landlord' }))
   const plan: Budget[] = [
     { id: 'b_groceries', name: '', category: 'groceries', limit: 50_000, period: { kind: 'monthly' } },
     { id: 'b_home', name: '', category: 'home', limit: 800_000, period: { kind: 'monthly' } },
@@ -306,19 +306,19 @@ describe('budget rows for the plan', () => {
     buildDashboard({
       ...input([
         ...rent,
-        tx('shop-1', '2026-11-03', -10_000, 'groceries', { merchant: 'Checkers' }),
-        tx('shop-2', '2026-11-03', -4_000, 'groceries', { merchant: 'Woolworths' }),
-        tx('shop-3', '2026-11-12', -6_000, 'groceries', { merchant: 'Checkers' }),
-        tx('oct-shop', '2026-10-15', -41_000, 'groceries', { merchant: 'Checkers' }),
-        tx('dinner', '2026-11-08', -12_000, 'dining'),
-        tx('flight', '2026-11-11', -250_000, 'travel', { merchant: 'FlySafair' }),
+        makeTransaction('shop-1', '2026-11-03', -10_000, 'groceries', { merchant: 'Checkers' }),
+        makeTransaction('shop-2', '2026-11-03', -4_000, 'groceries', { merchant: 'Woolworths' }),
+        makeTransaction('shop-3', '2026-11-12', -6_000, 'groceries', { merchant: 'Checkers' }),
+        makeTransaction('oct-shop', '2026-10-15', -41_000, 'groceries', { merchant: 'Checkers' }),
+        makeTransaction('dinner', '2026-11-08', -12_000, 'dining'),
+        makeTransaction('flight', '2026-11-11', -250_000, 'travel', { merchant: 'FlySafair' }),
         ...extra,
       ]),
       asOf,
       budgets: plan,
     })
-  const d = run('2026-11-20')
-  const byId = Object.fromEntries(d.budgets.rows.map((r) => [r.id, r]))
+  const dashboard = run('2026-11-20')
+  const byId = Object.fromEntries(dashboard.budgets.rows.map((budget) => [budget.id, budget]))
 
   it('keeps a day for each day so far, adding up to what was spent', () => {
     const groceries = byId.b_groceries!
@@ -345,7 +345,7 @@ describe('budget rows for the plan', () => {
     assert.equal(byId.b_dining!.status, 'over')
     assert.equal(byId.b_dining!.perDay, null)
     // On the last day, all of it is for today.
-    const last = run('2026-11-30').budgets.rows.find((r) => r.id === 'b_groceries')!
+    const last = run('2026-11-30').budgets.rows.find((budget) => budget.id === 'b_groceries')!
     assert.equal(last.daysLeft, 0)
     assert.equal(last.perDay, last.remaining)
   })
@@ -370,7 +370,7 @@ describe('budget rows for the plan', () => {
 
   it('leaves last month out when the device does not hold all of it', () => {
     const fresh = buildDashboard({ ...input([]), budgets: plan, historyFrom: '2026-10-10' })
-    assert.equal(fresh.budgets.rows.find((r) => r.id === 'b_groceries')!.lastMonth, null)
+    assert.equal(fresh.budgets.rows.find((budget) => budget.id === 'b_groceries')!.lastMonth, null)
   })
 })
 
@@ -380,7 +380,7 @@ describe('goal pace', () => {
   const goalsInput = (list: Goal[], transactions: Transaction[]) => ({ ...input(transactions), goals: list, budgets: [], asOf })
 
   it('averages the last three months and projects a date from it', () => {
-    const deposits = ['09', '10', '11'].map((m) => tx(`dep-${m}`, `2026-${m}-01`, -250_000, 'savings', { goalId: 'g_hol', source: 'manual' as const }))
+    const deposits = ['09', '10', '11'].map((month) => makeTransaction(`dep-${month}`, `2026-${month}-01`, -250_000, 'savings', { goalId: 'g_hol', source: 'manual' as const }))
     const [row] = buildDashboard(goalsInput([holiday], deposits)).goals
     assert.ok(row)
     // R 7 500 over 21 Aug – 20 Nov (92 days), about R 2 482 a month.
@@ -394,14 +394,14 @@ describe('goal pace', () => {
 
   it('has no pace for a goal younger than two weeks', () => {
     const young = { ...holiday, createdAt: '2026-11-10' }
-    const [row] = buildDashboard(goalsInput([young], [tx('dep', '2026-11-12', -100_000, 'savings', { goalId: 'g_hol', source: 'manual' })])).goals
+    const [row] = buildDashboard(goalsInput([young], [makeTransaction('dep', '2026-11-12', -100_000, 'savings', { goalId: 'g_hol', source: 'manual' })])).goals
     assert.equal(row?.pace, null)
     assert.equal(row?.projectedDate, null)
   })
 
   it('counts a back-dated first move as the start of tracking', () => {
     const fresh = { ...holiday, createdAt: asOf }
-    const deposits = ['09', '10', '11'].map((m) => tx(`dep-${m}`, `2026-${m}-01`, -250_000, 'savings', { goalId: 'g_hol', source: 'manual' as const }))
+    const deposits = ['09', '10', '11'].map((month) => makeTransaction(`dep-${month}`, `2026-${month}-01`, -250_000, 'savings', { goalId: 'g_hol', source: 'manual' as const }))
     const [row] = buildDashboard(goalsInput([fresh], deposits)).goals
     assert.equal(row?.since, '2026-09-01')
     // 1 Sep – 20 Nov is 81 days, shorter than three months.
@@ -420,8 +420,8 @@ describe('goal pace', () => {
       goalsInput(
         [card],
         [
-          tx('pay', '2026-10-01', -100_000, 'debt', { goalId: 'g_card', source: 'manual' }),
-          tx('spree', '2026-10-05', -300_000, 'shopping', { accountId: 'acc_card' }),
+          makeTransaction('pay', '2026-10-01', -100_000, 'debt', { goalId: 'g_card', source: 'manual' }),
+          makeTransaction('spree', '2026-10-05', -300_000, 'shopping', { accountId: 'acc_card' }),
         ],
       ),
     ).goals
@@ -435,9 +435,9 @@ describe('goal pace', () => {
       goalsInput(
         [small],
         [
-          tx('dep-1', '2026-09-01', -100_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
-          tx('dep-2', '2026-10-01', -150_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
-          tx('dep-3', '2026-11-01', -50_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
+          makeTransaction('dep-1', '2026-09-01', -100_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
+          makeTransaction('dep-2', '2026-10-01', -150_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
+          makeTransaction('dep-3', '2026-11-01', -50_000, 'savings', { goalId: 'g_hol', source: 'manual' }),
         ],
       ),
     ).goals

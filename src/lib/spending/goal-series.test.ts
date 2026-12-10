@@ -8,10 +8,10 @@ import type { Goal } from './schema'
 const asOf = '2026-11-27'
 
 function row(overrides: Omit<Partial<GoalRow>, 'goal'> & { goal?: Partial<Goal> } = {}): GoalRow {
-  const g: Goal = { id: 'g1', name: 'Holiday fund', kind: 'save', target: 3_000_000, startAmount: 800_000, createdAt: '2026-08-01', ...overrides.goal }
+  const goal: Goal = { id: 'g1', name: 'Holiday fund', kind: 'save', target: 3_000_000, startAmount: 800_000, createdAt: '2026-08-01', ...overrides.goal }
   const { goal: _goal, ...rest } = overrides
   return {
-    goal: g,
+    goal,
     current: 1_400_000,
     progress: 1_400_000 / 3_000_000,
     remaining: 1_600_000,
@@ -19,7 +19,7 @@ function row(overrides: Omit<Partial<GoalRow>, 'goal'> & { goal?: Partial<Goal> 
     monthlyNeeded: null,
     status: 'open',
     lastActivity: '2026-11-03',
-    since: g.createdAt,
+    since: goal.createdAt,
     pace: 200_000,
     // R 16 000 to go at R 2 000 a month: eight months.
     projectedDate: '2027-07-29',
@@ -56,7 +56,7 @@ describe('goal history', () => {
       { date: '2026-10-01', effect: 400_000 },
     ]
     assert.deepEqual(
-      goalHistory(debt, moves).map((p) => p.level),
+      goalHistory(debt, moves).map((point) => point.level),
       [0, 200_000, 500_000],
     )
   })
@@ -64,58 +64,58 @@ describe('goal history', () => {
 
 describe('goal series', () => {
   it('goes month by month over a long course, naming the year once it crosses one', () => {
-    const s = goalSeries(row(), asOf)
-    assert.equal(s.granularity, 'month')
-    assert.equal(s.steps[0]?.from, '2026-08-01')
-    assert.equal(s.steps.at(-1)?.key, '2027-07')
+    const series = goalSeries(row(), asOf)
+    assert.equal(series.granularity, 'month')
+    assert.equal(series.steps[0]?.from, '2026-08-01')
+    assert.equal(series.steps.at(-1)?.key, '2027-07')
     assert.deepEqual(
-      s.steps.slice(0, 2).map((step) => step.label),
+      series.steps.slice(0, 2).map((step) => step.label),
       ['Aug ’26', 'Sept ’26'],
     )
   })
 
   it('holds the level each step ended on, up to today', () => {
-    const s = goalSeries(row(), asOf)
-    assert.equal(s.start, 800_000)
-    assert.deepEqual(s.values.slice(0, 5), [800_000, 1_000_000, 1_200_000, 1_400_000, null])
-    assert.deepEqual(s.added.slice(0, 4), [0, 200_000, 200_000, 200_000])
-    assert.deepEqual(s.counts.slice(0, 4), [0, 1, 1, 2])
+    const series = goalSeries(row(), asOf)
+    assert.equal(series.start, 800_000)
+    assert.deepEqual(series.values.slice(0, 5), [800_000, 1_000_000, 1_200_000, 1_400_000, null])
+    assert.deepEqual(series.added.slice(0, 4), [0, 200_000, 200_000, 200_000])
+    assert.deepEqual(series.counts.slice(0, 4), [0, 1, 1, 2])
   })
 
   it('projects from today at the recent pace, and stops in the step it gets there', () => {
-    const s = goalSeries(row(), asOf)
-    const projection = s.projection ?? []
+    const series = goalSeries(row(), asOf)
+    const projection = series.projection ?? []
     assert.equal(projection[3], 1_400_000)
     assert.equal(projection.at(-1), 3_000_000)
-    assert.ok(projection.slice(4, -1).every((v, i, all) => v !== null && v < 3_000_000 && (i === 0 || v > (all[i - 1] ?? 0))))
-    assert.equal(projection.slice(0, 3).filter((v) => v !== null).length, 0)
+    assert.ok(projection.slice(4, -1).every((value, i, all) => value !== null && value < 3_000_000 && (i === 0 || value > (all[i - 1] ?? 0))))
+    assert.equal(projection.slice(0, 3).filter((value) => value !== null).length, 0)
   })
 
   it('climbs evenly from set-up to the whole goal on its due date, and not past it', () => {
-    const s = goalSeries(row({ goal: { dueDate: '2027-01-31' } }), asOf)
-    const even = s.even ?? []
+    const series = goalSeries(row({ goal: { dueDate: '2027-01-31' } }), asOf)
+    const even = series.even ?? []
     // Each step holds where it should be by its last day; the left edge starts from what was put by.
-    assert.equal(s.start, 800_000)
+    assert.equal(series.start, 800_000)
     assert.ok((even[0] ?? 0) > 800_000 && (even[0] ?? 0) < 1_300_000)
-    const dueStep = s.steps.findIndex((step) => step.key === '2027-01')
+    const dueStep = series.steps.findIndex((step) => step.key === '2027-01')
     assert.equal(even[dueStep], 3_000_000)
     assert.equal(even[dueStep + 1], null)
   })
 
   it('starts the even pace in the step it was set up in, after moves linked from before', () => {
-    const s = goalSeries(row({ since: '2026-06-10', goal: { dueDate: '2027-01-31' } }), asOf)
-    const setUp = s.steps.findIndex((step) => step.key === '2026-08')
-    assert.equal(s.steps[0]?.key, '2026-06')
-    assert.deepEqual(s.even?.slice(0, setUp), [null, null])
-    assert.ok((s.even?.[setUp] ?? 0) > 800_000)
+    const series = goalSeries(row({ since: '2026-06-10', goal: { dueDate: '2027-01-31' } }), asOf)
+    const setUp = series.steps.findIndex((step) => step.key === '2026-08')
+    assert.equal(series.steps[0]?.key, '2026-06')
+    assert.deepEqual(series.even?.slice(0, setUp), [null, null])
+    assert.ok((series.even?.[setUp] ?? 0) > 800_000)
   })
 
   it('goes week by week on a short course, and leaves out the pace once it’s done', () => {
     const done = row({ remaining: 0, current: 3_000_000, reachedOn: '2026-11-20', projectedDate: null, since: '2026-10-01', goal: { createdAt: '2026-10-01', dueDate: '2026-12-31' } })
-    const s = goalSeries(done, asOf)
-    assert.equal(s.granularity, 'week')
-    assert.equal(s.projection, null)
-    assert.equal(s.even, null)
+    const series = goalSeries(done, asOf)
+    assert.equal(series.granularity, 'week')
+    assert.equal(series.projection, null)
+    assert.equal(series.even, null)
   })
 
   it('has no projection while it isn’t moving', () => {

@@ -13,8 +13,8 @@ const MARGIN = { top: 24, right: 6, bottom: 24, left: 50 }
 const LABEL_SPACING: Record<Granularity, number> = { day: 40, week: 60, month: 40 }
 const UNIT: Record<Granularity, string> = { day: 'day', week: 'week', month: 'month' }
 
-// The comparison is dashed as well as grey, so it reads beside any hue, in forced colours and in print.
-const COMPARISON_DASH = '4 4'
+// The comparison is dotted as well as grey, and a projection long-dashed, so neither leans on colour alone.
+const COMPARISON_DASH = '0.5 3.5'
 const PROJECTION_DASH = '6 4'
 
 type PaceLineProps = {
@@ -336,8 +336,9 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
                 d={comparisonPath}
                 fill="none"
                 stroke={CONTEXT_COLOR}
-                strokeWidth={1.5}
+                strokeWidth={2}
                 strokeDasharray={COMPARISON_DASH}
+                strokeLinecap="round"
                 strokeLinejoin="round"
                 className="chart-context"
               />

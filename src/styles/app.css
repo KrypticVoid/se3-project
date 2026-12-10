@@ -166,33 +166,32 @@
     /* Content on coloured surfaces */
     --color-on-accent: #ffffff;
 
-    /* Status: base (fills, icons, marks; 3:1), -text (text), -soft (opaque tint), -bg (translucent). */
-    --color-success: #0f7b72;
+    /* Status: base (fills, icons, marks; 3:1), -text (text), -soft (opaque tint), -bg (translucent).
+       The three bases stay apart with colour blindness too (palette.test.ts), and always come with words. */
+    --color-success: #00846f;
     --color-success-text: #166f67;
     --color-success-soft: #e1f5f4;
-    --color-success-bg: rgb(15 123 114 / 0.1);
+    --color-success-bg: rgb(0 132 111 / 0.1);
 
-    --color-warning: #c78026;
+    --color-warning: #c07a20;
     --color-warning-text: #8b5817;
     --color-warning-soft: #faf2df;
-    --color-warning-bg: rgb(199 128 38 / 0.12);
+    --color-warning-bg: rgb(192 122 32 / 0.12);
 
-    --color-danger: #cc5a44;
+    --color-danger: #b23a2c;
     --color-danger-text: #a3402c;
     --color-danger-soft: #fdeeea;
-    --color-danger-bg: rgb(204 90 68 / 0.1);
-    --color-danger-bg-strong: rgb(204 90 68 / 0.16);
+    --color-danger-bg: rgb(178 58 44 / 0.1);
+    --color-danger-bg-strong: rgb(178 58 44 / 0.16);
 
-    /* Charts: one soft series hue (3.5:1 on card), a grey for context, faint grid and axis lines. */
-    --color-chart-bar: #6f83e2;
-    --color-chart-bar-hover: #5468cf;
+    /* Charts: faint grid, axis and track; the lines below. */
     --color-chart-muted: #c9d0e3;
     --color-chart-grid: #edf0f7;
     --color-chart-axis: #cdd4e4;
     --color-chart-track: #e9edf6;
-    /* Lines: the period in deeper indigo than the bars, the period before in grey (a validated pair). */
+    /* Lines: the period in indigo; grey (3:1 on page and card) for what it's measured against, always dotted. */
     --color-chart-line: #4f63cc;
-    --color-chart-context: #8f98ad;
+    --color-chart-context: #848da3;
     /* Extra chart lines: copper and plum, 4:1+ on the page, validated with the indigo as a set. */
     --color-chart-line-2: #ad6331;
     --color-chart-line-3: #a1478f;
@@ -311,20 +310,18 @@
     --color-warning-soft: #2e2412;
     --color-warning-bg: rgb(227 164 71 / 0.14);
 
-    --color-danger: #e8664f;
+    --color-danger: #e9574f;
     --color-danger-text: #ff9e8c;
     --color-danger-soft: #331816;
-    --color-danger-bg: rgb(232 102 79 / 0.16);
-    --color-danger-bg-strong: rgb(232 102 79 / 0.24);
+    --color-danger-bg: rgb(233 87 79 / 0.16);
+    --color-danger-bg-strong: rgb(233 87 79 / 0.24);
 
-    --color-chart-bar: #8b9cf5;
-    --color-chart-bar-hover: #a9b6ff;
     --color-chart-muted: #3a4466;
     --color-chart-grid: #1a2240;
     --color-chart-axis: #323c5c;
     --color-chart-track: #222b4c;
     --color-chart-line: #8193f0;
-    --color-chart-context: #5a6483;
+    --color-chart-context: #63666e;
     --color-chart-line-2: #d0804c;
     --color-chart-line-3: #bb5f9f;
 

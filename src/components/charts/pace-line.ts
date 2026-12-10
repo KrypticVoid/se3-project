@@ -36,7 +36,7 @@ export type PlotLine = {
   projection?: { values: (number | null)[]; name?: string } | null
 }
 
-/** A grey dashed line to measure against, drawn only beside a single running total. */
+/** A grey dotted line to measure against, drawn only beside a single running total. */
 export type Comparison = { name: string; values: (number | null)[]; start?: number }
 
 /** A level the running total climbs towards (a goal's whole amount), labelled where it starts. */

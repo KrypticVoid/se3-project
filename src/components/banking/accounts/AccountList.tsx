@@ -1,8 +1,8 @@
-import { transactionsWord } from '~/components/transactions/transactions-word'
 import { formatCount, formatMoney } from '~/lib/money'
 import type { Account, HiddenTransaction } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 
-const KIND_LABELS = { cheque: 'Everyday', credit: 'Credit card', savings: 'Savings' } as const
+const KIND_LABELS = { cheque: m.banking_account_kind_cheque_short, credit: m.banking_account_kind_credit, savings: m.banking_account_kind_savings }
 
 export function AccountList({
   accounts,
@@ -18,6 +18,7 @@ export function AccountList({
     <ul className="mt-3 ml-[3.25rem] flex flex-col gap-2">
       {accounts.map((a) => {
         const removed = hidden.filter((h) => h.accountId === a.id)
+        const kind = KIND_LABELS[a.kind]()
         return (
           <li key={a.id}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -26,7 +27,7 @@ export function AccountList({
                 <span className="block truncate sm:inline">{a.name}</span>{' '}
                 <span className="block truncate text-xs text-foreground-muted sm:inline sm:text-sm">
                   <span className="hidden sm:inline">· </span>
-                  {a.name.toLowerCase().includes(KIND_LABELS[a.kind].toLowerCase()) ? '' : `${KIND_LABELS[a.kind]} `}·· {a.mask}
+                  {a.name.toLowerCase().includes(kind.toLowerCase()) ? '' : `${kind} `}·· {a.mask}
                 </span>
               </span>
               {a.balance !== null && (
@@ -36,14 +37,14 @@ export function AccountList({
             </div>
             {removed.length > 0 && (
               <p className="text-xs text-foreground-muted">
-                {formatCount(removed.length)} removed ·{' '}
+                {m.banking_account_removed_count({ count: formatCount(removed.length) })} ·{' '}
                 <button
                   type="button"
                   onClick={() => void onBringBack(removed.map((h) => h.id))}
                   className="inline-action text-accent-text underline-offset-2 hover:underline"
-                  aria-label={`Bring back ${transactionsWord(removed.length)} removed from ${a.name}`}
+                  aria-label={m.banking_bring_back_label({ count: removed.length, shown: formatCount(removed.length), account: a.name })}
                 >
-                  Bring back
+                  {m.banking_bring_back_button()}
                 </button>
               </p>
             )}

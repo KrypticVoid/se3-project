@@ -1,7 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { StatementDialog } from '~/components/banking/StatementDialog'
-import { transactionsWord } from '~/components/transactions/transactions-word'
 import { EmptyState } from '~/components/ui/EmptyState'
 import { Icon } from '~/components/ui/Icon'
 import { tabPanel } from '~/components/ui/tab-panel'
@@ -17,14 +16,13 @@ import { errorText } from '~/lib/error-text'
 import { formatCount } from '~/lib/money'
 import type { RemovedStatement } from '~/lib/spending/removal'
 import type { Statement } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import { ConnectionItem } from './accounts/ConnectionItem'
 import { StatementItem } from './accounts/StatementItem'
 import { ChooseAccountsDialog } from './ChooseAccountsDialog'
 import { ConnectBankDialog } from './ConnectBankDialog'
 
 const routeApi = getRouteApi('/dashboard/accounts')
-
-const accountsWord = (n: number) => `${n} ${n === 1 ? 'account' : 'accounts'}`
 
 export function AccountsPage() {
   const d = useDashboard()
@@ -97,24 +95,25 @@ export function AccountsPage() {
   async function removeBank(c: Connection) {
     await removeConnection(c.id)
     await forgetRemovals(c.available.map((a) => a.id))
-    await afterChange(`${c.institutionName} removed. Its transactions are leaving ORORA.`)
+    await afterChange(m.banking_toast_bank_removed({ bank: c.institutionName }))
   }
 
   async function bringBack(ids: string[]) {
-    const ok = await safely(() => unhideTransactions(ids), 'Couldn’t bring those back. Please try again.')
-    if (ok) notify({ message: `${ids.length === 1 ? '1 transaction is' : `${formatCount(ids.length)} transactions are`} back in ORORA` })
+    const ok = await safely(() => unhideTransactions(ids), m.banking_bring_back_error())
+    if (ok) notify({ message: m.banking_toast_brought_back({ count: ids.length, shown: formatCount(ids.length) }) })
   }
 
   async function removeWholeStatement(s: Statement) {
     let removed: RemovedStatement | null = null
     const ok = await safely(async () => {
       removed = await removeStatement(s.id)
-    }, `Couldn’t remove ${s.fileName}. Please try again.`)
+    }, m.banking_statement_remove_error({ fileName: s.fileName }))
     if (!ok) return
     const undo = removed as RemovedStatement | null
+    const count = undo?.rows.length ?? s.imported
     notify({
-      message: `Removed ${s.fileName} and its ${transactionsWord(undo?.rows.length ?? s.imported)}`,
-      action: undo ? { label: 'Undo', onClick: () => void safely(() => importStatement(undo.statement, undo.rows)) } : undefined,
+      message: m.banking_toast_statement_removed({ count, shown: formatCount(count), fileName: s.fileName }),
+      action: undo ? { label: m.common_undo(), onClick: () => void safely(() => importStatement(undo.statement, undo.rows)) } : undefined,
     })
   }
 
@@ -127,13 +126,13 @@ export function AccountsPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <TabList
         idPrefix="accounts"
-        label="Banks or statements"
+        label={m.banking_tabs_label()}
         className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
         value={panel}
         onChange={setPanel}
         tabs={[
-          { id: 'banks', label: 'Banks' },
-          { id: 'statements', label: d.statements.length ? `Statements (${d.statements.length})` : 'Statements' },
+          { id: 'banks', label: m.banking_banks_tab() },
+          { id: 'statements', label: d.statements.length ? m.banking_statements_tab_count({ count: d.statements.length }) : m.banking_statements_tab() },
         ]}
       />
 
@@ -147,14 +146,14 @@ export function AccountsPage() {
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-2 sm:px-7 lg:items-start lg:px-10 lg:pt-7">
             <div>
               <h2 id="banks-title" className="font-display text-xl font-medium text-ink max-lg:sr-only">
-                Banks
+                {m.banking_banks_title()}
               </h2>
-              <p className="text-sm text-foreground-secondary">Read-only access. Remove any time.</p>
+              <p className="text-sm text-foreground-secondary">{m.banking_banks_subtitle()}</p>
             </div>
             {!noBanks && (
               <button type="button" onClick={() => setConnect({})} className="btn btn-primary px-3 text-sm">
                 <Icon name="link" className="size-4" />
-                Connect a bank
+                {m.banking_connect_button()}
               </button>
             )}
           </header>
@@ -163,11 +162,11 @@ export function AccountsPage() {
               <p className="py-4 text-sm text-danger-text">
                 {loadError}{' '}
                 <button type="button" onClick={() => void refresh()} className="inline-action font-medium underline">
-                  Try again
+                  {m.common_try_again()}
                 </button>
               </p>
             )}
-            {connections === null && !loadError && <p className="py-4 text-sm text-foreground-secondary">Loading your banks…</p>}
+            {connections === null && !loadError && <p className="py-4 text-sm text-foreground-secondary">{m.banking_banks_loading()}</p>}
 
             {active.length > 0 && (
               <ul className="divide-y divide-border-light">
@@ -180,7 +179,7 @@ export function AccountsPage() {
                     onResume={() => setConnect({ resume: c })}
                     onRenew={async () => {
                       await renewConnection(c.id)
-                      await afterChange(`${c.institutionName} access renewed for 90 days`)
+                      await afterChange(m.banking_toast_bank_renewed({ bank: c.institutionName }))
                     }}
                     onChoose={() => setChoosing({ connection: c })}
                     onRemove={() => removeBank(c)}
@@ -192,15 +191,15 @@ export function AccountsPage() {
             {noBanks && (
               <EmptyState
                 illustration="key"
-                title="No banks connected"
+                title={m.banking_banks_empty_title()}
                 action={
                   <button type="button" onClick={() => setConnect({})} className="btn btn-primary px-4 text-sm">
                     <Icon name="link" className="size-4" />
-                    Connect a bank
+                    {m.banking_connect_button()}
                   </button>
                 }
               >
-                ORORA works without one: add transactions yourself or upload a statement.
+                {m.banking_banks_empty_body()}
               </EmptyState>
             )}
           </div>
@@ -214,14 +213,14 @@ export function AccountsPage() {
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-2 sm:px-7 lg:items-start lg:px-10 lg:pt-7">
             <div>
               <h2 id="statements-title" className="font-display text-xl font-medium text-ink max-lg:sr-only">
-                Statements
+                {m.banking_statements_title()}
               </h2>
-              <p className="text-sm text-foreground-secondary">For banks you’d rather not connect.</p>
+              <p className="text-sm text-foreground-secondary">{m.banking_statements_subtitle()}</p>
             </div>
             {d.statements.length > 0 && (
               <button type="button" onClick={() => setUploading(true)} className="btn btn-primary px-3 text-sm">
                 <Icon name="upload" className="size-4" />
-                Upload a statement
+                {m.banking_statement_upload_button()}
               </button>
             )}
           </header>
@@ -229,15 +228,15 @@ export function AccountsPage() {
             {d.statements.length === 0 ? (
               <EmptyState
                 illustration="receipt"
-                title="No statements yet"
+                title={m.banking_statements_empty_title()}
                 action={
                   <button type="button" onClick={() => setUploading(true)} className="btn btn-secondary px-4 text-sm">
                     <Icon name="upload" className="size-4" />
-                    Upload a statement
+                    {m.banking_statement_upload_button()}
                   </button>
                 }
               >
-                Download a CSV, OFX or PDF statement from any bank and import it. You check every row first.
+                {m.banking_statements_empty_body()}
               </EmptyState>
             ) : (
               <ul className="divide-y divide-border-light">
@@ -258,7 +257,7 @@ export function AccountsPage() {
           void refresh()
         }}
         onConnected={(c) => {
-          void afterChange(`${c.institutionName} connected. Importing transactions…`)
+          void afterChange(m.banking_toast_bank_connected({ bank: c.institutionName }))
         }}
       />
       <ChooseAccountsDialog
@@ -270,10 +269,8 @@ export function AccountsPage() {
         onSaved={(updated, turnedOff) => {
           void (async () => {
             await forgetRemovals(turnedOff)
-            const n = updated.linkedAccountIds.length
-            await afterChange(
-              `${updated.institutionName} now syncs ${accountsWord(n)}.${turnedOff.length ? ' The others are leaving ORORA.' : ''}`,
-            )
+            const synced = { count: updated.linkedAccountIds.length, bank: updated.institutionName }
+            await afterChange(turnedOff.length ? m.banking_toast_accounts_synced_others_leaving(synced) : m.banking_toast_accounts_synced(synced))
           })()
         }}
         onRemoveBank={async () => {

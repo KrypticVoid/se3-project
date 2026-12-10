@@ -62,7 +62,7 @@ import type { Dashboard } from '~/lib/spending/insights'
 import type { RemovedOwn } from '~/lib/spending/removal'
 import type { Period } from '~/lib/spending/schema'
 import { getThemePreference, setThemePreference } from '~/lib/theme'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { useAiMode } from './useAiMode'
 import { useQuickAdd } from './useQuickAdd'
 import { useSafeAction } from './useSafeAction'
@@ -77,27 +77,27 @@ function pageName(input: OpenPageInput) {
     case 'transactions': {
       const { search } = input
       const category = input.category && CATEGORY_LABELS[input.category]
-      if (search && category) return m.ai_open_page_transactions_search_category({ search, category })
-      if (search) return m.ai_open_page_transactions_search({ search })
-      if (category) return m.ai_open_page_transactions_category({ category })
-      return m.ai_open_page_transactions()
+      if (search && category) return messages.ai_open_page_transactions_search_category({ search, category })
+      if (search) return messages.ai_open_page_transactions_search({ search })
+      if (category) return messages.ai_open_page_transactions_category({ category })
+      return messages.ai_open_page_transactions()
     }
     case 'budgets':
-      return m.ai_open_page_budgets()
+      return messages.ai_open_page_budgets()
     case 'goals':
-      return m.ai_open_page_goals()
+      return messages.ai_open_page_goals()
     case 'add_transaction':
-      return m.ai_open_page_add_transaction()
+      return messages.ai_open_page_add_transaction()
     case 'connect_bank':
-      return m.ai_open_page_connect_bank()
+      return messages.ai_open_page_connect_bank()
     case 'upload_statement':
-      return m.ai_open_page_upload_statement()
+      return messages.ai_open_page_upload_statement()
     case 'overview':
-      return m.ai_open_page_overview()
+      return messages.ai_open_page_overview()
     case 'accounts':
-      return m.ai_open_page_accounts()
+      return messages.ai_open_page_accounts()
     case 'profile':
-      return m.ai_open_page_profile()
+      return messages.ai_open_page_profile()
   }
 }
 
@@ -170,7 +170,7 @@ export function useChatTools() {
     /** Says what changed and offers Undo, like the app's own buttons. */
     function savedWithUndo(summary: string, undo: () => Promise<unknown>) {
       const { notify, safely } = latest.current
-      notify({ message: summary, action: { label: m.common_undo(), onClick: () => void safely(undo) } })
+      notify({ message: summary, action: { label: messages.common_undo(), onClick: () => void safely(undo) } })
       return { saved: true, summary }
     }
 
@@ -193,7 +193,7 @@ export function useChatTools() {
           const { budget, before } = budgetToSave(input, d)
           await actions().changeBudgets({ op: 'upsert', items: [budget] })
         track('budget_saved', { operation: before ? 'updated' : 'created', period_type: budget.period.kind })
-        const summary = before ? m.ai_toast_budget_changed({ budget: budgetLine(budget) }) : m.ai_toast_budget_set({ budget: budgetLine(budget) })
+        const summary = before ? messages.ai_toast_budget_changed({ budget: budgetLine(budget) }) : messages.ai_toast_budget_set({ budget: budgetLine(budget) })
         return savedWithUndo(summary, () =>
             actions().changeBudgets(before ? { op: 'upsert', items: [before] } : { op: 'remove', ids: [budget.id] }),
           )
@@ -203,7 +203,7 @@ export function useChatTools() {
         change(deleteBudgetTool.name, async ({ budgetId }: { budgetId: string }, d) => {
           const budget = budgetToDelete(budgetId, d)
           await actions().changeBudgets({ op: 'remove', ids: [budget.id] })
-          return savedWithUndo(m.ai_toast_budget_deleted({ budget: budgetLine(budget) }), () => actions().changeBudgets({ op: 'upsert', items: [budget] }))
+          return savedWithUndo(messages.ai_toast_budget_deleted({ budget: budgetLine(budget) }), () => actions().changeBudgets({ op: 'upsert', items: [budget] }))
         }),
       ),
       saveGoalTool.client(
@@ -213,8 +213,8 @@ export function useChatTools() {
           track('goal_saved', { operation: before ? 'updated' : 'created', goal_type: goal.kind, has_due_date: Boolean(goal.dueDate) })
           const inputs = { goal: goal.name, amount: formatMoneyWholeOrCents(amount) }
           let summary: string
-          if (before) summary = goal.kind === 'debt' ? m.ai_toast_debt_saved(inputs) : m.ai_toast_goal_saved(inputs)
-          else summary = goal.kind === 'debt' ? m.ai_toast_debt_tracked(inputs) : m.ai_toast_goal_started(inputs)
+          if (before) summary = goal.kind === 'debt' ? messages.ai_toast_debt_saved(inputs) : messages.ai_toast_goal_saved(inputs)
+          else summary = goal.kind === 'debt' ? messages.ai_toast_debt_tracked(inputs) : messages.ai_toast_goal_started(inputs)
           return savedWithUndo(summary, () =>
             actions().changeGoals(before ? { op: 'upsert', items: [before] } : { op: 'remove', ids: [goal.id] }),
           )
@@ -226,7 +226,7 @@ export function useChatTools() {
           // Deleting a goal drops its links too; Undo puts them back in the same save.
           const links = d.goalLinks
           await actions().changeGoals({ op: 'remove', ids: [goal.id] })
-          return savedWithUndo(m.ai_toast_goal_deleted({ goal: goal.name }), () => actions().restoreGoal(goal, links))
+          return savedWithUndo(messages.ai_toast_goal_deleted({ goal: goal.name }), () => actions().restoreGoal(goal, links))
         }),
       ),
       addTransactionTool.client(
@@ -234,7 +234,7 @@ export function useChatTools() {
           const t = transactionToAdd(input, d)
           await actions().addTransaction(t)
           track('transaction_added', { transaction_type: input.type, has_goal: Boolean(t.goalId) })
-          return savedWithUndo(m.ai_toast_transaction_added({ merchant: t.merchant, amount: formatSignedMoney(t.amount), date: t.date }), () => actions().removeTransaction(t.id))
+          return savedWithUndo(messages.ai_toast_transaction_added({ merchant: t.merchant, amount: formatSignedMoney(t.amount), date: t.date }), () => actions().removeTransaction(t.id))
         }),
       ),
       recategorizeTransactionsTool.client(
@@ -245,8 +245,8 @@ export function useChatTools() {
           const before = Object.fromEntries(rows.map((t): [string, SpendingCategory | null] => [t.id, t.recategorized ? (t.category as SpendingCategory) : null]))
           await actions().recategorizeMany(changes)
           track('transaction_recategorized')
-          const moved = category ? m.ai_toast_moved({ count: rows.length, category: CATEGORY_LABELS[category] }) : m.ai_toast_moved_bank({ count: rows.length })
-          const summary = skipped ? `${moved} ${m.ai_toast_moved_skipped({ count: skipped })}` : moved
+          const moved = category ? messages.ai_toast_moved({ count: rows.length, category: CATEGORY_LABELS[category] }) : messages.ai_toast_moved_bank({ count: rows.length })
+          const summary = skipped ? `${moved} ${messages.ai_toast_moved_skipped({ count: skipped })}` : moved
           return savedWithUndo(summary, () => actions().recategorizeMany(before))
         }),
       ),
@@ -257,8 +257,8 @@ export function useChatTools() {
           if (own.length) removed = await actions().removeOwnTransactions(own.map((t) => t.id))
           if (bank.length) await actions().hideTransactions(bank.map((t) => ({ id: t.id, accountId: t.accountId, date: t.date })))
           for (const t of [...own, ...bank]) track('transaction_deleted', { source: t.source ?? 'bank' })
-          const removedLine = m.ai_toast_removed({ count: own.length + bank.length })
-          const summary = bank.length ? `${removedLine} ${m.ai_toast_removed_bank_kept()}` : removedLine
+          const removedLine = messages.ai_toast_removed({ count: own.length + bank.length })
+          const summary = bank.length ? `${removedLine} ${messages.ai_toast_removed_bank_kept()}` : removedLine
           return savedWithUndo(summary, async () => {
             if (removed.rows.length) await actions().restoreOwnTransactions(removed)
             if (bank.length) await actions().unhideTransactions(bank.map((t) => t.id))
@@ -271,10 +271,10 @@ export function useChatTools() {
           if (goal) {
             await actions().linkToGoal(t.id, goal.id)
             track('goal_linked', { source: t.source ?? 'bank' })
-            return savedWithUndo(m.ai_toast_counted({ merchant: t.merchant, amount: formatSignedMoney(t.amount), goal: goal.name }), () => actions().unlinkFromGoal(t.id))
+            return savedWithUndo(messages.ai_toast_counted({ merchant: t.merchant, amount: formatSignedMoney(t.amount), goal: goal.name }), () => actions().unlinkFromGoal(t.id))
           }
           await actions().unlinkFromGoal(t.id)
-          const summary = before ? m.ai_toast_uncounted({ merchant: t.merchant, goal: before.name }) : m.ai_toast_uncounted_unnamed({ merchant: t.merchant })
+          const summary = before ? messages.ai_toast_uncounted({ merchant: t.merchant, goal: before.name }) : messages.ai_toast_uncounted_unnamed({ merchant: t.merchant })
           return savedWithUndo(summary, () =>
             before ? actions().linkToGoal(t.id, before.id) : Promise.resolve(),
           )
@@ -284,7 +284,7 @@ export function useChatTools() {
         change(removeStatementTool.name, async ({ statementId }: { statementId: string }, d) => {
           const statement = statementToRemove(statementId, d)
           const removed = await actions().removeStatement(statement.id)
-          return savedWithUndo(m.ai_toast_statement_removed({ file: statement.fileName, count: removed?.rows.length ?? statement.imported }), () =>
+          return savedWithUndo(messages.ai_toast_statement_removed({ file: statement.fileName, count: removed?.rows.length ?? statement.imported }), () =>
             removed ? actions().importStatement(removed.statement, removed.rows) : Promise.resolve(),
           )
         }),
@@ -293,7 +293,7 @@ export function useChatTools() {
         change(changeSettingsTool.name, (input: ChangeSettingsInput) => {
           const before = currentSettings()
           const changes = settingChanges(input, before)
-          if (!changes.length) throw new ToolProblem(m.ai_problem_settings_unchanged())
+          if (!changes.length) throw new ToolProblem(messages.ai_problem_settings_unchanged())
           const { ai } = latest.current
           const apply = (s: Partial<AppSettings>) => {
             if (s.theme) setThemePreference(s.theme)
@@ -308,8 +308,8 @@ export function useChatTools() {
           const keys = (Object.keys(input) as (keyof AppSettings)[]).filter((key) => input[key] !== undefined && input[key] !== before[key])
           const undo: Partial<AppSettings> = Object.fromEntries(keys.map((key) => [key, before[key]]))
           apply(input)
-          const list = changes.map((c) => m.ai_toast_setting_change({ setting: c.label, value: c.next })).join('; ')
-          return savedWithUndo(m.ai_toast_settings_changed({ changes: list }), async () => apply(undo))
+          const list = changes.map((c) => messages.ai_toast_setting_change({ setting: c.label, value: c.next })).join('; ')
+          return savedWithUndo(messages.ai_toast_settings_changed({ changes: list }), async () => apply(undo))
         }),
       ),
 

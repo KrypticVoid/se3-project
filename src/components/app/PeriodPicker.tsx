@@ -4,10 +4,10 @@ import { useSpending } from '~/hooks/useSpending'
 import { usePreferences } from '~/hooks/usePreferences'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import type { Period } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** "Showing [this month ▾]"; `bare` drops the lead word on phones, and `lead` swaps it ("Spent"). */
-export function PeriodPicker({ className = '', bare = false, lead = m.shell_period_lead() }: { className?: string; bare?: boolean; lead?: string }) {
+export function PeriodPicker({ className = '', bare = false, lead = messages.shell_period_lead() }: { className?: string; bare?: boolean; lead?: string }) {
   const { period } = useSpending()
   const { defaultPeriod } = usePreferences()
   const navigate = useNavigate()
@@ -26,8 +26,8 @@ export function PeriodPicker({ className = '', bare = false, lead = m.shell_peri
       </span>
       <Select
         variant="inline"
-        aria-label={m.shell_period_picker_label()}
-        label={m.shell_period_list_label()}
+        aria-label={messages.shell_period_picker_label()}
+        label={messages.shell_period_list_label()}
         value={period}
         onChange={choose}
         options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label.charAt(0).toLowerCase() + o.label.slice(1) }))}

@@ -1,7 +1,7 @@
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Illustration } from '~/components/ui/Illustration'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** The router's default error, in the page's place, so the frame, data and unsaved work around it stay. */
 export function PageError({ error, reset }: ErrorComponentProps) {
@@ -18,10 +18,10 @@ export function PageError({ error, reset }: ErrorComponentProps) {
     <div role="alert" className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
       <Illustration name="compass" className="w-28" />
       <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-xl text-ink outline-none">
-        {m.shell_page_error_title()}
+        {messages.shell_page_error_title()}
       </h2>
       <p className="mt-1 max-w-sm text-sm text-foreground-secondary">
-        {m.shell_page_error_body()}
+        {messages.shell_page_error_body()}
       </p>
       <button
         type="button"
@@ -31,7 +31,7 @@ export function PageError({ error, reset }: ErrorComponentProps) {
           void router.invalidate()
         }}
       >
-        {m.common_try_again()}
+        {messages.common_try_again()}
       </button>
     </div>
   )

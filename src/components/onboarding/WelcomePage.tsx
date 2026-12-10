@@ -5,7 +5,7 @@ import { useRecoveryCode } from '~/hooks/useRecoveryCode'
 import { track } from '~/lib/analytics'
 import { todayIso } from '~/lib/dates'
 import { afterWelcome, periodShowing, setupOf, stepLine, welcomeStep } from '~/lib/onboarding'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { RecoveryCodeStep } from './RecoveryCodeStep'
 import { RenewCodeStep } from './RenewCodeStep'
 import { StartStep } from './StartStep'
@@ -65,7 +65,7 @@ export function WelcomePage() {
       )}
       {step === 'done' && (
         <p role="status" className="text-center text-foreground-secondary">
-          {m.welcome_opening()}
+          {messages.welcome_opening()}
         </p>
       )}
     </div>

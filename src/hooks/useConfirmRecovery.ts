@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ApiError } from '~/lib/api'
 import { confirmRecoverySaved, recoveryNotice } from '~/lib/auth-client'
 import { errorText } from '~/lib/error-text'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** "I've saved it" for a code on screen; a code replaced since on another device calls `onReplaced`. */
 export function useConfirmRecovery(code: string, onReplaced: () => void) {
@@ -22,7 +22,7 @@ export function useConfirmRecovery(code: string, onReplaced: () => void) {
         onReplaced()
         return
       }
-      setError(errorText(e, m.welcome_error_generic()))
+      setError(errorText(e, messages.welcome_error_generic()))
     } finally {
       setBusy(false)
     }

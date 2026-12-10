@@ -1,5 +1,5 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 // A full vault (25 sealed months + settings) is well under this.
 const MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -97,7 +97,7 @@ const serverFnErrors = createMiddleware({ type: 'function' }).server(async ({ ne
     if (error instanceof PublicError) throw error
     const validation = (error as { name?: string } | null)?.name === 'ZodError' || Array.isArray((error as { issues?: unknown })?.issues)
     console.error('[server-fn]', error)
-    throw new PublicError(validation ? m.error_request_invalid_refresh() : m.error_server())
+    throw new PublicError(validation ? messages.error_request_invalid_refresh() : messages.error_server())
   }
 })
 

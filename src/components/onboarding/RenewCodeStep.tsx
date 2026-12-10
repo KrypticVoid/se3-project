@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NewRecoveryCodeForm } from '~/components/auth/recovery-code/NewRecoveryCodeForm'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { KeptCodeForm } from './KeptCodeForm'
 import { StepHeading } from './StepHeading'
 
@@ -10,12 +10,12 @@ export function RenewCodeStep({ line, replaced }: { line: string | null; replace
   const [way, setWay] = useState<'kept' | 'fresh'>(replaced ? 'fresh' : 'kept')
   return (
     <div>
-      <StepHeading line={line} title={m.welcome_recovery_title()} illustration="padlock">
+      <StepHeading line={line} title={messages.welcome_recovery_title()} illustration="padlock">
         {replaced
-          ? m.recovery_code_replaced_intro()
+          ? messages.recovery_code_replaced_intro()
           : way === 'kept'
-            ? m.welcome_recovery_renew_kept_body()
-            : m.welcome_recovery_renew_fresh_body()}
+            ? messages.welcome_recovery_renew_kept_body()
+            : messages.welcome_recovery_renew_fresh_body()}
       </StepHeading>
       <div className="mt-6">
         {way === 'kept' && !replaced ? (
@@ -25,7 +25,7 @@ export function RenewCodeStep({ line, replaced }: { line: string | null; replace
             <NewRecoveryCodeForm intro="" />
             {!replaced && (
               <button type="button" onClick={() => setWay('kept')} className="mt-4 text-sm text-accent-text hover:underline">
-                {m.welcome_recovery_renew_have_code()}
+                {messages.welcome_recovery_renew_have_code()}
               </button>
             )}
           </>

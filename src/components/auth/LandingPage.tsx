@@ -2,15 +2,15 @@ import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { getRouteApi } from '@tanstack/react-router'
 import { Card } from '~/components/ui/Card'
 import { Illustration, type IllustrationName } from '~/components/ui/Illustration'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { AuthPanel } from './AuthPanel'
 
 const routeApi = getRouteApi('/')
 
 const FEATURES: { illustration: IllustrationName; title: () => string; body: () => string }[] = [
-  { illustration: 'receipt', title: m.landing_feature_sorted_title, body: m.landing_feature_sorted_body },
-  { illustration: 'jar', title: m.landing_feature_budgets_title, body: m.landing_feature_budgets_body },
-  { illustration: 'padlock', title: m.landing_feature_private_title, body: m.landing_feature_private_body },
+  { illustration: 'receipt', title: messages.landing_feature_sorted_title, body: messages.landing_feature_sorted_body },
+  { illustration: 'jar', title: messages.landing_feature_budgets_title, body: messages.landing_feature_budgets_body },
+  { illustration: 'padlock', title: messages.landing_feature_private_title, body: messages.landing_feature_private_body },
 ]
 
 // Tablets stack pitch, form and features in one centred column; from lg the form sits beside them.
@@ -32,14 +32,14 @@ export function LandingPage() {
           <section className={`animate-fade-up sm:text-center lg:col-start-1 lg:row-start-1 lg:self-end lg:text-left ${signin ? '' : 'max-sm:sr-only'}`}>
             <h1 className="font-display text-4xl leading-[1.05] font-normal tracking-tight text-ink sm:text-5xl lg:text-6xl">
               <ParaglideMessage
-                message={m.landing_title}
+                message={messages.landing_title}
                 markup={{ accent: ({ children }) => <span className="text-accent-text">{children}</span> }}
               />
             </h1>
             <p
               className={`mt-3 max-w-lg text-base text-foreground-secondary max-sm:hidden sm:mx-auto sm:mt-5 sm:text-lg lg:mx-0 ${signin ? '' : 'max-lg:hidden'}`}
             >
-              {m.landing_intro()}
+              {messages.landing_intro()}
             </p>
           </section>
 

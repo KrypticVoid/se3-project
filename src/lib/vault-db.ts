@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { SignOutReason } from './auth'
 import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
@@ -39,7 +39,7 @@ export type VaultMeta = {
 
 export class VaultUnavailableError extends Error {
   constructor() {
-    super(m.error_vault_unavailable())
+    super(messages.error_vault_unavailable())
     this.name = 'VaultUnavailableError'
   }
 }

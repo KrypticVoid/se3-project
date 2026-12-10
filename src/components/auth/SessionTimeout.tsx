@@ -5,7 +5,7 @@ import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { keepSessionAlive, logout, signOutInactive } from '~/lib/auth-client'
 import { ACTIVITY_PING_MS, idleState, lastActivity, markActive, sameIdleState, type IdleState } from '~/lib/session-idle'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
 // Stamping every mouse move would wake the other tabs for nothing.
@@ -69,11 +69,11 @@ export function SessionTimeout() {
 
   const secondsLeft = state.phase === 'warning' ? state.secondsLeft : 0
   return (
-    <Dialog open={state.phase === 'warning'} onClose={stay} title={m.auth_idle_title()} description={m.auth_idle_description()}>
+    <Dialog open={state.phase === 'warning'} onClose={stay} title={messages.auth_idle_title()} description={messages.auth_idle_description()}>
       <DialogBody>
         <p className="text-md text-foreground-secondary">
           <ParaglideMessage
-            message={m.auth_idle_body}
+            message={messages.auth_idle_body}
             inputs={{ seconds: secondsLeft }}
             markup={{ count: ({ children }) => <span className="font-semibold text-ink tabular-nums">{children}</span> }}
           />
@@ -81,10 +81,10 @@ export function SessionTimeout() {
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={() => void logout()} className="btn btn-ghost px-4">
-          {m.common_sign_out()}
+          {messages.common_sign_out()}
         </button>
         <button type="button" onClick={stay} data-autofocus className="btn btn-primary px-5">
-          {m.auth_idle_stay()}
+          {messages.auth_idle_stay()}
         </button>
       </DialogFooter>
     </Dialog>

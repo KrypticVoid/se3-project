@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { isCommonPassword, PASSWORD_MAX, PASSWORD_MIN, passwordSchema } from './auth'
 
 export type StrengthLevel = 0 | 1 | 2 | 3 | 4
@@ -24,19 +24,19 @@ const STRONG_BITS = 70
 
 // Most useful advice first: the first pattern found gives the hint.
 const PATTERN_HINTS: Record<Pattern, () => string> = {
-  personal: m.auth_strength_hint_personal,
-  common: m.auth_strength_hint_common,
-  sequence: m.auth_strength_hint_sequence,
-  repeat: m.auth_strength_hint_repeat,
-  year: m.auth_strength_hint_year,
+  personal: messages.auth_strength_hint_personal,
+  common: messages.auth_strength_hint_common,
+  sequence: messages.auth_strength_hint_sequence,
+  repeat: messages.auth_strength_hint_repeat,
+  year: messages.auth_strength_hint_year,
 }
 const PATTERN_ORDER: Pattern[] = ['personal', 'common', 'sequence', 'repeat', 'year']
 
 const LEVELS: Record<Exclude<StrengthLevel, 0>, { label: () => string; hint: () => string }> = {
-  1: { label: m.auth_strength_weak, hint: m.auth_strength_weak_hint },
-  2: { label: m.auth_strength_fair, hint: m.auth_strength_fair_hint },
-  3: { label: m.auth_strength_good, hint: m.auth_strength_good_hint },
-  4: { label: m.auth_strength_strong, hint: m.auth_strength_strong_hint },
+  1: { label: messages.auth_strength_weak, hint: messages.auth_strength_weak_hint },
+  2: { label: messages.auth_strength_fair, hint: messages.auth_strength_fair_hint },
+  3: { label: messages.auth_strength_good, hint: messages.auth_strength_good_hint },
+  4: { label: messages.auth_strength_strong, hint: messages.auth_strength_strong_hint },
 }
 
 /** Words of three letters or more from a name or email ("thandi.nkosi@…" gives thandi, nkosi, thandinkosi). */
@@ -123,21 +123,21 @@ export function passwordBits(password: string, personal: string[] = []) {
 export function passwordStrength(password: string, personal: string[] = []): PasswordStrength {
   if (!password) return { level: 0, label: '', hint: '' }
   const left = PASSWORD_MIN - password.length
-  if (left > 0) return { level: 0, label: m.auth_strength_too_short(), hint: m.auth_strength_too_short_hint({ count: left }) }
+  if (left > 0) return { level: 0, label: messages.auth_strength_too_short(), hint: messages.auth_strength_too_short_hint({ count: left }) }
   // The form's own rule decides what's refused, so the meter never passes what submitting won't.
   const refused = passwordSchema.safeParse(password).error?.issues[0]?.message
   if (refused) {
     const label =
       password.length > PASSWORD_MAX
-        ? m.auth_strength_too_long()
+        ? messages.auth_strength_too_long()
         : password.trim() && isCommonPassword(password)
-          ? m.auth_strength_too_common()
-          : m.auth_strength_not_allowed()
+          ? messages.auth_strength_too_common()
+          : messages.auth_strength_not_allowed()
     return { level: 1, label, hint: /[.!?]$/.test(refused) ? refused : `${refused}.` }
   }
   const email = personal.find((text) => text.includes('@'))?.trim().toLowerCase()
   if (email && password.trim().toLowerCase() === email) {
-    return { level: 1, label: m.auth_strength_not_allowed(), hint: m.auth_error_password_is_email_hint() }
+    return { level: 1, label: messages.auth_strength_not_allowed(), hint: messages.auth_error_password_is_email_hint() }
   }
 
   const { bits, patterns } = passwordBits(password, personal)

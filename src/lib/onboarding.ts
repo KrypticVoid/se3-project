@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { safeRedirectPath, type SetupState, type User } from './auth'
 import { addMonths, startOfMonth, type IsoDate } from './dates'
 import type { Period } from './spending/schema'
@@ -30,7 +30,7 @@ export function welcomeStep(setup: SetupState | undefined, hasCode: boolean): We
 
 export function stepLine(step: WelcomeStep): string | null {
   if (step === 'done') return null
-  return m.welcome_step_line({ step: step === 'start' ? 2 : 1, total: 2 })
+  return messages.welcome_step_line({ step: step === 'start' ? 2 : 1, total: 2 })
 }
 
 /** The in-app page a deep link was heading to; never the welcome itself or anywhere off-site. */

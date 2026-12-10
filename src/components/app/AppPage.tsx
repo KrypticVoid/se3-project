@@ -1,6 +1,6 @@
 import { Outlet, useLocation } from '@tanstack/react-router'
 import { useSpending } from '~/hooks/useSpending'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { FirstLoad } from './FirstLoad'
 import { FRAME } from './frame'
 import { LoadError } from './LoadError'
@@ -69,7 +69,7 @@ export function AppPage() {
                 role="status"
                 className="mx-5 mb-3 shrink-0 rounded-control border border-warning/40 bg-warning-soft px-4 py-2 text-sm text-warning-text sm:mx-7 lg:mx-10"
               >
-                {m.shell_lost_items_notice({ items: lost.join(', ') })}
+                {messages.shell_lost_items_notice({ items: lost.join(', ') })}
               </p>
             )}
             {syncError && !error && (
@@ -80,7 +80,7 @@ export function AppPage() {
               >
                 {syncError}{' '}
                 <button type="button" onClick={sync} className="inline-action font-medium text-ink underline">
-                  {m.common_try_again()}
+                  {messages.common_try_again()}
                 </button>
               </p>
             )}
@@ -91,7 +91,7 @@ export function AppPage() {
               >
                 {error}{' '}
                 <button type="button" onClick={retry} className="inline-action font-semibold underline">
-                  {m.common_try_again()}
+                  {messages.common_try_again()}
                 </button>
               </p>
             )}

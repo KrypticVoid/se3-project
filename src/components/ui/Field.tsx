@@ -1,5 +1,5 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { FieldError } from './FieldError'
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -54,10 +54,10 @@ export function Field({
             onClick={() => setRevealed((shown) => !shown)}
             aria-controls={id}
             // Named in full: a space inside a hidden span is dropped by some name computations ("Showpassword").
-            aria-label={revealed ? m.ui_field_password_hide_label() : m.ui_field_password_show_label()}
+            aria-label={revealed ? messages.ui_field_password_hide_label() : messages.ui_field_password_show_label()}
             className="absolute inset-y-1 right-1 rounded-[calc(var(--radius-control)-3px)] px-3 text-sm text-foreground-secondary hover:bg-surface hover:text-ink disabled:opacity-55"
           >
-            {revealed ? m.ui_field_password_hide() : m.ui_field_password_show()}
+            {revealed ? messages.ui_field_password_hide() : messages.ui_field_password_show()}
           </button>
         )}
       </div>

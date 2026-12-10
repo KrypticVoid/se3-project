@@ -3,7 +3,7 @@ import { ApiError } from '~/lib/api'
 import { confirmRecoverySaved } from '~/lib/auth-client'
 import { parseRecoveryCode } from '~/lib/crypto/keys'
 import { errorText } from '~/lib/error-text'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** "I kept it": the code someone saved, checked against the account's current one. */
 export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
@@ -15,7 +15,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
     event.preventDefault()
     if (busy) return
     if (!parseRecoveryCode(code)) {
-      setError(m.welcome_kept_code_error_format())
+      setError(messages.welcome_kept_code_error_format())
       return
     }
     setBusy(true)
@@ -25,8 +25,8 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
     } catch (e) {
       setError(
         e instanceof ApiError && e.code === 'recovery_replaced'
-          ? m.welcome_kept_code_error_replaced()
-          : errorText(e, m.welcome_error_generic()),
+          ? messages.welcome_kept_code_error_replaced()
+          : errorText(e, messages.welcome_error_generic()),
       )
     } finally {
       setBusy(false)
@@ -36,7 +36,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">
       <label htmlFor="kept-code" className="text-sm font-medium text-ink">
-        {m.recovery_code_label()}
+        {messages.recovery_code_label()}
       </label>
       <input
         id="kept-code"
@@ -46,7 +46,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        placeholder={m.auth_recover_code_placeholder()}
+        placeholder={messages.auth_recover_code_placeholder()}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'kept-code-error' : undefined}
         className="field-input font-mono tracking-wide"
@@ -57,10 +57,10 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
         </p>
       )}
       <button type="submit" disabled={busy} className="btn btn-primary w-full px-5 py-3">
-        {busy ? m.welcome_kept_code_checking() : m.common_continue()}
+        {busy ? messages.welcome_kept_code_checking() : messages.common_continue()}
       </button>
       <button type="button" onClick={onFresh} className="text-sm text-accent-text hover:underline">
-        {m.welcome_kept_code_make_fresh()}
+        {messages.welcome_kept_code_make_fresh()}
       </button>
     </form>
   )

@@ -30,7 +30,7 @@ export function TabList<T extends string>({
   const refs = useRef(new Map<T, HTMLButtonElement>())
 
   function onKeyDown(event: KeyboardEvent) {
-    const index = tabs.findIndex((t) => t.id === value)
+    const index = tabs.findIndex((tab) => tab.id === value)
     const target = {
       ArrowRight: tabs[(index + 1) % tabs.length],
       ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],

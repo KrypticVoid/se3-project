@@ -17,8 +17,8 @@ export const Route = createFileRoute('/api/health')({
         const secret = secretStatus()
         let accounts = 'ready'
         try {
-          const s = await store()
-          await s.countSessions('usr_health', Date.now())
+          const accountStore = await store()
+          await accountStore.countSessions('usr_health', Date.now())
         } catch (error) {
           console.error('[health] accounts database', error)
           accounts = 'unreachable'

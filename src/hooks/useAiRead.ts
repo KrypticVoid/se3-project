@@ -20,12 +20,12 @@ export type ReadView =
 const QUIET = new Set(['ai_unavailable', 'feature_off', 'unauthorized', 'aborted'])
 
 /** ORORA's read of the period, once AI mode is on and the customer has said yes; read once per visit. */
-export function useAiRead(d: Dashboard) {
+export function useAiRead(dashboard: Dashboard) {
   const { on: aiOn, read: aiRead, setRead } = useAiMode()
   const { user } = useSpending()
   // An empty period has nothing to read: nothing is offered or sent.
-  const on = aiOn && aiRead === true && d.transactions.length > 0
-  const prepared = useMemo(() => (on ? prepareRead(user.id, d) : null), [on, user.id, d])
+  const on = aiOn && aiRead === true && dashboard.transactions.length > 0
+  const prepared = useMemo(() => (on ? prepareRead(user.id, dashboard) : null), [on, user.id, dashboard])
   const [outcome, setOutcome] = useState<{ key: string; read: AiRead | null; error: ApiError | null } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -52,11 +52,11 @@ export function useAiRead(d: Dashboard) {
     if (!on) setOutcome(null)
   }, [on])
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  const retry = useCallback(() => setAttempt((previous) => previous + 1), [])
   const answer = useCallback((yes: boolean) => setRead(yes, 'overview'), [setRead])
 
   let view: ReadView
-  if (!aiOn || aiRead === false || d.transactions.length === 0) view = { mode: 'hidden' }
+  if (!aiOn || aiRead === false || dashboard.transactions.length === 0) view = { mode: 'hidden' }
   else if (aiRead === null || !prepared) view = { mode: 'offer' }
   else {
     const mine = outcome?.key === prepared.key ? outcome : null

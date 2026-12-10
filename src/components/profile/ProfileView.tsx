@@ -18,7 +18,7 @@ export function ProfileView({ view, user }: { view: ProfileViewName; user: User 
       <div className="px-3 pt-2 sm:px-5">
         <Link
           to="/dashboard/profile"
-          search={(prev) => ({ ...prev, view: undefined })}
+          search={(previous) => ({ ...previous, view: undefined })}
           className="btn btn-ghost min-h-11 gap-1 px-2 text-sm"
         >
           <Icon name="chevron-left" className="size-4" />

@@ -21,20 +21,20 @@ export function Segmented<T extends string>({
     <fieldset>
       <legend className={hideLabel ? 'sr-only' : 'text-sm font-semibold text-ink'}>{label}</legend>
       <div className={`segmented flex w-full ${hideLabel ? '' : 'mt-1'}`}>
-        {options.map((o) => (
+        {options.map((option) => (
           <label
-            key={o.value}
-            className={`segmented-option flex-1 basis-0 text-center ${o.detail ? 'py-1.5' : ''}`}
-            title={o.detail ? `${o.label} ${o.detail}` : o.label}
+            key={option.value}
+            className={`segmented-option flex-1 basis-0 text-center ${option.detail ? 'py-1.5' : ''}`}
+            title={option.detail ? `${option.label} ${option.detail}` : option.label}
           >
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            {o.detail ? (
+            <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+            {option.detail ? (
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate">{o.label}</span>
-                <span className="num truncate text-xs font-normal text-foreground-muted">{o.detail}</span>
+                <span className="truncate">{option.label}</span>
+                <span className="num truncate text-xs font-normal text-foreground-muted">{option.detail}</span>
               </span>
             ) : (
-              <span className="min-w-0 truncate">{o.label}</span>
+              <span className="min-w-0 truncate">{option.label}</span>
             )}
           </label>
         ))}

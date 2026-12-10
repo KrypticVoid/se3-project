@@ -15,7 +15,7 @@ export function useRowsThatFit(enabled: boolean) {
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       const next = { height: Math.floor(node.getBoundingClientRect().height), row: ROW_REM * rem }
-      setRoom((prev) => (prev.height === next.height && prev.row === next.row ? prev : next))
+      setRoom((previous) => (previous.height === next.height && previous.row === next.row ? previous : next))
     }
     measure()
     const observer = new ResizeObserver(measure)

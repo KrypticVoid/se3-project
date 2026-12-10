@@ -9,7 +9,7 @@ export function Welcome({ available, onPick }: { available: boolean | null; onPi
   const { dashboard, user, period } = useSpending()
   const screen = useScreen()
   const empty = dashboard?.empty === true
-  const suggestions = !dashboard ? [] : empty ? EMPTY_SUGGESTIONS.map((s) => s()) : suggestionsFor(dashboard, lastRead(user.id, period), screen)
+  const suggestions = !dashboard ? [] : empty ? EMPTY_SUGGESTIONS.map((suggestion) => suggestion()) : suggestionsFor(dashboard, lastRead(user.id, period), screen)
   return (
     // Phones and the small panel keep to the question, one line and three suggestions, so it fits above the composer.
     <div className="my-auto flex flex-col py-6 animate-settle chat-compact:py-4 chat-wide:py-2">
@@ -35,14 +35,14 @@ export function Welcome({ available, onPick }: { available: boolean | null; onPi
             <>
               <h3 className="pane-title mt-7 chat-compact:mt-5">{messages.ai_welcome_suggested_title()}</h3>
               <ul className="mt-1.5 flex flex-col">
-                {suggestions.map((s, i) => (
-                  <li key={s} className={i >= 3 ? 'chat-compact:hidden' : undefined}>
+                {suggestions.map((suggestion, i) => (
+                  <li key={suggestion} className={i >= 3 ? 'chat-compact:hidden' : undefined}>
                     <button
                       type="button"
-                      onClick={() => onPick(s)}
+                      onClick={() => onPick(suggestion)}
                       className="group -mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center justify-between gap-3 rounded-control px-3 py-2 text-left text-md text-foreground transition-colors hover:bg-glass hover:text-ink"
                     >
-                      {s}
+                      {suggestion}
                       <Icon name="arrow-right" className="size-4 shrink-0 text-foreground-muted transition-transform group-hover:translate-x-0.5" />
                     </button>
                   </li>

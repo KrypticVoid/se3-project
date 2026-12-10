@@ -54,7 +54,7 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
 
   // Never rejects: a failure leaves this device's copies on screen.
   const checkBackup = useCallback((): Promise<boolean> => {
-    const show = (backup: BackupStatus) => setState((s) => (s.backup === backup ? s : { ...s, backup }))
+    const show = (backup: BackupStatus) => setState((current) => (current.backup === backup ? current : { ...current, backup }))
     const changed = syncBackup(user.id).then(
       (result) => {
         show(result.enabled ? 'on' : 'off')
@@ -80,7 +80,7 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
     forceSync.current = false
 
     async function run() {
-      setState((s) => ({ ...s, activity: force || !s.meta ? 'syncing' : 'building', error: null }))
+      setState((current) => ({ ...current, activity: force || !current.meta ? 'syncing' : 'building', error: null }))
       // Catch up when due or when this device's copy is gone; otherwise build after one under way.
       const due = force || backupDue() || !(await vaultDb.getMeta(user.id))
       const caughtUp = due ? checkBackup() : backupCheck.current?.changed
@@ -89,32 +89,32 @@ export function SpendingProvider({ user, period, children }: { user: User; perio
       let syncError = vault.syncError ? syncMessage(vault.syncError) : null
       await caughtUp
       if (cancelled) return
-      setState((s) => ({ ...s, meta, activity: 'building' }))
+      setState((current) => ({ ...current, meta, activity: 'building' }))
       let loaded: LoadedDashboard
       try {
         loaded = await loadDashboard(user.id, period, meta)
       } catch (error) {
         if (!(error instanceof VaultUnreadableError)) throw error
         // The bank data was sealed under a key the server no longer has: fetch it again.
-        if (!cancelled) setState((s) => ({ ...s, activity: 'syncing' }))
+        if (!cancelled) setState((current) => ({ ...current, activity: 'syncing' }))
         meta = await syncVault(user.id)
         syncError = null
         loaded = await loadDashboard(user.id, period, meta)
       }
       if (!cancelled) {
-        setState((s) => ({ ...s, dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null, syncError }))
+        setState((current) => ({ ...current, dashboard: loaded.dashboard, lost: loaded.lost, meta, activity: null, error: null, syncError }))
       }
     }
 
     run().catch((error: unknown) => {
-      if (!cancelled) setState((s) => ({ ...s, activity: null, error: messageFor(error) }))
+      if (!cancelled) setState((current) => ({ ...current, activity: null, error: messageFor(error) }))
     })
     return () => {
       cancelled = true
     }
   }, [user.id, period, nonce, checkBackup])
 
-  const reload = useCallback(() => setNonce((n) => n + 1), [])
+  const reload = useCallback(() => setNonce((previous) => previous + 1), [])
 
   // Coming back to the app: pick up what was changed on another device meanwhile.
   useEffect(() => {

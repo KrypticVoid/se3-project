@@ -22,11 +22,11 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
     setError(null)
     try {
       await confirmRecoverySaved(code)
-    } catch (e) {
+    } catch (failure) {
       setError(
-        e instanceof ApiError && e.code === 'recovery_replaced'
+        failure instanceof ApiError && failure.code === 'recovery_replaced'
           ? messages.welcome_kept_code_error_replaced()
-          : errorText(e, messages.welcome_error_generic()),
+          : errorText(failure, messages.welcome_error_generic()),
       )
     } finally {
       setBusy(false)
@@ -34,7 +34,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">
+    <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
       <label htmlFor="kept-code" className="text-sm font-medium text-ink">
         {messages.recovery_code_label()}
       </label>
@@ -42,7 +42,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
         id="kept-code"
         name="code"
         value={code}
-        onChange={(e) => setCode(e.target.value)}
+        onChange={(event) => setCode(event.target.value)}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}

@@ -31,7 +31,7 @@ export function ProfileHome({ user, returnFrom }: { user: User; returnFrom?: Pro
     if (returnFrom) root.current?.querySelector<HTMLElement>(`[data-view="${returnFrom}"]`)?.focus()
   }, [returnFrom])
 
-  const period = PERIOD_OPTIONS.find((o) => o.id === defaultPeriod)?.label ?? ''
+  const period = PERIOD_OPTIONS.find((option) => option.id === defaultPeriod)?.label ?? ''
   return (
     <div ref={root} className="flex flex-col gap-4 border-t border-border-light px-5 pt-4 pb-6 sm:px-7">
       <ProfileViewLink view="details" className={`${VIEW_ROW} gap-3.5`}>

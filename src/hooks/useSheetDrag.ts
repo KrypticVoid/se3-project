@@ -8,52 +8,52 @@ const SETTLE = 'transform 0.32s cubic-bezier(0.32, 0.72, 0, 1)'
 export function useSheetDrag(panel: RefObject<HTMLElement | null>, { enabled, leave, onDismiss }: { enabled: boolean; leave: boolean; onDismiss: () => void }) {
   const drag = useRef<{ id: number; startY: number; lastY: number; lastT: number; velocity: number } | null>(null)
 
-  const move = (dy: number, settle: boolean) => {
-    const el = panel.current
-    if (!el) return
-    el.style.transition = settle ? SETTLE : 'none'
-    el.style.transform = dy === 0 ? '' : `translateY(${dy}px)`
+  const move = (offset: number, settle: boolean) => {
+    const element = panel.current
+    if (!element) return
+    element.style.transition = settle ? SETTLE : 'none'
+    element.style.transform = offset === 0 ? '' : `translateY(${offset}px)`
   }
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (!enabled || event.button !== 0 || !window.matchMedia(PHONE).matches) return
     if ((event.target as Element).closest('button, a, input, select, textarea, [role="button"]')) return
-    const el = panel.current
-    if (!el) return
+    const element = panel.current
+    if (!element) return
     // The opening slide fills forwards, which would hold the sheet in place against the finger.
-    el.style.animation = 'none'
+    element.style.animation = 'none'
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { id: event.pointerId, startY: event.clientY, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 }
   }
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    const d = drag.current
-    if (!d || event.pointerId !== d.id) return
-    const elapsed = event.timeStamp - d.lastT
-    if (elapsed > 0) d.velocity = (event.clientY - d.lastY) / elapsed
-    d.lastY = event.clientY
-    d.lastT = event.timeStamp
-    const raw = event.clientY - d.startY
+    const gesture = drag.current
+    if (!gesture || event.pointerId !== gesture.id) return
+    const elapsed = event.timeStamp - gesture.lastT
+    if (elapsed > 0) gesture.velocity = (event.clientY - gesture.lastY) / elapsed
+    gesture.lastY = event.clientY
+    gesture.lastT = event.timeStamp
+    const raw = event.clientY - gesture.startY
     // Upwards it only gives a little, and less the further it's pulled.
     move(raw >= 0 ? raw : -12 * Math.log1p(-raw / 12), false)
   }
 
   const end = (event: PointerEvent<HTMLElement>, cancelled: boolean) => {
-    const d = drag.current
-    if (!d || event.pointerId !== d.id) return
+    const gesture = drag.current
+    if (!gesture || event.pointerId !== gesture.id) return
     drag.current = null
-    const el = panel.current
-    const dy = event.clientY - d.startY
-    const height = el?.offsetHeight ?? 600
+    const element = panel.current
+    const offset = event.clientY - gesture.startY
+    const height = element?.offsetHeight ?? 600
     // A flick counts only if the finger was still moving when it let go.
-    const flick = event.timeStamp - d.lastT < 80 && d.velocity > 0.5
-    if (cancelled || !(dy > height / 3 || (dy > 24 && flick))) return move(0, true)
-    if (!leave || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const flick = event.timeStamp - gesture.lastT < 80 && gesture.velocity > 0.5
+    if (cancelled || !(offset > height / 3 || (offset > 24 && flick))) return move(0, true)
+    if (!leave || !element || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       move(0, !leave)
       return onDismiss()
     }
-    el.style.transition = SETTLE.replace('0.32s', '0.2s')
-    el.style.transform = 'translateY(100%)'
+    element.style.transition = SETTLE.replace('0.32s', '0.2s')
+    element.style.transform = 'translateY(100%)'
     window.setTimeout(onDismiss, 200)
   }
 

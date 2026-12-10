@@ -44,7 +44,7 @@ export function AccountMenu({ user, children }: { user: User; children?: (close:
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={messages.shell_account_menu_label({ name: user.name })}

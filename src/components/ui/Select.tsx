@@ -40,7 +40,7 @@ const GAP = 6
 const EDGE = 8
 const MAX_HEIGHT = 320
 
-const isPrintable = (e: KeyboardEvent) => e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey
+const isPrintable = (event: KeyboardEvent) => event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
 
 /** A select-only combobox; the list is a manual popover, above dialogs yet not made inert by a modal. */
 export function Select<T extends string>({
@@ -65,7 +65,7 @@ export function Select<T extends string>({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
 
-  const selectedIndex = options.findIndex((o) => o.value === value)
+  const selectedIndex = options.findIndex((option) => option.value === value)
   const selected = options[selectedIndex]
   const last = options.length - 1
 
@@ -84,14 +84,14 @@ export function Select<T extends string>({
   // Type-ahead: quick letters build a prefix; repeating one letter cycles through its matches.
   function match(char: string, from: number) {
     const now = Date.now()
-    const t = typed.current
-    t.text = now - t.at > 700 ? char.toLowerCase() : t.text + char.toLowerCase()
-    t.at = now
-    const cycling = t.text.length > 1 && [...t.text].every((c) => c === t.text[0])
-    const search = cycling ? t.text.charAt(0) : t.text
+    const typing = typed.current
+    typing.text = now - typing.at > 700 ? char.toLowerCase() : typing.text + char.toLowerCase()
+    typing.at = now
+    const cycling = typing.text.length > 1 && [...typing.text].every((character) => character === typing.text[0])
+    const search = cycling ? typing.text.charAt(0) : typing.text
     const start = search.length === 1 ? from + 1 : from
-    for (let k = 0; k < options.length; k++) {
-      const i = (start + k) % options.length
+    for (let step = 0; step < options.length; step++) {
+      const i = (start + step) % options.length
       if (options[i]?.label.toLowerCase().startsWith(search)) return i
     }
     return -1
@@ -101,20 +101,20 @@ export function Select<T extends string>({
     const trigger = triggerRef.current
     const list = listRef.current
     if (!trigger || !list) return
-    const t = trigger.getBoundingClientRect()
-    if (t.bottom < 0 || t.top > window.innerHeight) {
+    const triggerRect = trigger.getBoundingClientRect()
+    if (triggerRect.bottom < 0 || triggerRect.top > window.innerHeight) {
       setOpen(false)
       return
     }
-    list.style.minWidth = `${Math.round(t.width)}px`
+    list.style.minWidth = `${Math.round(triggerRect.width)}px`
     const natural = list.scrollHeight + (list.offsetHeight - list.clientHeight)
-    const below = window.innerHeight - t.bottom - GAP - EDGE
-    const above = t.top - GAP - EDGE
+    const below = window.innerHeight - triggerRect.bottom - GAP - EDGE
+    const above = triggerRect.top - GAP - EDGE
     const up = natural > below && above > below
     const height = Math.min(natural, MAX_HEIGHT, up ? above : below)
     list.style.maxHeight = `${Math.floor(height)}px`
-    list.style.top = `${Math.round(up ? t.top - GAP - height : t.bottom + GAP)}px`
-    list.style.left = `${Math.round(Math.max(EDGE, Math.min(t.left, window.innerWidth - EDGE - list.offsetWidth)))}px`
+    list.style.top = `${Math.round(up ? triggerRect.top - GAP - height : triggerRect.bottom + GAP)}px`
+    list.style.left = `${Math.round(Math.max(EDGE, Math.min(triggerRect.left, window.innerWidth - EDGE - list.offsetWidth)))}px`
     list.dataset.side = up ? 'top' : 'bottom'
   }, [])
 

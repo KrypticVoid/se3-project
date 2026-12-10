@@ -38,8 +38,8 @@ export function SecuritySection({ user, className }: { user: User; className?: s
       notify({
         message: ended ? messages.profile_security_others_signed_out({ count: ended }) : messages.profile_security_no_others(),
       })
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     } finally {
       setBusy(false)
       // The server's count, not a guess: another device may have signed in meanwhile.

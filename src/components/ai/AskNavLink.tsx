@@ -14,7 +14,7 @@ export function AskNavLink() {
     <li>
       <Link
         to="/dashboard/ask"
-        search={(prev: { period?: Period }) => ({ period: prev.period })}
+        search={(previous: { period?: Period }) => ({ period: previous.period })}
         onClick={() => track('ask_orora_opened', { from: 'nav' })}
         onPointerEnter={preload}
         onFocus={preload}

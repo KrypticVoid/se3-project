@@ -6,10 +6,10 @@ import { DECORATIONS, ILLUSTRATIONS } from './illustration-names'
 
 const dir = new URL('../../../public/illustrations/', import.meta.url)
 const read = (file: string) => readFileSync(new URL(file, dir), 'utf8')
-const files = readdirSync(dir).filter((f) => f.endsWith('.svg'))
-const lightNames = files.filter((f) => !f.endsWith('.dark.svg')).map((f) => f.slice(0, -'.svg'.length))
+const files = readdirSync(dir).filter((file) => file.endsWith('.svg'))
+const lightNames = files.filter((file) => !file.endsWith('.dark.svg')).map((file) => file.slice(0, -'.svg'.length))
 
-const hexesIn = (svg: string) => [...svg.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase())
+const hexesIn = (svg: string) => [...svg.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((match) => match[0].toLowerCase())
 const paletteHexes = new Set(Object.values(LIGHT))
 
 describe('illustration files', () => {
@@ -29,7 +29,7 @@ describe('illustration files', () => {
       assert.doesNotMatch(svg, /feColorMatrix|feComposite/, 'no speckle masks')
       assert.doesNotMatch(svg, /translate\(4 3\)/, 'fills sit inside their ink lines, not off-register')
       // The only filter left is the hand wobble on the linework, and every use points at it.
-      assert.deepEqual([...new Set([...svg.matchAll(/<filter id="([^"]+)"/g)].map((m) => m[1]))], ['ink'])
+      assert.deepEqual([...new Set([...svg.matchAll(/<filter id="([^"]+)"/g)].map((match) => match[1]))], ['ink'])
       for (const [, id] of svg.matchAll(/filter="url\(#([^)]+)\)"/g)) assert.equal(id, 'ink')
     })
   }
@@ -43,7 +43,7 @@ describe('light sources', () => {
       assert.deepEqual([...new Set(stray)], [], 'add the colour to scripts/illustration-palette.mjs (with a dark value) or use one already there')
       // Colours only as palette hexes: a named colour or rgb() would slip past the dark swap.
       // A fill may point at a gradient in the same file; its stop-colors are checked here too.
-      const gradients = new Set([...svg.matchAll(/<(?:linear|radial)Gradient id="([^"]+)"/g)].map((m) => m[1]))
+      const gradients = new Set([...svg.matchAll(/<(?:linear|radial)Gradient id="([^"]+)"/g)].map((match) => match[1]))
       for (const [, attr, value = ''] of svg.matchAll(/\b(fill|stroke|stop-color|flood-color)="([^"]+)"/g)) {
         const gradient = /^url\(#([^)]+)\)$/.exec(value)?.[1]
         if (gradient && attr !== 'stop-color') assert.ok(gradients.has(gradient), `${attr}="${value}" points at no gradient in this file`)

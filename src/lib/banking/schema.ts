@@ -32,7 +32,7 @@ export type Connection = z.infer<typeof connectionSchema>
 /** Connected like any other bank, so it can be narrowed or removed: ORORA works with no bank. */
 export const ORORA_INSTITUTION: Institution = { id: 'orora', name: 'ORORA Bank', initials: 'OR' }
 export const ORORA_CONNECTION_ID = 'con_orora'
-export const isOrora = (c: Pick<Connection, 'institutionId'>) => c.institutionId === ORORA_INSTITUTION.id
+export const isOrora = (connection: Pick<Connection, 'institutionId'>) => connection.institutionId === ORORA_INSTITUTION.id
 
 export const institutionsResponseSchema = z.object({ institutions: z.array(institutionSchema) })
 export const connectionsResponseSchema = z.object({ connections: z.array(connectionSchema) })

@@ -81,7 +81,7 @@ export function parseRecoveryCode(input: string): Uint8Array<ArrayBuffer> | null
     .replace(/[\s-]/g, '')
     .replaceAll('O', '0')
     .replace(/[IL]/g, '1')
-  if (text.length !== CODE_CHARS || [...text].some((c) => !BASE32.includes(c))) return null
+  if (text.length !== CODE_CHARS || [...text].some((character) => !BASE32.includes(character))) return null
   const bytes = new Uint8Array(CODE_BYTES)
   let bits = 0
   let value = 0
@@ -107,8 +107,8 @@ export const newDataKey = () => randomBytes(32)
 
 export async function wrapKey(raw: Uint8Array<ArrayBuffer>, key: CryptoKey, purpose: WrapPurpose): Promise<WrappedKey> {
   const iv = randomBytes(12)
-  const ct = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: utf8(`orora/data-key/${purpose}`) }, key, raw)
-  return { iv: toBase64(iv), ct: toBase64(new Uint8Array(ct)) }
+  const ciphertext = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: utf8(`orora/data-key/${purpose}`) }, key, raw)
+  return { iv: toBase64(iv), ct: toBase64(new Uint8Array(ciphertext)) }
 }
 
 export async function unwrapKey(wrapped: WrappedKey, key: CryptoKey, purpose: WrapPurpose): Promise<Uint8Array<ArrayBuffer>> {

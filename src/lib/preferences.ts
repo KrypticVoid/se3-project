@@ -29,7 +29,7 @@ export function readPreferences(): Preferences {
     cached = {
       defaultPeriod: period.success ? period.data : PREFERENCE_DEFAULTS.defaultPeriod,
       shortcuts: typeof raw.shortcuts === 'boolean' ? raw.shortcuts : PREFERENCE_DEFAULTS.shortcuts,
-      rowsPerPage: ROWS_PER_PAGE_OPTIONS.find((n) => n === raw.rowsPerPage) ?? PREFERENCE_DEFAULTS.rowsPerPage,
+      rowsPerPage: ROWS_PER_PAGE_OPTIONS.find((option) => option === raw.rowsPerPage) ?? PREFERENCE_DEFAULTS.rowsPerPage,
       chartLines: parseLines(raw.chartLines),
     }
   } catch {

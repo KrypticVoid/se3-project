@@ -46,10 +46,10 @@ function personalWords(personal: string[]) {
     const part = lower.includes('@') ? lower.slice(0, lower.indexOf('@')) : lower
     return [...part.split(/[^\p{L}\p{N}]+/u), part.replace(/[^\p{L}\p{N}]+/gu, '')]
   })
-  return [...new Set(words)].filter((w) => w.length >= 3)
+  return [...new Set(words)].filter((word) => word.length >= 3)
 }
 
-const longestStart = (rest: string, words: string[]) => words.reduce((best, w) => (w.length > best && rest.startsWith(w) ? w.length : best), 0)
+const longestStart = (rest: string, words: string[]) => words.reduce((best, word) => (word.length > best && rest.startsWith(word) ? word.length : best), 0)
 
 /** How far a run goes from here: 4+ letters (abcd, qwer), or 3+ other characters (123, !@#). Shorter letter runs sit inside everyday words (first, street, power). */
 function sequenceLength(rest: string) {
@@ -83,9 +83,9 @@ function patternAt(lower: string, i: number, personal: string[]): { pattern: Pat
     while (lower[i + length] === lower[i]) length++
     return { pattern: 'repeat', length }
   }
-  for (let k = Math.min(i, rest.length, 16); k >= 2; k--) {
-    const chunk = rest.slice(0, k)
-    if ((k >= 3 || !/[a-z]/.test(chunk)) && lower.slice(i - k, i) === chunk) return { pattern: 'repeat', length: k }
+  for (let span = Math.min(i, rest.length, 16); span >= 2; span--) {
+    const chunk = rest.slice(0, span)
+    if ((span >= 3 || !/[a-z]/.test(chunk)) && lower.slice(i - span, i) === chunk) return { pattern: 'repeat', length: span }
   }
   return null
 }
@@ -116,7 +116,7 @@ export function passwordBits(password: string, personal: string[] = []) {
     i += match?.length ?? 1
   }
   const { size, bonus } = alphabet(password)
-  return { bits: length * Math.log2(size) + bonus, patterns: PATTERN_ORDER.filter((p) => found.has(p)) }
+  return { bits: length * Math.log2(size) + bonus, patterns: PATTERN_ORDER.filter((pattern) => found.has(pattern)) }
 }
 
 /** The meter's reading. `personal`: the person's name and email, which make poor passwords. */

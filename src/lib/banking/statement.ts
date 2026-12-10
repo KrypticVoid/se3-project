@@ -12,26 +12,26 @@ const MONTHS: Record<string, number> = {
 export function parseStatementDate(raw: string): string | null {
   const text = raw.trim().replace(/^"|"$/g, '')
   let y: number
-  let m: number
-  let d: number
+  let monthNumber: number
+  let day: number
   let match: RegExpMatchArray | null
   if ((match = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) {
-    ;[y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
+    ;[y, monthNumber, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else if ((match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/))) {
     // Day first, as in South Africa and the UK.
-    ;[d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
+    ;[day, monthNumber, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else if ((match = text.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})/))) {
     const name = (match[2] ?? '').toLowerCase()
     const month = MONTHS[name] ?? MONTHS[name.slice(0, 3)]
     if (!month) return null
-    ;[d, m, y] = [Number(match[1]), month, Number(match[3])]
+    ;[day, monthNumber, y] = [Number(match[1]), month, Number(match[3])]
   } else if ((match = text.match(/^(\d{4})(\d{2})(\d{2})/))) {
-    ;[y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
+    ;[y, monthNumber, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
   } else {
     return null
   }
-  const date = new Date(Date.UTC(y, m - 1, d))
-  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null
+  const date = new Date(Date.UTC(y, monthNumber - 1, day))
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== monthNumber - 1 || date.getUTCDate() !== day) return null
   return toIso(date)
 }
 
@@ -71,23 +71,23 @@ function splitCsvLine(line: string, delimiter: string): string[] {
   let field = ''
   let quoted = false
   for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
+    const character = line[i]
     if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') {
+      if (character === '"' && line[i + 1] === '"') {
         field += '"'
         i++
-      } else if (ch === '"') {
+      } else if (character === '"') {
         quoted = false
       } else {
-        field += ch
+        field += character
       }
-    } else if (ch === '"') {
+    } else if (character === '"') {
       quoted = true
-    } else if (ch === delimiter) {
+    } else if (character === delimiter) {
       fields.push(field.trim())
       field = ''
     } else {
-      field += ch
+      field += character
     }
   }
   fields.push(field.trim())
@@ -104,24 +104,24 @@ const HEADERS = {
 
 /** Read a CSV statement: finds the header row, then the date, description and amount columns. */
 export function parseCsvStatement(text: string): ParseResult {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim() !== '')
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((line) => line.trim() !== '')
   const warnings: string[] = []
   if (!lines.length) return { rows: [], warnings: [messages.banking_statement_warning_empty()] }
 
   // Whichever splits the first line into the most cells.
   const first = lines[0] ?? ''
-  const delimiter = [',', ';', '\t'].reduce((best, d) => (first.split(d).length > first.split(best).length ? d : best))
+  const delimiter = [',', ';', '\t'].reduce((best, option) => (first.split(option).length > first.split(best).length ? option : best))
   // Banks often put a few lines of account details above the table.
   const headerIndex = lines.slice(0, 15).findIndex((line) => {
     const cells = splitCsvLine(line, delimiter)
-    return cells.some((c) => HEADERS.date.test(c)) && cells.some((c) => HEADERS.amount.test(c) || HEADERS.debit.test(c))
+    return cells.some((cell) => HEADERS.date.test(cell)) && cells.some((cell) => HEADERS.amount.test(cell) || HEADERS.debit.test(cell))
   })
   if (headerIndex === -1) {
     return { rows: [], warnings: [messages.banking_statement_warning_no_header()] }
   }
 
   const header = splitCsvLine(lines[headerIndex] ?? '', delimiter)
-  const col = (pattern: RegExp) => header.findIndex((h) => pattern.test(h))
+  const col = (pattern: RegExp) => header.findIndex((heading) => pattern.test(heading))
   const dateCol = col(HEADERS.date)
   const descriptionCol = col(HEADERS.description)
   const amountCol = col(HEADERS.amount)

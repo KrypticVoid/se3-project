@@ -90,13 +90,13 @@ export const recoveryNotice = {
 
 function showRecoveryCode(code: string, userId: string) {
   notice = { code, userId }
-  noticeListeners.forEach((l) => l())
+  noticeListeners.forEach((listener) => listener())
 }
 
 function clearRecoveryCode() {
   if (!notice) return
   notice = null
-  noticeListeners.forEach((l) => l())
+  noticeListeners.forEach((listener) => listener())
 }
 
 /* ------------------------------------------------------ signed-out notice */
@@ -122,7 +122,7 @@ export const signedOutNotice = {
 function setSignedOutNotice(reason: SignOutReason | null) {
   if (signedOut === reason) return
   signedOut = reason
-  signedOutListeners.forEach((l) => l())
+  signedOutListeners.forEach((listener) => listener())
 }
 
 /* ----------------------------------------------------- the session's end */

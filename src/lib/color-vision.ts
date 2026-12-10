@@ -22,49 +22,49 @@ const MACHADO: Record<Exclude<Vision, 'normal'>, number[][]> = {
 }
 
 function linear(hex: string): [number, number, number] {
-  const h = hex.replace('#', '')
+  const digits = hex.replace('#', '')
   const channel = (i: number) => {
-    const c = parseInt(h.slice(i, i + 2), 16) / 255
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    const level = parseInt(digits.slice(i, i + 2), 16) / 255
+    return level <= 0.04045 ? level / 12.92 : ((level + 0.055) / 1.055) ** 2.4
   }
   return [channel(0), channel(2), channel(4)]
 }
 
 function luminance(hex: string) {
-  const [r, g, b] = linear(hex)
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const [red, green, blue] = linear(hex)
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
 /** WCAG contrast ratio, 1 to 21. */
 export function contrast(a: string, b: string) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
-  return (hi + 0.05) / (lo + 0.05)
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (lighter + 0.05) / (darker + 0.05)
 }
 
-function oklab([r, g, b]: [number, number, number]) {
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+function oklab([red, green, blue]: [number, number, number]) {
+  const longCone = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
+  const mediumCone = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
+  const shortCone = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
   return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    0.2104542553 * longCone + 0.793617785 * mediumCone - 0.0040720468 * shortCone,
+    1.9779984951 * longCone - 2.428592205 * mediumCone + 0.4505937099 * shortCone,
+    0.0259040371 * longCone + 0.7827717662 * mediumCone - 0.808675766 * shortCone,
   ]
 }
 
 function seen(hex: string, vision: Vision): [number, number, number] {
   const rgb = linear(hex)
   if (vision === 'normal') return rgb
-  const clamp = (c: number) => Math.min(1, Math.max(0, c))
-  const row = (k: number) => {
-    const m = MACHADO[vision][k] ?? [0, 0, 0]
-    return clamp((m[0] ?? 0) * rgb[0] + (m[1] ?? 0) * rgb[1] + (m[2] ?? 0) * rgb[2])
+  const clamp = (value: number) => Math.min(1, Math.max(0, value))
+  const row = (channelIndex: number) => {
+    const weights = MACHADO[vision][channelIndex] ?? [0, 0, 0]
+    return clamp((weights[0] ?? 0) * rgb[0] + (weights[1] ?? 0) * rgb[1] + (weights[2] ?? 0) * rgb[2])
   }
   return [row(0), row(1), row(2)]
 }
 
 /** OKLab distance ×100 as someone with that vision sees the pair: 15+ reads as different, under 8 starts to blur. */
 export function deltaE(a: string, b: string, vision: Vision = 'normal') {
-  const [p, q] = [oklab(seen(a, vision)), oklab(seen(b, vision))]
-  return 100 * Math.hypot((p[0] ?? 0) - (q[0] ?? 0), (p[1] ?? 0) - (q[1] ?? 0), (p[2] ?? 0) - (q[2] ?? 0))
+  const [labA, labB] = [oklab(seen(a, vision)), oklab(seen(b, vision))]
+  return 100 * Math.hypot((labA[0] ?? 0) - (labB[0] ?? 0), (labA[1] ?? 0) - (labB[1] ?? 0), (labA[2] ?? 0) - (labB[2] ?? 0))
 }

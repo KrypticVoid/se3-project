@@ -56,21 +56,21 @@ export function bucketsFor(range: DateRange, granularity: Granularity, asOf: Iso
 
 /** Adds each spend to its step and returns the running total at the end of every step. */
 export function fill(buckets: SeriesBucket[], spends: Transaction[]) {
-  for (const t of spends) {
-    const bucket = buckets.find((b) => t.date >= b.from && t.date <= b.to)
+  for (const transaction of spends) {
+    const bucket = buckets.find((candidate) => transaction.date >= candidate.from && transaction.date <= candidate.to)
     if (bucket) {
-      bucket.spent += spendOf(t)
+      bucket.spent += spendOf(transaction)
       bucket.count += 1
     }
   }
   let running = 0
-  return buckets.map((b) => (running += b.spent))
+  return buckets.map((bucket) => (running += bucket.spent))
 }
 
 /** Month-to-date compares with all of last month, so the days to come show where it ended. */
 export function buildSeries(window: PeriodWindow, asOf: IsoDate, transactions: Transaction[], comparable: boolean) {
   const spends = transactions.filter(isSpend)
-  const within = (range: DateRange) => spends.filter((t) => inRange(t.date, range))
+  const within = (range: DateRange) => spends.filter((transaction) => inRange(transaction.date, range))
 
   const buckets = bucketsFor(window.chart, window.granularity, asOf)
   const totals = fill(buckets, within(window.range))
@@ -81,9 +81,9 @@ export function buildSeries(window: PeriodWindow, asOf: IsoDate, transactions: T
   const before = bucketsFor(previousRange, window.granularity, previousRange.to)
   const previousTotals = comparable ? fill(before, within(previousRange)) : []
 
-  return buckets.map((b, i) => ({
-    ...b,
-    total: b.future ? null : (totals[i] ?? null),
+  return buckets.map((bucket, i) => ({
+    ...bucket,
+    total: bucket.future ? null : (totals[i] ?? null),
     previous: previousTotals[i] ?? null,
   }))
 }
@@ -93,7 +93,7 @@ export function buildTrend(transactions: DashboardTransaction[], asOf: IsoDate):
   return months.map((month) => ({
     month,
     label: formatMonthShort(month),
-    spent: sum(transactions.filter((t) => isSpend(t) && monthKey(t.date) === month).map(spendOf)),
+    spent: sum(transactions.filter((transaction) => isSpend(transaction) && monthKey(transaction.date) === month).map(spendOf)),
     partial: month === monthKey(asOf),
   }))
 }

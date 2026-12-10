@@ -9,10 +9,10 @@ import type { CancelledPayment, CategoryRow, DashboardTransaction, MerchantRow, 
 
 export function totalsByCategory(spends: Transaction[]) {
   const totals = new Map<SpendingCategory, { spent: number; count: number }>()
-  for (const t of spends) {
-    const category = t.category as SpendingCategory
+  for (const transaction of spends) {
+    const category = transaction.category as SpendingCategory
     const entry = totals.get(category) ?? { spent: 0, count: 0 }
-    entry.spent += spendOf(t)
+    entry.spent += spendOf(transaction)
     entry.count += 1
     totals.set(category, entry)
   }
@@ -24,14 +24,14 @@ export function buildCategories(current: Transaction[], previous: Transaction[],
   const before = totalsByCategory(previous)
   return SPENDING_CATEGORIES.map((category): CategoryRow => {
     const spent = now.get(category)?.spent ?? 0
-    const prev = before.get(category)?.spent ?? 0
-    const d = delta(spent, prev, comparable)
+    const spentBefore = before.get(category)?.spent ?? 0
+    const change = delta(spent, spentBefore, comparable)
     return {
       category,
       spent,
       share: total > 0 ? spent / total : 0,
-      previous: d.previous,
-      change: d.change,
+      previous: change.previous,
+      change: change.change,
       count: now.get(category)?.count ?? 0,
     }
   })
@@ -41,11 +41,11 @@ export function buildCategories(current: Transaction[], previous: Transaction[],
 
 export function buildMerchants(spends: Transaction[]): MerchantRow[] {
   const merchants = new Map<string, MerchantRow>()
-  for (const t of spends) {
-    const row = merchants.get(t.merchant) ?? { merchant: t.merchant, category: t.category, spent: 0, count: 0 }
-    row.spent += spendOf(t)
+  for (const transaction of spends) {
+    const row = merchants.get(transaction.merchant) ?? { merchant: transaction.merchant, category: transaction.category, spent: 0, count: 0 }
+    row.spent += spendOf(transaction)
     row.count += 1
-    merchants.set(t.merchant, row)
+    merchants.set(transaction.merchant, row)
   }
   return [...merchants.values()].sort((a, b) => b.spent - a.spent).slice(0, 5)
 }
@@ -55,11 +55,11 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
   const windowStart = startOfMonth(addMonths(asOf, -11))
   const fullMonths = monthsBetween(startOfMonth(addMonths(asOf, -4)), endOfMonth(addMonths(asOf, -1)))
   const byMerchant = new Map<string, DashboardTransaction[]>()
-  for (const t of transactions) {
-    if (!isSpend(t) || t.date < windowStart) continue
-    const list = byMerchant.get(t.merchant) ?? []
-    list.push(t)
-    byMerchant.set(t.merchant, list)
+  for (const transaction of transactions) {
+    if (!isSpend(transaction) || transaction.date < windowStart) continue
+    const list = byMerchant.get(transaction.merchant) ?? []
+    list.push(transaction)
+    byMerchant.set(transaction.merchant, list)
   }
 
   const payments: RecurringPayment[] = []
@@ -69,7 +69,7 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
   for (const [merchant, charges] of byMerchant) {
     const sorted = [...charges].sort((a, b) => a.date.localeCompare(b.date))
     const perMonth = new Map<MonthKey, DashboardTransaction[]>()
-    for (const t of sorted) perMonth.set(monthKey(t.date), [...(perMonth.get(monthKey(t.date)) ?? []), t])
+    for (const transaction of sorted) perMonth.set(monthKey(transaction.date), [...(perMonth.get(monthKey(transaction.date)) ?? []), transaction])
     const monthly = [...perMonth.values()].every((list) => list.length === 1)
     if (!monthly) continue
 
@@ -79,7 +79,7 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
 
     const last = sorted.at(-1)
     if (!last) continue
-    const recentHits = fullMonths.filter((m) => perMonth.has(m)).length
+    const recentHits = fullMonths.filter((month) => perMonth.has(month)).length
     const quiet = last.date < addDays(asOf, -45)
 
     if (quiet && sorted.length >= 3 && last.category === 'subscriptions') {
@@ -89,12 +89,12 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
     if (recentHits < 3 || quiet) continue
 
     // The most recent charge at a different price, if the price changed in the last six months.
-    const before = [...sorted].reverse().find((t) => Math.abs(spendOf(t) - spendOf(last)) / spendOf(t) > 0.02)
+    const before = [...sorted].reverse().find((transaction) => Math.abs(spendOf(transaction) - spendOf(last)) / spendOf(transaction) > 0.02)
     const changed = before !== undefined && before.date >= addMonths(asOf, -6)
     let nextDate = addMonths(last.date, 1)
     while (nextDate <= asOf) nextDate = addMonths(nextDate, 1)
 
-    chargeIds.push(...sorted.map((t) => t.id))
+    chargeIds.push(...sorted.map((transaction) => transaction.id))
     payments.push({
       merchant,
       category: last.category as SpendingCategory,
@@ -109,19 +109,19 @@ export function detectRecurring(transactions: DashboardTransaction[], asOf: IsoD
 
   payments.sort((a, b) => b.amount - a.amount)
   cancelled.sort((a, b) => b.lastDate.localeCompare(a.lastDate))
-  return { payments, cancelled, chargeIds, monthlyTotal: sum(payments.map((p) => p.amount)) }
+  return { payments, cancelled, chargeIds, monthlyTotal: sum(payments.map((payment) => payment.amount)) }
 }
 
 /** Every merchant the customer has paid, with the category its latest purchase sits in. */
 export function buildMerchantIndex(transactions: DashboardTransaction[]): MerchantHint[] {
   const hints = new Map<string, MerchantHint>()
   // Newest first, so the first sighting carries the current category and last amount.
-  for (const t of transactions) {
-    if (!isSpend(t)) continue
-    const key = t.merchant.trim().toLowerCase()
+  for (const transaction of transactions) {
+    if (!isSpend(transaction)) continue
+    const key = transaction.merchant.trim().toLowerCase()
     const hint = hints.get(key)
     if (hint) hint.count += 1
-    else hints.set(key, { merchant: t.merchant, category: t.category as SpendingCategory, count: 1, lastAmount: spendOf(t) })
+    else hints.set(key, { merchant: transaction.merchant, category: transaction.category as SpendingCategory, count: 1, lastAmount: spendOf(transaction) })
   }
   return [...hints.values()].sort((a, b) => b.count - a.count).slice(0, 400)
 }

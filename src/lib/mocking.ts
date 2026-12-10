@@ -56,7 +56,7 @@ export async function bankFetch(path: string, init: RequestInit = {}): Promise<R
 export async function releaseOldMockWorker() {
   try {
     const registrations = (await navigator.serviceWorker?.getRegistrations()) ?? []
-    await Promise.all(registrations.filter((r) => r.active?.scriptURL.endsWith('/mockServiceWorker.js')).map((r) => r.unregister()))
+    await Promise.all(registrations.filter((registration) => registration.active?.scriptURL.endsWith('/mockServiceWorker.js')).map((registration) => registration.unregister()))
   } catch {
     // Private windows and some browsers keep service workers away from pages: nothing to release.
   }

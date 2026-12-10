@@ -43,8 +43,8 @@ export const passwordSchema = z
   .string()
   .min(PASSWORD_MIN, { error: () => messages.auth_error_password_min({ min: PASSWORD_MIN }) })
   .max(PASSWORD_MAX, { error: () => messages.auth_error_password_max({ max: PASSWORD_MAX }) })
-  .refine((p) => p.trim().length > 0, { error: () => messages.auth_error_password_spaces() })
-  .refine((p) => !isCommonPassword(p), { error: () => messages.auth_error_password_common() })
+  .refine((password) => password.trim().length > 0, { error: () => messages.auth_error_password_spaces() })
+  .refine((password) => !isCommonPassword(password), { error: () => messages.auth_error_password_common() })
 
 const nameSchema = z
   .string()
@@ -69,8 +69,8 @@ function confirming<K extends string>(field: K) {
     path: ['confirmPassword'],
     error: () => messages.auth_error_password_mismatch(),
     when: (payload: { value: unknown }) => {
-      const v = payload.value as Record<string, unknown> | undefined
-      return typeof v?.[field] === 'string' && typeof v.confirmPassword === 'string' && v.confirmPassword.length > 0
+      const value = payload.value as Record<string, unknown> | undefined
+      return typeof value?.[field] === 'string' && typeof value.confirmPassword === 'string' && value.confirmPassword.length > 0
     },
   }
 }
@@ -90,8 +90,8 @@ export type RegisterInput = z.infer<typeof registerInputSchema>
 
 export const registerFormSchema = registerInputSchema
   .extend({ confirmPassword: confirmField })
-  .refine((v) => v.password === v.confirmPassword, confirming('password'))
-  .refine((v) => typeof v.password !== 'string' || typeof v.email !== 'string' || v.password.trim().toLowerCase() !== v.email.toLowerCase(), {
+  .refine((form) => form.password === form.confirmPassword, confirming('password'))
+  .refine((form) => typeof form.password !== 'string' || typeof form.email !== 'string' || form.password.trim().toLowerCase() !== form.email.toLowerCase(), {
     path: ['password'],
     error: () => messages.auth_error_password_is_email(),
   })
@@ -113,7 +113,7 @@ export type PasswordChange = z.infer<typeof passwordChangeSchema>
 
 export const passwordChangeFormSchema = passwordChangeSchema
   .extend({ confirmPassword: confirmField })
-  .refine((v) => v.newPassword === v.confirmPassword, confirming('newPassword'))
+  .refine((form) => form.newPassword === form.confirmPassword, confirming('newPassword'))
 
 /** DELETE /api/auth/me: closing the account needs the password, like any destructive change. */
 export const deleteAccountSchema = z.object({ password: z.string().min(1, { error: () => messages.auth_error_password_required() }) })
@@ -128,7 +128,7 @@ export type RecoverInput = z.infer<typeof recoverInputSchema>
 
 export const recoverFormSchema = recoverInputSchema
   .extend({ confirmPassword: confirmField })
-  .refine((v) => v.newPassword === v.confirmPassword, confirming('newPassword'))
+  .refine((form) => form.newPassword === form.confirmPassword, confirming('newPassword'))
 
 /* ---------------------------------------------------- what goes over the wire */
 

@@ -70,8 +70,8 @@ function unpad(padded: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
 export async function seal(key: CryptoKey, userId: string, slot: string, value: unknown): Promise<Envelope> {
   const iv = randomBytes(12)
   const compressed = await streamThrough(utf8(JSON.stringify(value)), new CompressionStream('deflate-raw'))
-  const ct = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: aadFor(userId, slot, VERSION) }, key, pad(compressed))
-  return { v: VERSION, iv: toBase64(iv), ct: toBase64(new Uint8Array(ct)) }
+  const ciphertext = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: aadFor(userId, slot, VERSION) }, key, pad(compressed))
+  return { v: VERSION, iv: toBase64(iv), ct: toBase64(new Uint8Array(ciphertext)) }
 }
 
 export async function open<T>(key: CryptoKey, userId: string, slot: string, envelope: Envelope, schema: z.ZodType<T>): Promise<T> {

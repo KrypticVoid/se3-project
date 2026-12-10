@@ -25,7 +25,7 @@ export const dateInputUnfinished = (input: Element | RadioNodeList | null | unde
 export type DateRange = { from: IsoDate; to: IsoDate }
 
 const DAY_MS = 86_400_000
-const pad = (n: number) => String(n).padStart(2, '0')
+const pad = (value: number) => String(value).padStart(2, '0')
 
 export const toDate = (iso: IsoDate) => new Date(`${iso}T00:00:00Z`)
 export const toIso = (date: Date): IsoDate => date.toISOString().slice(0, 10)
@@ -41,17 +41,17 @@ export const daysInMonth = (year: number, monthIndex: number) => new Date(Date.U
 
 /** Moves by whole months, clamping the day (31 Mar − 1 month = 28 Feb). */
 export function addMonths(iso: IsoDate, months: number): IsoDate {
-  const d = toDate(iso)
-  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1))
-  const day = Math.min(d.getUTCDate(), daysInMonth(target.getUTCFullYear(), target.getUTCMonth()))
+  const date = toDate(iso)
+  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1))
+  const day = Math.min(date.getUTCDate(), daysInMonth(target.getUTCFullYear(), target.getUTCMonth()))
   return toIso(new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day)))
 }
 
 export const startOfMonth = (iso: IsoDate) => `${iso.slice(0, 7)}-01`
 
 export function endOfMonth(iso: IsoDate): IsoDate {
-  const d = toDate(iso)
-  return toIso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)))
+  const date = toDate(iso)
+  return toIso(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)))
 }
 
 export const monthKey = (iso: IsoDate): MonthKey => iso.slice(0, 7)

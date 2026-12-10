@@ -10,7 +10,7 @@ export const LIGHT = {
   pistachio: '#e3f2a6', // highlights and greenery
   powder: '#cddcf8', // sky and water
   mist: '#e7edff', // glass
-  lavender: '#d0d1fa', // the hero corner's second pill
+  lavender: '#d0d1fa', // the hero corner's rays
   glint: '#ffffff', // glints; stays white in the dark too
 }
 

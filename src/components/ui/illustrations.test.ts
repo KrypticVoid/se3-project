@@ -42,8 +42,12 @@ describe('light sources', () => {
       const stray = hexesIn(svg).filter((hex) => !paletteHexes.has(hex))
       assert.deepEqual([...new Set(stray)], [], 'add the colour to scripts/illustration-palette.mjs (with a dark value) or use one already there')
       // Colours only as palette hexes: a named colour or rgb() would slip past the dark swap.
+      // A fill may point at a gradient in the same file; its stop-colors are checked here too.
+      const gradients = new Set([...svg.matchAll(/<(?:linear|radial)Gradient id="([^"]+)"/g)].map((m) => m[1]))
       for (const [, attr, value = ''] of svg.matchAll(/\b(fill|stroke|stop-color|flood-color)="([^"]+)"/g)) {
-        assert.ok(value === 'none' || /^#[0-9a-f]{6}$/i.test(value), `${attr}="${value}" should be a palette hex or none`)
+        const gradient = /^url\(#([^)]+)\)$/.exec(value)?.[1]
+        if (gradient && attr !== 'stop-color') assert.ok(gradients.has(gradient), `${attr}="${value}" points at no gradient in this file`)
+        else assert.ok(value === 'none' || /^#[0-9a-f]{6}$/i.test(value), `${attr}="${value}" should be a palette hex or none`)
       }
       assert.doesNotMatch(svg, /style="/, 'no inline styles; colours belong in attributes the dark swap can see')
     })

@@ -4,7 +4,7 @@ import { AskIconButton } from '~/components/ai/AskIconButton'
 import { AskNavLink } from '~/components/ai/AskNavLink'
 import { AccountMenu } from '~/components/app/AccountMenu'
 import { FRAME } from '~/components/app/frame'
-import { OroraMark } from '~/components/brand/OroraMark'
+import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import type { User } from '~/lib/auth'
@@ -21,10 +21,9 @@ export function Masthead({ user }: { user: User }) {
       >
         <Link
           to="/dashboard"
-          className="flex min-h-11 items-center gap-2 justify-self-start rounded-control text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl"
+          className="flex min-h-11 items-center justify-self-start rounded-control text-lg leading-none lg:text-xl"
         >
-          <OroraMark className="h-[1.15em] w-auto shrink-0" />
-          ORORA
+          <OroraLogo className="h-[1.25em] w-auto shrink-0" />
         </Link>
 
         <div className="hidden items-center lg:flex">

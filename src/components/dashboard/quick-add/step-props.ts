@@ -2,7 +2,7 @@ import type { FieldErrors, FlowContext, QuickAddDraft } from './quick-add-flow'
 
 export type StepProps = {
   draft: QuickAddDraft
-  ctx: FlowContext
+  context: FlowContext
   errors: FieldErrors
   /** Changes answers, clearing the errors of the fields touched. */
   update: (patch: Partial<QuickAddDraft>) => void

@@ -11,16 +11,16 @@ import type { StepProps } from './step-props'
 
 export function CategoryStep({
   draft,
-  ctx,
+  context,
   errors,
   ids,
   question,
   questionId,
   onPick,
 }: StepProps & { onPick: (category: SpendingCategory) => void }) {
-  const guess = categoryFor(draft, ctx)
-  const likely = guess.suggestions.map((s) => s.category)
-  const rest = SPENDING_CATEGORIES.filter((c) => !likely.includes(c))
+  const guess = categoryFor(draft, context)
+  const likely = guess.suggestions.map((suggestion) => suggestion.category)
+  const rest = SPENDING_CATEGORIES.filter((category) => !likely.includes(category))
   const chosen = guess.category
   return (
     <>
@@ -29,15 +29,15 @@ export function CategoryStep({
       </Question>
       {guess.suggestions.length > 0 && (
         <div role="group" aria-labelledby={questionId} className={`${ANSWERS} flex flex-col gap-2`}>
-          {guess.suggestions.map((s) => (
+          {guess.suggestions.map((suggestion) => (
             <ChoiceRow
-              key={s.category}
-              pressed={chosen === s.category}
-              focus={chosen === s.category}
-              onClick={() => onPick(s.category)}
-              chip={<CategoryIcon category={s.category} className="size-10" />}
-              title={CATEGORY_LABELS[s.category]}
-              detail={s.reason}
+              key={suggestion.category}
+              pressed={chosen === suggestion.category}
+              focus={chosen === suggestion.category}
+              onClick={() => onPick(suggestion.category)}
+              chip={<CategoryIcon category={suggestion.category} className="size-10" />}
+              title={CATEGORY_LABELS[suggestion.category]}
+              detail={suggestion.reason}
             />
           ))}
         </div>
@@ -52,19 +52,19 @@ export function CategoryStep({
         aria-labelledby={likely.length > 0 ? `${ids}-others` : questionId}
         className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${likely.length > 0 ? 'mt-2' : ANSWERS}`}
       >
-        {rest.map((c) => (
+        {rest.map((category) => (
           <button
-            key={c}
+            key={category}
             type="button"
-            aria-pressed={chosen === c}
-            onClick={() => onPick(c)}
-            title={CATEGORY_LABELS[c]}
-            {...focusHere(chosen === c)}
+            aria-pressed={chosen === category}
+            onClick={() => onPick(category)}
+            title={CATEGORY_LABELS[category]}
+            {...focusHere(chosen === category)}
             // A touch smaller than the likely ones above, so "Subscriptions" fits three across.
             className={`${CHOICE_ROW} min-h-11 gap-2 py-1.5 pr-2 pl-1.5 text-sm text-ink`}
           >
-            <CategoryIcon category={c} className="size-7" />
-            <span className="truncate">{CATEGORY_SHORT_LABELS[c]}</span>
+            <CategoryIcon category={category} className="size-7" />
+            <span className="truncate">{CATEGORY_SHORT_LABELS[category]}</span>
           </button>
         ))}
       </div>

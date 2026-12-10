@@ -16,7 +16,7 @@ import type { StepProps } from './step-props'
 /** Likely transactions, a search, and "It's not there"; ones already counted can't be picked. */
 export function LinkStep({
   draft,
-  ctx,
+  context,
   errors,
   ids,
   question,
@@ -24,13 +24,13 @@ export function LinkStep({
   onPick,
   onNotThere,
 }: StepProps & { onPick: (transaction: DashboardTransaction) => void; onNotThere: () => void }) {
-  const goal = goalOf(draft, ctx)
+  const goal = goalOf(draft, context)
   const [query, setQuery] = useState('')
-  const candidates = useMemo(() => (goal ? linkCandidates(ctx.transactions, goal, ctx.goals, ctx.today) : []), [ctx, goal])
+  const candidates = useMemo(() => (goal ? linkCandidates(context.transactions, goal, context.goals, context.today) : []), [context, goal])
   // One more than is shown, to know whether to say there are more.
-  const results = useMemo(() => searchTransactions(ctx.transactions, query, MAX_RESULTS + 1), [ctx.transactions, query])
+  const results = useMemo(() => searchTransactions(context.transactions, query, MAX_RESULTS + 1), [context.transactions, query])
   const searching = query.trim().length > 0
-  const picked = draft.linkId ? ctx.transactions.find((t) => t.id === draft.linkId) : undefined
+  const picked = draft.linkId ? context.transactions.find((transaction) => transaction.id === draft.linkId) : undefined
   // Coming back to the step: the one picked stays in view.
   const rows = searching
     ? results.slice(0, MAX_RESULTS)
@@ -67,7 +67,7 @@ export function LinkStep({
           aria-label={messages.quick_add_link_search_label()}
           placeholder={messages.quick_add_link_search_placeholder()}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onSearchKey}
           className="field-input pl-10"
         />
@@ -78,20 +78,20 @@ export function LinkStep({
             {searching ? messages.quick_add_link_matches_heading() : messages.quick_add_link_recent_heading()}
           </p>
           <div role="group" aria-labelledby={`${ids}-rows`} className="mt-2 flex flex-col gap-2">
-            {rows.map((t) => {
-              const status = goal ? linkStatus(t, goal, ctx.goals, ctx.transactions) : null
+            {rows.map((transaction) => {
+              const status = goal ? linkStatus(transaction, goal, context.goals, context.transactions) : null
               const blocked = status !== null && !status.ok
               return (
                 <ChoiceRow
-                  key={t.id}
-                  pressed={draft.linkId === t.id}
-                  focus={draft.linkId === t.id}
-                  disabled={blocked && draft.linkId !== t.id}
-                  onClick={() => onPick(t)}
-                  chip={<CategoryIcon category={t.bankCategory} className="size-10" />}
-                  title={t.merchant}
-                  detail={(status && statusLine(status)) ?? linkRowDetail(t, ctx.accounts, ctx.today)}
-                  trailing={formatSignedMoney(t.amount)}
+                  key={transaction.id}
+                  pressed={draft.linkId === transaction.id}
+                  focus={draft.linkId === transaction.id}
+                  disabled={blocked && draft.linkId !== transaction.id}
+                  onClick={() => onPick(transaction)}
+                  chip={<CategoryIcon category={transaction.bankCategory} className="size-10" />}
+                  title={transaction.merchant}
+                  detail={(status && statusLine(status)) ?? linkRowDetail(transaction, context.accounts, context.today)}
+                  trailing={formatSignedMoney(transaction.amount)}
                 />
               )
             })}

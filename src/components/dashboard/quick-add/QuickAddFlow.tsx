@@ -100,7 +100,7 @@ const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(n
 /** One question at a time; Enter moves on, ⌘/Ctrl+Enter adds at once when nothing's missing. */
 export function QuickAddFlow({
   preset,
-  dashboard: d,
+  dashboard,
   onDone,
   onDirty,
   onContext,
@@ -123,10 +123,10 @@ export function QuickAddFlow({
   const wide = useMediaQuery('(min-width: 640px)')
   const { box, content } = useAutoHeight(wide)
 
-  const ctx = useMemo(() => flowContext(d, meta?.historyFrom), [d, meta?.historyFrom])
-  const [answers, setAnswers] = useState(() => initialDraft(preset, ctx))
-  const draft = withValidAccount(answers, ctx)
-  const [step, setStep] = useState<StepId>(() => startStep(preset, initialDraft(preset, ctx), ctx))
+  const context = useMemo(() => flowContext(dashboard, meta?.historyFrom), [dashboard, meta?.historyFrom])
+  const [answers, setAnswers] = useState(() => initialDraft(preset, context))
+  const draft = withValidAccount(answers, context)
+  const [step, setStep] = useState<StepId>(() => startStep(preset, initialDraft(preset, context), context))
   // The kind was answered (or came with the entry point), so the first question shows it as chosen.
   const [kindChosen, setKindChosen] = useState(Boolean(preset.kind || preset.goalId))
   // Which side the next question drifts in from.
@@ -139,11 +139,11 @@ export function QuickAddFlow({
   const [saving, setSaving] = useState(false)
 
   // Recomputed every render, so skips follow the answers ("Woolworths food" drops the category step).
-  const path = pathFor(draft, ctx, preset)
+  const path = pathFor(draft, context, preset)
   const dirty = isDirty(draft)
   useEffect(() => onDirty(dirty), [dirty, onDirty])
 
-  const trail = answerTrail(draft, ctx, step).join(' · ')
+  const trail = answerTrail(draft, context, step).join(' · ')
   useLayoutEffect(() => onContext(trail), [trail, onContext])
 
   const update = useCallback((patch: Partial<QuickAddDraft>) => {
@@ -173,14 +173,14 @@ export function QuickAddFlow({
 
   // Checks this step (with any change just made), then moves on, or back to the review if editing.
   function advance(patch: Partial<QuickAddDraft> = {}) {
-    const nextDraft = withValidAccount({ ...answers, ...patch }, ctx)
-    const problems = validateStep(step, nextDraft, ctx)
+    const nextDraft = withValidAccount({ ...answers, ...patch }, context)
+    const problems = validateStep(step, nextDraft, context)
     if (Object.keys(problems).length) return show(step, { errors: problems, patch })
     if (returnTo) {
-      const failure = validateAll(nextDraft, ctx)
+      const failure = validateAll(nextDraft, context)
       return failure ? show(failure.step, { errors: failure.errors, patch }) : show(returnTo, { patch, returnTo: null })
     }
-    show(stepAfter(step, pathFor(nextDraft, ctx, preset), nextDraft.kind), { patch })
+    show(stepAfter(step, pathFor(nextDraft, context, preset), nextDraft.kind), { patch })
   }
 
   function back() {
@@ -193,21 +193,21 @@ export function QuickAddFlow({
     setKindChosen(true)
     if (returnTo && kind === draft.kind) return show(returnTo, { returnTo: null })
     // A different kind asks different questions, so walk them rather than jumping back to the review.
-    const nextDraft = withValidAccount({ ...answers, kind }, ctx)
-    show(stepAfter('kind', pathFor(nextDraft, ctx, preset), kind), { patch: { kind }, returnTo: null })
+    const nextDraft = withValidAccount({ ...answers, kind }, context)
+    show(stepAfter('kind', pathFor(nextDraft, context, preset), kind), { patch: { kind }, returnTo: null })
   }
 
   async function saveLink(link: NonNullable<ReturnType<typeof buildLink>>) {
-    const { transaction: t, goal } = link
+    const { transaction, goal } = link
     setSaving(true)
     setFormError(null)
     try {
-      await linkToGoal(t.id, goal.id)
-      track('goal_linked', { source: t.source ?? 'bank' })
+      await linkToGoal(transaction.id, goal.id)
+      track('goal_linked', { source: transaction.source ?? 'bank' })
       onDone()
       notify({
-        message: summarizeLink(t, goal.name),
-        action: { label: messages.common_undo(), onClick: () => void safely(() => unlinkFromGoal(t.id)) },
+        message: summarizeLink(transaction, goal.name),
+        action: { label: messages.common_undo(), onClick: () => void safely(() => unlinkFromGoal(transaction.id)) },
       })
     } catch (error) {
       setFormError(error instanceof Error ? error.message : messages.quick_add_error_save_failed())
@@ -216,11 +216,11 @@ export function QuickAddFlow({
   }
 
   async function save() {
-    const failure = validateAll(draft, ctx)
+    const failure = validateAll(draft, context)
     if (failure) return show(failure.step, { errors: failure.errors, returnTo: 'review' })
-    const link = buildLink(draft, ctx)
+    const link = buildLink(draft, context)
     if (link) return saveLink(link)
-    const built = buildTransaction(draft, ctx)
+    const built = buildTransaction(draft, context)
     if (!built) return
     const transaction = { ...built, id: newManualId() }
     // The stored list is checked as a whole when it's read back, so one bad entry would hide them all.
@@ -235,7 +235,7 @@ export function QuickAddFlow({
       await addTransaction(transaction)
       track('transaction_added', { transaction_type: draft.kind, has_goal: Boolean(transaction.goalId) })
       onDone()
-      const goalName = [...ctx.savingsGoals, ...ctx.debtGoals].find((g) => g.id === transaction.goalId)?.name
+      const goalName = [...context.savingsGoals, ...context.debtGoals].find((goal) => goal.id === transaction.goalId)?.name
       notify({
         message: summarize(transaction, goalName),
         action: { label: messages.common_undo(), onClick: () => void safely(() => removeTransaction(transaction.id)) },
@@ -258,7 +258,7 @@ export function QuickAddFlow({
     if (event.metaKey || event.ctrlKey) {
       event.preventDefault()
       // The quick path: add now when nothing's missing, otherwise just move on.
-      if (!validateAll(draft, ctx)) void save()
+      if (!validateAll(draft, context)) void save()
       else if (step !== 'review') advance()
       return
     }
@@ -273,25 +273,25 @@ export function QuickAddFlow({
   function createGoal(kind: 'save' | 'debt') {
     onDone()
     // Only the period carries over: other pages' search params mean nothing on Budgets.
-    void navigate({ to: '/dashboard/budgets', search: (prev) => ({ period: prev.period, create: kind }) })
+    void navigate({ to: '/dashboard/budgets', search: (previous) => ({ period: previous.period, create: kind }) })
   }
 
-  const question = questionFor(step, draft, ctx)
+  const question = questionFor(step, draft, context)
   const questionId = `${ids}-question`
-  const stepProps = { draft, ctx, errors, update, ids, question, questionId }
+  const stepProps = { draft, context, errors, update, ids, question, questionId }
   const position = path.indexOf(step)
   const typed = step === 'amount' || step === 'where'
   const at = { step: position + 1, total: path.length }
   const announcement = position < 0 ? (typed ? '' : question) : typed ? messages.quick_add_announcement_position(at) : messages.quick_add_announcement({ ...at, question })
 
-  const link = step === 'review' ? buildLink(draft, ctx) : null
-  const noGoals = step === 'goal' && goalsFor(draft.kind, ctx).length === 0
+  const link = step === 'review' ? buildLink(draft, context) : null
+  const noGoals = step === 'goal' && goalsFor(draft.kind, context).length === 0
   const waitsForChoice =
     step === 'kind' ||
-    (step === 'category' && !categoryFor(draft, ctx).category) ||
-    (step === 'goal' && !goalOf(draft, ctx)) ||
+    (step === 'category' && !categoryFor(draft, context).category) ||
+    (step === 'goal' && !goalOf(draft, context)) ||
     (step === 'link' && !draft.linkAnswered && !draft.linkId)
-  const readyToAdd = step !== 'review' && step !== 'kind' && !validateAll(draft, ctx)
+  const readyToAdd = step !== 'review' && step !== 'kind' && !validateAll(draft, context)
 
   return (
     <form ref={formRef} onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -309,18 +309,18 @@ export function QuickAddFlow({
               {step === 'amount' && <AmountStep {...stepProps} />}
               {step === 'where' && <WhereStep {...stepProps} />}
               {step === 'category' && <CategoryStep {...stepProps} onPick={(category) => advance({ pickedCategory: category, pickReason: null })} />}
-              {step === 'goal' && <GoalStep {...stepProps} dashboard={d} onPick={(goalId) => advance({ goalId })} />}
+              {step === 'goal' && <GoalStep {...stepProps} dashboard={dashboard} onPick={(goalId) => advance({ goalId })} />}
               {step === 'link' && (
                 <LinkStep
                   {...stepProps}
-                  onPick={(t: DashboardTransaction) => advance({ linkId: t.id, linkAnswered: true })}
+                  onPick={(transaction: DashboardTransaction) => advance({ linkId: transaction.id, linkAnswered: true })}
                   onNotThere={() => advance({ linkId: '', linkAnswered: true })}
                 />
               )}
               {step === 'details' && (
                 <DetailsStep {...stepProps} noteOpen={noteOpen} onOpenNote={() => show('details', { focus: 'note' })} />
               )}
-              {step === 'review' && <ReviewStep {...stepProps} dashboard={d} onEdit={(target, focus) => show(target, { returnTo: 'review', back: true, focus })} />}
+              {step === 'review' && <ReviewStep {...stepProps} dashboard={dashboard} onEdit={(target, focus) => show(target, { returnTo: 'review', back: true, focus })} />}
             </div>
           </div>
         </div>

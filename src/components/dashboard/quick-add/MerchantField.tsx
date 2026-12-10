@@ -75,8 +75,8 @@ export function MerchantField({
         maxLength={MAX_MERCHANT}
         placeholder={placeholder}
         value={value}
-        onChange={(e) => {
-          onChange(e.target.value)
+        onChange={(event) => {
+          onChange(event.target.value)
           setActive(0)
           setOpen(true)
         }}
@@ -94,8 +94,8 @@ export function MerchantField({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              onMouseDown={(e) => {
-                e.preventDefault()
+              onMouseDown={(event) => {
+                event.preventDefault()
                 pick(hint)
               }}
               onMouseEnter={() => setActive(i)}

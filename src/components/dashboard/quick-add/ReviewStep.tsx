@@ -48,21 +48,21 @@ const DETAIL =
 
 export function ReviewStep({
   draft,
-  ctx,
+  context,
   question,
   questionId,
   dashboard,
   onEdit,
-}: Pick<StepProps, 'draft' | 'ctx' | 'question' | 'questionId'> & {
+}: Pick<StepProps, 'draft' | 'context' | 'question' | 'questionId'> & {
   dashboard: Pick<Dashboard, 'budgets' | 'goals'>
   onEdit: (step: StepId, focus?: string) => void
 }) {
-  const link = buildLink(draft, ctx)
-  const tx = link ? null : buildTransaction(draft, ctx)
+  const link = buildLink(draft, context)
+  const transaction = link ? null : buildTransaction(draft, context)
   const linked = link ? linkEffects(link, dashboard) : null
-  const effects = linked ? linked.effects : tx ? effectsOf(tx, dashboard) : []
+  const effects = linked ? linked.effects : transaction ? effectsOf(transaction, dashboard) : []
   const note = draft.note.trim()
-  const { headline, details } = reviewSummary(draft, ctx)
+  const { headline, details } = reviewSummary(draft, context)
   // An answer opens its step again; the rest is plain text.
   const show = ({ step, ...part }: ReviewPart, className: string) =>
     step ? (
@@ -119,20 +119,20 @@ export function ReviewStep({
           )}
         </div>
       )}
-      {(tx || link) && (
+      {(transaction || link) && (
         <div className="mt-5 text-md leading-relaxed text-foreground-secondary sm:mt-6">
-          {effects.length === 0 && tx ? (
-            <p>{noEffectLine(tx)}</p>
+          {effects.length === 0 && transaction ? (
+            <p>{noEffectLine(transaction)}</p>
           ) : (
             <ul className="flex flex-col gap-1">
-              {effects.slice(0, 2).map((e) => (
-                <li key={e.key}>
+              {effects.slice(0, 2).map((effect) => (
+                <li key={effect.key}>
                   <ParaglideMessage
                     message={messages.quick_add_effect_change}
-                    inputs={{ label: e.label, from: e.from, to: e.to }}
+                    inputs={{ label: effect.label, from: effect.from, to: effect.to }}
                     markup={{
                       before: ({ children }) => <span className="num">{children}</span>,
-                      after: ({ children }) => <span className={`num ${EFFECT_TONE_TEXT[e.tone]}`}>{children}</span>,
+                      after: ({ children }) => <span className={`num ${EFFECT_TONE_TEXT[effect.tone]}`}>{children}</span>,
                     }}
                   />
                 </li>

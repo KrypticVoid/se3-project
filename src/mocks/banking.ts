@@ -15,6 +15,7 @@ import type { Account } from '~/lib/spending/schema'
 import type { User } from '~/lib/auth'
 import { accountsFor, generateExternalTransactions, hash, seeded } from './bank'
 import { mockDb } from './db'
+import { identityVerified } from './identity'
 import { currentOroraLink, ororaConnection } from './orora'
 import { apiError, LATENCY_MS, readJson, requestUser } from './http'
 
@@ -124,6 +125,8 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+    // Banks share account data only with people they've verified (FICA).
+    if (!identityVerified(user)) return apiError(403, 'identity_required', 'Verify who you are before linking a bank.')
     const body = z.object({ institutionId: z.string() }).safeParse(await readJson(request))
     // Nothing is stored for ORORA Bank until the customer approves.
     if (body.data?.institutionId === ORORA_INSTITUTION.id) return json({ connection: ororaRequest() }, { status: 201 })

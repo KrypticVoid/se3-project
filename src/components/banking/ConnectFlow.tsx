@@ -1,19 +1,24 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { IdentityCheck } from '~/components/identity/IdentityCheck'
 import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { FormAlert } from '~/components/ui/FormAlert'
 import { Icon } from '~/components/ui/Icon'
 import { Illustration } from '~/components/ui/Illustration'
+import { useAuth } from '~/hooks/useAuth'
 import { track } from '~/lib/analytics'
+import { ApiError } from '~/lib/api'
 import { approveConnection, linkAccounts, listInstitutions, startConnection } from '~/lib/banking/client'
 import { CONSENT_DAYS, CONSENT_SCOPES, ORORA_INSTITUTION, type Connection, type Institution } from '~/lib/banking/schema'
 import { errorText } from '~/lib/error-text'
+import { getIdentity } from '~/lib/identity/client'
 import * as messages from '~/paraglide/messages.js'
 import { AccountChoices } from './AccountChoices'
 import { BankBadge } from './BankBadge'
 
-type Step = 'choose' | 'consent' | 'approve' | 'accounts' | 'done'
+type Step = 'identity' | 'choose' | 'consent' | 'approve' | 'accounts' | 'done'
+const IDENTITY_STEP: { id: Step; label: () => string } = { id: 'identity', label: messages.banking_connect_step_identity }
 const STEPS: { id: Step; label: () => string }[] = [
   { id: 'choose', label: messages.banking_connect_step_bank },
   { id: 'consent', label: messages.banking_connect_step_consent },
@@ -22,7 +27,7 @@ const STEPS: { id: Step; label: () => string }[] = [
 ]
 const CANT = [messages.banking_connect_cant_move_money, messages.banking_connect_cant_see_password]
 
-/** Pick a bank, agree to read-only access, approve it "at the bank" (simulated), then choose accounts. */
+/** Confirm who you are if the bank hasn't yet, pick a bank, agree to read-only access, approve it "at the bank" (simulated), then choose accounts. */
 export function ConnectFlow({
   resume,
   onClose,
@@ -58,16 +63,29 @@ export function ConnectFlow({
   const [needs, setNeeds] = useState<'agree' | 'accounts' | null>(null)
   const agreeId = useId()
   const agreeBox = useRef<HTMLInputElement>(null)
+  const auth = useAuth()
+  // Null until the bank says whether it has checked who this is; a resumed link was already allowed.
+  const [identityNeeded, setIdentityNeeded] = useState<boolean | null>(resume ? false : null)
 
   useEffect(() => {
     let cancelled = false
     listInstitutions()
       .then((list) => !cancelled && setInstitutions(list))
       .catch((failure: unknown) => !cancelled && setError(errorText(failure)))
+    if (!resume)
+      getIdentity()
+        .then((identity) => {
+          if (cancelled) return
+          const needed = identity?.status === 'none'
+          setIdentityNeeded(needed)
+          if (needed) setStep('identity')
+        })
+        // If the bank can't say, linking will: it answers identity_required.
+        .catch(() => !cancelled && setIdentityNeeded(false))
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [resume])
 
   const filtered = useMemo(
     () => (institutions ?? []).filter((bank) => bank.name.toLowerCase().includes(query.trim().toLowerCase())),
@@ -80,19 +98,25 @@ export function ConnectFlow({
     try {
       await task()
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'identity_required') {
+        setIdentityNeeded(true)
+        setStep('identity')
+        return
+      }
       setError(errorText(failure))
     } finally {
       setBusy(false)
     }
   }
 
-  const stepIndex = STEPS.findIndex((stepItem) => stepItem.id === step)
+  const steps = identityNeeded ? [IDENTITY_STEP, ...STEPS] : STEPS
+  const stepIndex = steps.findIndex((stepItem) => stepItem.id === step)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {step !== 'done' && (
         <ol className="flex shrink-0 gap-1 border-b border-border-light px-5 py-2.5 text-xs" aria-label={messages.banking_connect_steps_label()}>
-          {STEPS.map((stepItem, i) => (
+          {steps.map((stepItem, i) => (
             <li
               key={stepItem.id}
               aria-current={i === stepIndex ? 'step' : undefined}
@@ -106,7 +130,7 @@ export function ConnectFlow({
                 {i < stepIndex ? <Icon name="check" className="size-3" /> : i + 1}
               </span>
               {stepItem.label()}
-              {i < STEPS.length - 1 && <span className="mx-1 text-foreground-muted" aria-hidden="true">›</span>}
+              {i < steps.length - 1 && <span className="mx-1 text-foreground-muted" aria-hidden="true">›</span>}
             </li>
           ))}
         </ol>
@@ -114,6 +138,16 @@ export function ConnectFlow({
 
       <DialogBody>
         <FormAlert message={error} />
+
+        {step === 'identity' && (
+          <IdentityCheck
+            fullName={auth.status === 'authenticated' ? auth.user.name : ''}
+            onVerified={() => setStep('choose')}
+            onCancel={onClose}
+            cancelLabel={messages.common_cancel()}
+            continueLabel={messages.banking_connect_identity_continue()}
+          />
+        )}
 
         {step === 'choose' && (
           <div>
@@ -132,7 +166,7 @@ export function ConnectFlow({
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
-            {!institutions && !error ? (
+            {(!institutions || identityNeeded === null) && !error ? (
               <p className="mt-4 text-sm text-foreground-secondary">{messages.banking_connect_banks_loading()}</p>
             ) : (
               <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -269,95 +303,97 @@ export function ConnectFlow({
         )}
       </DialogBody>
 
-      <DialogFooter>
-        {step === 'choose' && (
-          <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-            {messages.common_cancel()}
-          </button>
-        )}
-        {step === 'consent' && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setStep('choose')
-                setNeeds(null)
-              }}
-              className="btn btn-ghost px-4"
-            >
-              {messages.common_back()}
+      {step !== 'identity' && (
+        <DialogFooter>
+          {step === 'choose' && (
+            <button type="button" onClick={onClose} className="btn btn-ghost px-4">
+              {messages.common_cancel()}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                // Said beside the box, rather than a button that silently won't press.
-                if (!agreed) {
-                  setNeeds('agree')
-                  agreeBox.current?.focus()
-                  return
+          )}
+          {step === 'consent' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('choose')
+                  setNeeds(null)
+                }}
+                className="btn btn-ghost px-4"
+              >
+                {messages.common_back()}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  // Said beside the box, rather than a button that silently won't press.
+                  if (!agreed) {
+                    setNeeds('agree')
+                    agreeBox.current?.focus()
+                    return
+                  }
+                  void run(async () => {
+                    if (!institution) return
+                    setConnection(await startConnection(institution.id))
+                    setStep('approve')
+                  })
+                }}
+                className="btn btn-primary px-5"
+              >
+                {busy ? messages.banking_connect_contacting() : institution ? messages.banking_connect_continue({ bank: institution.name }) : messages.banking_connect_continue_fallback()}
+              </button>
+            </>
+          )}
+          {step === 'approve' && (
+            <>
+              <button type="button" onClick={onClose} disabled={busy} className="btn btn-ghost px-4">
+                {messages.banking_connect_decline()}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    if (!connection) return
+                    const approved = await approveConnection(connection.id)
+                    setConnection(approved)
+                    setSelected(new Set(approved.available.map((account) => account.id)))
+                    setStep('accounts')
+                  })
                 }
-                void run(async () => {
-                  if (!institution) return
-                  setConnection(await startConnection(institution.id))
-                  setStep('approve')
-                })
-              }}
-              className="btn btn-primary px-5"
-            >
-              {busy ? messages.banking_connect_contacting() : institution ? messages.banking_connect_continue({ bank: institution.name }) : messages.banking_connect_continue_fallback()}
-            </button>
-          </>
-        )}
-        {step === 'approve' && (
-          <>
-            <button type="button" onClick={onClose} disabled={busy} className="btn btn-ghost px-4">
-              {messages.banking_connect_decline()}
-            </button>
+                className="btn btn-primary px-5"
+              >
+                {busy ? messages.banking_connect_waiting() : messages.banking_connect_approve_button()}
+              </button>
+            </>
+          )}
+          {step === 'accounts' && (
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
+              onClick={() => {
+                if (selected.size === 0) return setNeeds('accounts')
                 void run(async () => {
                   if (!connection) return
-                  const approved = await approveConnection(connection.id)
-                  setConnection(approved)
-                  setSelected(new Set(approved.available.map((account) => account.id)))
-                  setStep('accounts')
+                  const linked = await linkAccounts(connection.id, [...selected])
+                  setConnection(linked)
+                  onConnected(linked)
+                  track('bank_connection_completed')
+                  setStep('done')
                 })
-              }
+              }}
               className="btn btn-primary px-5"
             >
-              {busy ? messages.banking_connect_waiting() : messages.banking_connect_approve_button()}
+              {busy ? messages.banking_connect_linking() : selected.size === 0 ? messages.banking_connect_link_accounts() : messages.banking_connect_link_count({ count: selected.size })}
             </button>
-          </>
-        )}
-        {step === 'accounts' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (selected.size === 0) return setNeeds('accounts')
-              void run(async () => {
-                if (!connection) return
-                const linked = await linkAccounts(connection.id, [...selected])
-                setConnection(linked)
-                onConnected(linked)
-                track('bank_connection_completed')
-                setStep('done')
-              })
-            }}
-            className="btn btn-primary px-5"
-          >
-            {busy ? messages.banking_connect_linking() : selected.size === 0 ? messages.banking_connect_link_accounts() : messages.banking_connect_link_count({ count: selected.size })}
-          </button>
-        )}
-        {step === 'done' && (
-          <button type="button" onClick={onClose} className="btn btn-primary px-5">
-            {messages.common_done()}
-          </button>
-        )}
-      </DialogFooter>
+          )}
+          {step === 'done' && (
+            <button type="button" onClick={onClose} className="btn btn-primary px-5">
+              {messages.common_done()}
+            </button>
+          )}
+        </DialogFooter>
+      )}
     </div>
   )
 }

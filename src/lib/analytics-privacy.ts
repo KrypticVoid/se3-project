@@ -7,6 +7,8 @@ export type AnalyticsEvents = {
   /** How the person chose to start; never which bank or statement, or what came in. */
   onboarding_started: { choice: 'bank' | 'statement' | 'skip' }
   bank_connection_completed: undefined
+  /** The bank confirmed who they are; never the document, its number or the answers. */
+  identity_verified: { document: 'sa_id' | 'passport' }
   statement_imported: { format: string }
   transaction_added: { transaction_type: string; has_goal: boolean }
   transaction_recategorized: undefined

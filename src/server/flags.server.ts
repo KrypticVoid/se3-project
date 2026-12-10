@@ -4,6 +4,7 @@ import { PostHogServerProvider } from '@posthog/openfeature-node-provider'
 import { PostHog } from 'posthog-node'
 import { DEFAULT_FLAGS, FLAG_KEYS, FLAGS, isFlagKey, type FlagKey, type Flags } from '~/lib/flags'
 import type { User } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 import { store } from './auth-api.server'
 import { currentSession } from './auth.server'
 import { clientIp, limiter, RULES } from './rate-limit.server'
@@ -115,13 +116,13 @@ export async function handleFlags(request: Request): Promise<Response> {
   const wait = await limiter.take(`flags|${clientIp(request)}`, RULES.addressRequests)
   if (wait) {
     headers.set('Retry-After', String(wait))
-    return Response.json({ error: { code: 'rate_limited', message: 'Too many requests. Please try again shortly.' } }, { status: 429, headers })
+    return Response.json({ error: { code: 'rate_limited', message: m.error_rate_limited_requests() } }, { status: 429, headers })
   }
   try {
     const active = await currentSession(await store(), request)
     return Response.json({ flags: await evaluateFlags(active?.user ?? null) }, { headers })
   } catch (error) {
     console.error('[flags]', error)
-    return Response.json({ error: { code: 'server_error', message: 'Something went wrong on our side.' } }, { status: 500, headers })
+    return Response.json({ error: { code: 'server_error', message: m.error_flags_failed() } }, { status: 500, headers })
   }
 }

@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { AnyTextAdapter } from '@tanstack/ai'
 import type { SignOutReason } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
 import { readBody, saysJson } from './body.server'
@@ -65,25 +66,25 @@ export type Refusal = {
   reason?: SignOutReason
 }
 
-const OFF: Refusal = { status: 503, code: 'ai_unavailable', message: 'ORORA’s AI isn’t switched on for this server.' }
+const off = (): Refusal => ({ status: 503, code: 'ai_unavailable', message: m.error_ai_server_off() })
 
 /** Model configured, signed in, ask-orora on, body small enough: the user and body, or why not. */
 export async function admit(
   request: Request,
   { maxBodyBytes, hasAdapter = false }: { maxBodyBytes: number; hasAdapter?: boolean },
 ): Promise<{ user: User; text: string } | Refusal> {
-  if (!hasAdapter && !anthropicApiKey() && !isScripted()) return OFF
+  if (!hasAdapter && !anthropicApiKey() && !isScripted()) return off()
   const active = await currentSession(await store(), request)
   if (!active) {
     const reason = endedReason(tokenHashOf(request))
-    return { status: 401, code: 'unauthorized', message: 'Sign in to use ORORA’s AI.', ...(reason && { reason }) }
+    return { status: 401, code: 'unauthorized', message: m.error_ai_sign_in(), ...(reason && { reason }) }
   }
   if (!(await flagOn('ask-orora', active.user))) {
-    return { status: 403, code: 'feature_off', message: 'ORORA’s AI isn’t switched on for this account.' }
+    return { status: 403, code: 'feature_off', message: m.error_ai_account_off() }
   }
-  if (!saysJson(request)) return { status: 415, code: 'unsupported_type', message: 'That request wasn’t valid.' }
+  if (!saysJson(request)) return { status: 415, code: 'unsupported_type', message: m.error_request_invalid() }
   const text = await readBody(request, maxBodyBytes)
-  if (text === null) return { status: 413, code: 'too_long', message: 'That’s more than ORORA’s AI can take at once.' }
+  if (text === null) return { status: 413, code: 'too_long', message: m.error_ai_too_long() }
   return { user: active.user, text }
 }
 
@@ -96,7 +97,7 @@ export async function charge(request: Request, user: User): Promise<Refusal | nu
     (await limiter.take(`chat|address|${clientIp(request)}`, RULES.chatAddress)) ??
     (user.demo ? null : await limiter.take(`chat|account|${user.id}`, RULES.chatAccount)) ??
     (await limiter.take('chat|server', serverRule()))
-  return wait === null ? null : { status: 429, code: 'rate_limited', message: 'ORORA’s AI has answered a lot today. Try again later.', retryAfter: wait }
+  return wait === null ? null : { status: 429, code: 'rate_limited', message: m.error_ai_rate_limited(), retryAfter: wait }
 }
 
 /** A JSON response that's never cached. */

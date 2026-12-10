@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages.js'
 import type { SignOutReason } from './auth'
 import { registerSignOutCleanup } from './session-reset'
 import type { Envelope, SealedMonth, SettingName } from './spending/schema'
@@ -38,7 +39,7 @@ export type VaultMeta = {
 
 export class VaultUnavailableError extends Error {
   constructor() {
-    super('This browser is blocking on-device storage, so ORORA can’t keep your data. Try leaving private browsing.')
+    super(m.error_vault_unavailable())
     this.name = 'VaultUnavailableError'
   }
 }

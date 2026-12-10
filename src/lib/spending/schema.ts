@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiChoicesSchema } from '~/lib/ai/mode'
 import { isoDateSchema, monthKeySchema } from '~/lib/dates'
+import { m } from '~/paraglide/messages.js'
 import { categorySchema, SPENDING_CATEGORIES, spendingCategorySchema } from './categories'
 import { MAX_INTEREST_RATE } from './interest'
 
@@ -59,10 +60,10 @@ export const budgetSchema = z
       z.object({ kind: z.literal('monthly') }),
       z
         .object({ kind: z.literal('dates'), from: isoDateSchema, to: isoDateSchema })
-        .refine((p) => p.from <= p.to, 'The end date must be on or after the start date'),
+        .refine((p) => p.from <= p.to, { error: () => m.error_budget_dates_order() }),
     ]),
   })
-  .refine((b) => b.name !== '' || b.category !== null, 'Name the budget or pick a category')
+  .refine((b) => b.name !== '' || b.category !== null, { error: () => m.error_budget_name_or_category() })
 export type Budget = z.infer<typeof budgetSchema>
 export const budgetsSchema = z.array(budgetSchema).max(60)
 export type Budgets = z.infer<typeof budgetsSchema>
@@ -81,7 +82,7 @@ export const storedBudgetsSchema = z.union([budgetsSchema, legacyBudgetsSchema])
 /** Savings fill up to `target`; a debt starts at `target` owed and works down to zero. */
 export const goalSchema = z.object({
   id: shortId,
-  name: z.string().trim().min(1, 'Give the goal a name').max(40),
+  name: z.string().trim().min(1, { error: () => m.error_goal_name_required() }).max(40),
   kind: z.enum(['save', 'debt']),
   target: positiveCents,
   /** Savings only: already saved before tracking started. */

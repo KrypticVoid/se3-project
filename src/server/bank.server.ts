@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { m } from '~/paraglide/messages.js'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
 import { readBodyBytes } from './body.server'
@@ -30,7 +31,7 @@ function fail(status: number, code: string, message: string, extra: { reason?: s
 
 export async function handleBank(request: Request, path: string): Promise<Response> {
   const wait = await limiter.take(`bank|${clientIp(request)}`, RULES.addressRequests)
-  if (wait) return fail(429, 'rate_limited', 'Too many requests. Please try again shortly.', { retryAfter: wait })
+  if (wait) return fail(429, 'rate_limited', m.error_rate_limited_requests(), { retryAfter: wait })
 
   const active = await currentSession(await store(), request)
   if (!active) {
@@ -38,17 +39,17 @@ export async function handleBank(request: Request, path: string): Promise<Respon
     return fail(401, 'unauthorized', endedMessage(reason), { reason: reason ?? undefined })
   }
   const { user } = active
-  if (user.demo) return fail(403, 'simulated_only', 'The demo account uses the simulated bank.')
-  if (!(await flagOn('live-bank', user))) return fail(403, 'feature_off', 'Live bank connections aren’t switched on for this account.')
+  if (user.demo) return fail(403, 'simulated_only', m.error_bank_demo_simulated())
+  if (!(await flagOn('live-bank', user))) return fail(403, 'feature_off', m.error_bank_live_off())
   const base = bankApiUrl()
-  if (!base) return fail(503, 'bank_unavailable', 'Live bank connections aren’t set up on this server yet.')
-  if (!BANK_PATH.test(path)) return fail(404, 'not_found', 'Not found.')
+  if (!base) return fail(503, 'bank_unavailable', m.error_bank_live_unavailable())
+  if (!BANK_PATH.test(path)) return fail(404, 'not_found', m.error_not_found())
 
   let body: Uint8Array<ArrayBuffer> | undefined
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     // Counted as it's read, so a chunked upload with no Content-Length stops at the cap too.
     const bytes = await readBodyBytes(request, MAX_BODY_BYTES)
-    if (!bytes) return fail(413, 'too_large', 'That file is too large.')
+    if (!bytes) return fail(413, 'too_large', m.error_bank_file_too_large())
     body = bytes
   }
 
@@ -67,7 +68,7 @@ export async function handleBank(request: Request, path: string): Promise<Respon
   } catch (error) {
     // The address only: the path and query can name an account's connections.
     console.error('[bank] the bank API didn’t answer:', target.origin, error instanceof Error ? error.name : error)
-    return fail(502, 'bank_unreachable', 'We couldn’t reach your bank just now. Please try again.')
+    return fail(502, 'bank_unreachable', m.error_bank_unreachable())
   }
   const out = new Headers({ 'Cache-Control': 'no-store' })
   for (const name of RESPONSE_HEADERS) {

@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { SESSION_MAX_MS, signOutReasonSchema, type SignOutReason } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 import type { ActiveSession } from './auth.server'
 import type { AccountStore, SessionRecord } from './store.server'
 
@@ -153,19 +154,19 @@ const lapsedReason = (row: SessionRecord | null): SignOutReason => (row && row.e
 export function endedMessage(reason: SignOutReason | null): string {
   switch (reason) {
     case 'signed_out_elsewhere':
-      return 'You were signed out from another device. Please sign in again.'
+      return m.error_session_signed_out_elsewhere()
     case 'password_changed':
-      return 'Your password was changed on another device. Please sign in with the new one.'
+      return m.error_session_password_changed()
     case 'password_reset':
-      return 'Your password was reset with your recovery code. Please sign in with the new one.'
+      return m.error_session_password_reset()
     case 'account_closed':
-      return 'This account was closed.'
+      return m.error_session_account_closed()
     case 'signed_out':
-      return 'You signed out. Please sign in again.'
+      return m.error_session_signed_out()
     case 'inactive':
-      return 'You were signed out after a while without activity. Please sign in again.'
+      return m.error_session_inactive()
     default:
-      return 'Your session has expired. Please sign in again.'
+      return m.error_session_expired()
   }
 }
 
@@ -214,7 +215,7 @@ const encoder = new TextEncoder()
 
 function busy() {
   return Response.json(
-    { error: { code: 'busy', message: 'Too many devices are connected right now. Please try again in a moment.' } },
+    { error: { code: 'busy', message: m.error_session_stream_busy() } },
     { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } },
   )
 }

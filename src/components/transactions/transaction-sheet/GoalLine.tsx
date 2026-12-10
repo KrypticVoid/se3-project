@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useId, useState } from 'react'
 import { goalLeft } from '~/components/dashboard/goal-left'
 import { Icon } from '~/components/ui/Icon'
@@ -12,6 +13,7 @@ import { accountLabel } from '~/lib/spending/accounts'
 import { goalsToCount, linkStatus, summarizeLink } from '~/lib/spending/goal-links'
 import { followingGoal, type DashboardTransaction } from '~/lib/spending/insights'
 import type { Goal } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 
 /** How it counts towards a goal, or a quiet "Count towards a goal" when one could take it. */
 export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | undefined }) {
@@ -30,32 +32,36 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
 
   async function count(target: Goal) {
     setBusy(true)
-    const ok = await safely(() => linkToGoal(t.id, target.id), `Couldn’t count ${t.merchant} towards ${target.name}. Please try again.`)
+    const ok = await safely(() => linkToGoal(t.id, target.id), m.transactions_goal_link_error({ merchant: t.merchant, goal: target.name }))
     setBusy(false)
     if (!ok) return
     setChoosing(false)
     track('goal_linked', { source: t.source ?? 'bank' })
     notify({
       message: summarizeLink(t, target.name),
-      action: { label: 'Undo', onClick: () => void safely(() => unlinkFromGoal(t.id)) },
+      action: { label: m.common_undo(), onClick: () => void safely(() => unlinkFromGoal(t.id)) },
     })
   }
 
   async function stop(from: Goal) {
     setBusy(true)
-    const ok = await safely(() => unlinkFromGoal(t.id), `Couldn’t stop counting ${t.merchant}. Please try again.`)
+    const ok = await safely(() => unlinkFromGoal(t.id), m.transactions_goal_unlink_error({ merchant: t.merchant }))
     setBusy(false)
     if (!ok) return
     notify({
-      message: `${t.merchant} no longer counts towards ${from.name}`,
-      action: { label: 'Undo', onClick: () => void safely(() => linkToGoal(t.id, from.id)) },
+      message: m.transactions_toast_goal_unlinked({ merchant: t.merchant, goal: from.name }),
+      action: { label: m.common_undo(), onClick: () => void safely(() => linkToGoal(t.id, from.id)) },
     })
   }
 
   if (t.goalLinked && goal) {
     return (
       <p className="text-sm text-foreground-secondary">
-        Counts towards <span className="text-ink">{goal.name}</span>
+        <ParaglideMessage
+          message={m.transactions_goal_counts_towards}
+          inputs={{ name: goal.name }}
+          markup={{ goal: ({ children }) => <span className="text-ink">{children}</span> }}
+        />
         <span aria-hidden="true"> · </span>
         <button
           type="button"
@@ -63,7 +69,7 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
           onClick={() => void stop(goal)}
           className="rounded-sm text-accent-text underline-offset-2 hover:underline disabled:opacity-60"
         >
-          Stop counting
+          {m.transactions_goal_stop_button()}
         </button>
       </p>
     )
@@ -71,22 +77,42 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
   if (goal) {
     return (
       <p className="text-sm text-foreground-secondary">
-        Moves your goal <span className="text-ink">{goal.name}</span>
+        <ParaglideMessage
+          message={m.transactions_goal_moves}
+          inputs={{ name: goal.name }}
+          markup={{ goal: ({ children }) => <span className="text-ink">{children}</span> }}
+        />
       </p>
     )
   }
   if (follower) {
     return (
       <p className="text-sm text-foreground-secondary">
-        Already counted in <span className="text-ink">{follower.name}</span>, which follows this account
+        <ParaglideMessage
+          message={m.transactions_goal_followed}
+          inputs={{ name: follower.name }}
+          markup={{ goal: ({ children }) => <span className="text-ink">{children}</span> }}
+        />
       </p>
     )
   }
   if (mirror?.reason === 'mirror') {
+    const twin = { merchant: mirror.twin.merchant, date: formatDay(mirror.twin.date), account: accountLabel(mirror.twin.accountId, d.accounts) }
     return (
       <p className="text-sm text-foreground-secondary">
-        Already counted towards <span className="text-ink">{mirror.goal?.name ?? 'a goal'}</span>, as {mirror.twin.merchant} on{' '}
-        {formatDay(mirror.twin.date)} from {accountLabel(mirror.twin.accountId, d.accounts)}
+        {mirror.goal ? (
+          <ParaglideMessage
+            message={m.transactions_goal_mirror}
+            inputs={{ ...twin, name: mirror.goal.name }}
+            markup={{ goal: ({ children }) => <span className="text-ink">{children}</span> }}
+          />
+        ) : (
+          <ParaglideMessage
+            message={m.transactions_goal_mirror_unnamed}
+            inputs={twin}
+            markup={{ goal: ({ children }) => <span className="text-ink">{children}</span> }}
+          />
+        )}
       </p>
     )
   }
@@ -101,15 +127,16 @@ export function GoalLine({ t, goal }: { t: DashboardTransaction; goal: Goal | un
         className="-my-2 inline-flex min-h-10 items-center gap-1.5 rounded-control text-sm text-accent-text hover:underline"
       >
         <Icon name="flag" className="size-4" />
-        Count towards a goal
+        {m.transactions_goal_count_button()}
       </button>
       {choosing && (
         <div id={listId}>
           <p className="mt-2 text-sm text-foreground-secondary">
-            {t.amount < 0 ? 'Money moved into savings or paid off a debt' : 'Money put towards a goal'} counts once, as {formatMoney(Math.abs(t.amount))} towards it
-            {t.amount < 0 ? ', and no longer as spending.' : '.'}
+            {t.amount < 0
+              ? m.transactions_goal_explain_out({ amount: formatMoney(Math.abs(t.amount)) })
+              : m.transactions_goal_explain_in({ amount: formatMoney(Math.abs(t.amount)) })}
           </p>
-          <div role="group" aria-label="Count it towards" className="mt-2.5 flex flex-col gap-1.5">
+          <div role="group" aria-label={m.transactions_goal_choices_label()} className="mt-2.5 flex flex-col gap-1.5">
             {choices.map((g) => {
               const row = d.goals.find((r) => r.goal.id === g.id)
               return (

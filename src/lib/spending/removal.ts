@@ -1,4 +1,5 @@
 import type { IsoDate } from '~/lib/dates'
+import { m } from '~/paraglide/messages.js'
 import { bankName } from './accounts'
 import type { Account, HiddenTransaction, Statement, Transaction } from './schema'
 
@@ -92,7 +93,8 @@ export const withoutHiddenFor = (hidden: HiddenTransaction[], accountIds: readon
 export type TransactionSource =
   | { kind: 'manual'; label: string }
   | { kind: 'statement'; label: string; statement: Statement | null }
-  | { kind: 'bank'; label: string; bank: string; account: Account | null }
+  // `bank` is null when the account is gone, so the bank isn't known.
+  | { kind: 'bank'; label: string; bank: string | null; account: Account | null }
 
 /** "Added by you", "Imported from march.csv" or "From ORORA Bank · Everyday cheque ·· 2411". */
 export function describeSource(
@@ -100,13 +102,14 @@ export function describeSource(
   accounts: Account[],
   statements: Statement[],
 ): TransactionSource {
-  if (t.source === 'manual') return { kind: 'manual', label: 'Added by you' }
+  if (t.source === 'manual') return { kind: 'manual', label: m.transactions_source_manual() }
   if (t.source === 'statement') {
     const statement = statements.find((s) => s.id === t.statementId) ?? null
-    return { kind: 'statement', label: statement ? `Imported from ${statement.fileName}` : 'Imported from a statement', statement }
+    const label = statement ? m.transactions_source_statement({ fileName: statement.fileName }) : m.transactions_source_statement_unknown()
+    return { kind: 'statement', label, statement }
   }
   const account = accounts.find((a) => a.id === t.accountId) ?? null
-  if (!account) return { kind: 'bank', label: 'From your bank', bank: 'your bank', account: null }
+  if (!account) return { kind: 'bank', label: m.transactions_source_bank_unknown(), bank: null, account: null }
   const bank = bankName(account.institution)
-  return { kind: 'bank', label: `From ${bank} · ${account.name} ·· ${account.mask}`, bank, account }
+  return { kind: 'bank', label: m.transactions_source_bank({ bank, account: `${account.name} ·· ${account.mask}` }), bank, account }
 }

@@ -27,7 +27,7 @@ export function AuthPanel() {
 
   const show = (next: AuthMode, withEmail?: string) => {
     setEmail(withEmail)
-    void navigate({ to: '/', search: (prev) => ({ ...prev, auth: next }) })
+    void navigate({ to: '/', search: (previous) => ({ ...previous, auth: next }) })
   }
 
   // Each switch moves focus to the new form's heading, so keyboard users aren't left on nothing.

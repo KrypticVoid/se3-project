@@ -37,7 +37,7 @@ export function StartStep({
   const lookForWaiting = useCallback(async () => {
     try {
       const connections = await listConnections()
-      setWaiting(connections.find((c) => c.status === 'pending') ?? null)
+      setWaiting(connections.find((connection) => connection.status === 'pending') ?? null)
     } catch {
       // Only an offer to resume: without it, "Connect a bank" still works.
     }

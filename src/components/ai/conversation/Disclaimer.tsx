@@ -15,7 +15,7 @@ export function Disclaimer() {
           type="button"
           aria-expanded={open}
           aria-controls={moreId}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
           className="inline-action font-medium text-accent-text hover:underline"
         >
           {messages.ai_disclaimer_more()}

@@ -72,7 +72,7 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     // An empty field not yet filled in: nothing to say until they submit.
     if (!field.value && !touched.current.has(field.name)) return
     touched.current.add(field.name)
-    const others = (linked[field.name] ?? []).filter((n) => touched.current.has(n))
+    const others = (linked[field.name] ?? []).filter((linkedName) => touched.current.has(linkedName))
     recheck(event.currentTarget, [field.name, ...others], () => true)
   }
 
@@ -87,8 +87,8 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
   }
 
   function focusFirst(form: HTMLFormElement, errors: FieldErrors) {
-    const first = Array.from(form.elements).find((el) => {
-      const name = (el as HTMLInputElement).name
+    const first = Array.from(form.elements).find((element) => {
+      const name = (element as HTMLInputElement).name
       return name && errors[name]?.length
     }) as HTMLInputElement | undefined
     if (first) setFocusRequest({ name: first.name })

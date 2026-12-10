@@ -22,8 +22,8 @@ export function OroraLogo({ className }: { className?: string }) {
         ))}
         <path d={CURVE} fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-logo-line" />
         <circle {...CURVE_DOT} className="fill-logo-line" />
-        {SPARKS.map((d) => (
-          <path key={d} d={d} className="fill-logo-spark" />
+        {SPARKS.map((sparkPath) => (
+          <path key={sparkPath} d={sparkPath} className="fill-logo-spark" />
         ))}
       </g>
       <path d={WORDMARK} className="fill-logo-word" />

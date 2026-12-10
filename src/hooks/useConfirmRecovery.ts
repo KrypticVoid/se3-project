@@ -16,13 +16,13 @@ export function useConfirmRecovery(code: string, onReplaced: () => void) {
     setError(null)
     try {
       await confirmRecoverySaved(code)
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'recovery_replaced') {
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'recovery_replaced') {
         recoveryNotice.dismiss()
         onReplaced()
         return
       }
-      setError(errorText(e, messages.welcome_error_generic()))
+      setError(errorText(failure, messages.welcome_error_generic()))
     } finally {
       setBusy(false)
     }

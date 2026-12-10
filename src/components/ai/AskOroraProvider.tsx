@@ -14,7 +14,7 @@ const Conversation = lazy(() => loadConversation().then((module) => ({ default: 
 
 /** Back to whichever opener is showing: the launcher, or the masthead icon on phones. */
 function focusOpener() {
-  requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-ask-opener]')].find((el) => el.offsetParent !== null)?.focus())
+  requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('[data-ask-opener]')].find((element) => element.offsetParent !== null)?.focus())
 }
 
 /** Owns Ask ORORA above the pages, so an answer keeps streaming elsewhere; the Ask page or the small panel lends it a place. */
@@ -52,7 +52,7 @@ export function AskOroraProvider({ children }: { children: ReactNode }) {
     focusOpener()
   }, [])
   const expand = useCallback(() => {
-    void navigate({ to: '/dashboard/ask', search: (prev: { period?: Period }) => ({ period: prev.period }) })
+    void navigate({ to: '/dashboard/ask', search: (previous: { period?: Period }) => ({ period: previous.period }) })
   }, [navigate])
   const preload = useCallback(() => void loadConversation(), [])
   const taken = useCallback(() => setQuestion(null), [])

@@ -14,7 +14,7 @@ export function PeriodPicker({ className = '', bare = false, lead = messages.she
   const choose = (next: Period) =>
     void navigate({
       to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, period: next === defaultPeriod ? undefined : next, page: undefined }),
+      search: (previous: Record<string, unknown>) => ({ ...previous, period: next === defaultPeriod ? undefined : next, page: undefined }),
       replace: true,
     })
 
@@ -30,7 +30,7 @@ export function PeriodPicker({ className = '', bare = false, lead = messages.she
         label={messages.shell_period_list_label()}
         value={period}
         onChange={choose}
-        options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label.charAt(0).toLowerCase() + o.label.slice(1) }))}
+        options={PERIOD_OPTIONS.map((option) => ({ value: option.id, label: option.label.charAt(0).toLowerCase() + option.label.slice(1) }))}
       />
     </div>
   )

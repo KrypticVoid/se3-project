@@ -7,7 +7,7 @@ export function SavedCheckbox({ checked, onChange, disabled }: { checked: boolea
         type="checkbox"
         checked={checked}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(event) => onChange(event.target.checked)}
         className="size-5 shrink-0 accent-[var(--color-accent)]"
       />
       {messages.recovery_code_saved()}

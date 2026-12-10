@@ -28,7 +28,7 @@ export function SessionTimeout() {
         ended = true
         void signOutInactive()
       }
-      setState((prev) => (sameIdleState(prev, next) ? prev : next))
+      setState((previous) => (sameIdleState(previous, next) ? previous : next))
     }
 
     // Once the prompt shows, only its button keeps the session.

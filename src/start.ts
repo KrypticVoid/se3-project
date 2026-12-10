@@ -76,7 +76,7 @@ function changesState(handlerType: string, request: Request) {
 
 // CSRF: only this site may change state, backing SameSite=Strict; a start instance turns off Start's own check.
 const sameOriginServerFns = createCsrfMiddleware({
-  filter: (ctx) => changesState(ctx.handlerType, ctx.request),
+  filter: (context) => changesState(context.handlerType, context.request),
   // Render's proxy makes requests look like http://, so trust x-forwarded-proto; cross-site pages can't set it.
   origin: (origin, { request }) => {
     const own = new URL(request.url)

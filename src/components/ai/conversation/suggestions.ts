@@ -26,30 +26,30 @@ function screenQuestion(screen: Screen) {
 }
 
 /** Questions worth asking about this data: the page's own, ORORA's read's, then ones that fit what's there. */
-export function suggestionsFor(d: Dashboard, read: AiRead | null, screen: Screen | null = null): string[] {
+export function suggestionsFor(dashboard: Dashboard, read: AiRead | null, screen: Screen | null = null): string[] {
   const out: string[] = []
   const add = (question: string) => {
-    if (out.length < 4 && !out.some((q) => q.toLowerCase() === question.toLowerCase())) out.push(question)
+    if (out.length < 4 && !out.some((existing) => existing.toLowerCase() === question.toLowerCase())) out.push(question)
   }
   if (screen) add(screenQuestion(screen))
   read?.questions.forEach(add)
-  const period = (PERIOD_OPTIONS.find((p) => p.id === d.period)?.label ?? messages.ai_suggest_period_fallback()).toLowerCase()
-  const over = d.period !== 'this-month' && d.period !== 'last-month'
-  add(d.period === 'this-month' ? messages.ai_suggest_spending_this_month() : over ? messages.ai_suggest_spending_over({ period }) : messages.ai_suggest_spending_period({ period }))
-  if (d.safeToSpend && d.safeToSpend.safe > 0) add(d.safeToSpend.payday ? messages.ai_suggest_safe_payday() : messages.ai_suggest_safe_month_end())
-  const debt = [...d.goals].filter((g) => g.interest && g.remaining > 0).sort((a, b) => (b.interest?.perMonth ?? 0) - (a.interest?.perMonth ?? 0))[0]
-  const card = d.accounts.find((a) => a.kind === 'credit' && a.balance !== null && a.balance < 0)
+  const period = (PERIOD_OPTIONS.find((option) => option.id === dashboard.period)?.label ?? messages.ai_suggest_period_fallback()).toLowerCase()
+  const over = dashboard.period !== 'this-month' && dashboard.period !== 'last-month'
+  add(dashboard.period === 'this-month' ? messages.ai_suggest_spending_this_month() : over ? messages.ai_suggest_spending_over({ period }) : messages.ai_suggest_spending_period({ period }))
+  if (dashboard.safeToSpend && dashboard.safeToSpend.safe > 0) add(dashboard.safeToSpend.payday ? messages.ai_suggest_safe_payday() : messages.ai_suggest_safe_month_end())
+  const debt = [...dashboard.goals].filter((goal) => goal.interest && goal.remaining > 0).sort((a, b) => (b.interest?.perMonth ?? 0) - (a.interest?.perMonth ?? 0))[0]
+  const card = dashboard.accounts.find((account) => account.kind === 'credit' && account.balance !== null && account.balance < 0)
   if (debt) add(messages.ai_suggest_debt_sooner({ goal: debt.goal.name }))
-  else if (card && !d.goals.some((g) => g.goal.kind === 'debt')) add(messages.ai_suggest_card({ card: card.name.toLowerCase() }))
-  if (d.transactions.filter((t) => t.amount < 0 && t.category === 'other').length >= UNSORTED_ENOUGH) add(messages.ai_suggest_sort_other())
-  const mover = d.insights.find((i) => i.category && i.tone === 'warning')?.category ?? d.categories[0]?.category
+  else if (card && !dashboard.goals.some((goal) => goal.goal.kind === 'debt')) add(messages.ai_suggest_card({ card: card.name.toLowerCase() }))
+  if (dashboard.transactions.filter((transaction) => transaction.amount < 0 && transaction.category === 'other').length >= UNSORTED_ENOUGH) add(messages.ai_suggest_sort_other())
+  const mover = dashboard.insights.find((insight) => insight.category && insight.tone === 'warning')?.category ?? dashboard.categories[0]?.category
   if (mover) {
     const category = CATEGORY_LABELS[mover].toLowerCase()
     add(over ? messages.ai_suggest_category_over({ category, period }) : messages.ai_suggest_category_period({ category, period }))
   }
-  if (d.budgets.rows.some((r) => r.phase === 'active')) add(messages.ai_suggest_budgets_stay())
+  if (dashboard.budgets.rows.some((budget) => budget.phase === 'active')) add(messages.ai_suggest_budgets_stay())
   else add(messages.ai_suggest_budgets_set())
-  if (d.recurring.payments.length > 0) add(messages.ai_suggest_subscriptions())
+  if (dashboard.recurring.payments.length > 0) add(messages.ai_suggest_subscriptions())
   add(messages.ai_suggest_biggest())
   return out
 }

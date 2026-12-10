@@ -10,7 +10,7 @@ export function useSignedInDevices(): { devices: number | null; refresh: () => v
     let cancelled = false
     const load = () =>
       sessionCount().then(
-        (n) => !cancelled && setDevices(n),
+        (count) => !cancelled && setDevices(count),
         () => !cancelled && setDevices(null),
       )
     void load()
@@ -24,6 +24,6 @@ export function useSignedInDevices(): { devices: number | null; refresh: () => v
     }
   }, [nonce])
 
-  const refresh = useCallback(() => setNonce((n) => n + 1), [])
+  const refresh = useCallback(() => setNonce((previous) => previous + 1), [])
   return { devices, refresh }
 }

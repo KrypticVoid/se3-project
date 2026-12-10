@@ -87,7 +87,7 @@ export function ConversationView({
 
   const empty = chat.messages.length === 0
   const last = chat.messages.at(-1)
-  const waiting = busy && (last?.role !== 'assistant' || !last.parts.some((p) => p.type === 'text' && p.content.trim()))
+  const waiting = busy && (last?.role !== 'assistant' || !last.parts.some((part) => part.type === 'text' && part.content.trim()))
   const column = 'mx-auto w-full max-w-[44rem]'
   // Near the limit, a count takes the disclaimer's line and is read with the field.
   const charactersLeft = QUESTION_MAX - draft.length
@@ -111,7 +111,7 @@ export function ConversationView({
                 <li key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex flex-col gap-2.5'}>
                   {message.role === 'user' ? (
                     <p className="max-w-[85%] rounded-[1.25rem] rounded-br-md bg-accent-bg px-4 py-2.5 text-md whitespace-pre-wrap text-ink">
-                      {message.parts.map((p) => (p.type === 'text' ? p.content : '')).join('')}
+                      {message.parts.map((part) => (part.type === 'text' ? part.content : '')).join('')}
                     </p>
                   ) : (
                     message.parts.map((part, index) => {

@@ -15,8 +15,8 @@ async function fakeKeyboard(page: Page) {
     })
     Object.defineProperty(window, 'visualViewport', { get: () => viewport, configurable: true })
     Object.assign(window, {
-      __keyboard: (px: number) => {
-        covered = px
+      __keyboard: (pixels: number) => {
+        covered = pixels
         viewport.dispatchEvent(new Event('resize'))
       },
     })
@@ -74,8 +74,8 @@ test.describe('on a phone', () => {
     const tops = await page.evaluate(async (full) => {
       const dialog = document.querySelector('dialog[open]')
       const seen: number[] = []
-      for (const px of [full / 4, full / 2, (3 * full) / 4, full]) {
-        ;(window as unknown as { __keyboard(px: number): void }).__keyboard(px)
+      for (const pixels of [full / 4, full / 2, (3 * full) / 4, full]) {
+        ;(window as unknown as { __keyboard(pixels: number): void }).__keyboard(pixels)
         for (let i = 0; i < 4; i++) {
           await new Promise((resolve) => setTimeout(resolve, 30))
           seen.push(Math.round(dialog?.getBoundingClientRect().top ?? -1))
@@ -110,7 +110,7 @@ test.describe('on a phone', () => {
     await page.setViewportSize({ width: 568, height: 320 })
     await signInAsDemo(page)
     const panel = page.getByRole('tabpanel', { name: 'Summary' })
-    const area = await panel.evaluate((el) => el.parentElement?.clientHeight ?? 0)
+    const area = await panel.evaluate((element) => element.parentElement?.clientHeight ?? 0)
     expect(area, 'the content area is as tall as its content, not squeezed under the title').toBeGreaterThan(200)
   })
 })

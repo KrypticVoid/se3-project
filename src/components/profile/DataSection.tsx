@@ -34,8 +34,8 @@ export function DataSection({ className }: { className?: string }) {
     try {
       const [meta, bytes] = await Promise.all([vaultDb.getMeta(userId), vaultDb.size(userId)])
       setState({ meta, bytes })
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     }
   }
 
@@ -57,8 +57,8 @@ export function DataSection({ className }: { className?: string }) {
       track('data_exported')
       setTimeout(() => URL.revokeObjectURL(url), 1000)
       notify({ message: messages.profile_data_exported({ count, shown: formatCount(count) }) })
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     } finally {
       setBusy(null)
     }
@@ -74,8 +74,8 @@ export function DataSection({ className }: { className?: string }) {
       notify({
         message: backedUp ? messages.profile_data_removed_backed_up() : messages.profile_data_removed_demo(),
       })
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     } finally {
       setBusy(null)
     }

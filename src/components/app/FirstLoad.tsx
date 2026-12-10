@@ -9,7 +9,7 @@ export function FirstLoad({ activity }: { activity: Activity }) {
     { key: 'syncing', label: messages.shell_first_load_step_gather() },
     { key: 'building', label: messages.shell_first_load_step_unlock() },
   ] as const
-  const current = steps.findIndex((s) => s.key === activity)
+  const current = steps.findIndex((step) => step.key === activity)
   return (
     <div className="mx-auto my-auto flex max-w-lg flex-col items-center px-6 py-10 text-center" aria-busy="true">
       <Illustration name="padlock" className="w-28" />

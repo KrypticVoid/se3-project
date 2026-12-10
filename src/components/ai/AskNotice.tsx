@@ -11,7 +11,7 @@ export function AskNotice({ title, body, action }: { title: string; body: string
       <p className="mt-1 text-sm leading-relaxed text-foreground-secondary">{body}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {action}
-        <Link to="/dashboard" search={(prev) => ({ period: prev.period })} className={`btn px-5 ${action ? 'btn-ghost' : 'btn-secondary'}`}>
+        <Link to="/dashboard" search={(previous) => ({ period: previous.period })} className={`btn px-5 ${action ? 'btn-ghost' : 'btn-secondary'}`}>
           {messages.ai_notice_back()}
         </Link>
       </div>

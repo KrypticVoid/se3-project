@@ -17,7 +17,7 @@ export function AppearanceSection({ className }: { className?: string }) {
   const { defaultPeriod, shortcuts } = usePreferences()
   const theme = useThemePreference()
   // "Auto" on a device already showing that theme changes nothing the store sees: re-render anyway.
-  const [, rerender] = useReducer((n: number) => n + 1, 0)
+  const [, rerender] = useReducer((previous: number) => previous + 1, 0)
   return (
     <ProfileSection id="appearance-title" title={messages.profile_appearance_title()} className={className}>
       <p className="text-sm text-foreground-muted">{messages.profile_appearance_saved_here()}</p>
@@ -25,8 +25,8 @@ export function AppearanceSection({ className }: { className?: string }) {
         <Segmented
           label={messages.profile_appearance_theme_label()}
           value={theme}
-          onChange={(v) => {
-            setThemePreference(v)
+          onChange={(next) => {
+            setThemePreference(next)
             rerender()
           }}
           options={(['light', 'dark', 'system'] as const).map((value) => ({ value, label: THEME_LABELS[value]() }))}
@@ -36,8 +36,8 @@ export function AppearanceSection({ className }: { className?: string }) {
         id="default-period"
         label={messages.profile_appearance_period_label()}
         value={defaultPeriod}
-        onChange={(v) => setPreferences({ defaultPeriod: v })}
-        options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+        onChange={(next) => setPreferences({ defaultPeriod: next })}
+        options={PERIOD_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
       />
       {/* Touch screens have no keyboard to press it on. */}
       <SwitchRow

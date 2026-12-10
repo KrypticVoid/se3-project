@@ -6,7 +6,7 @@ export type ToolPart = { id: string; name: string; input?: unknown; output?: unk
 
 const periodName = (input: unknown) => {
   const id = (input as { period?: string } | undefined)?.period
-  return PERIOD_OPTIONS.find((p) => p.id === id)?.label.toLowerCase()
+  return PERIOD_OPTIONS.find((option) => option.id === id)?.label.toLowerCase()
 }
 
 type Line = { icon: IconName; text: string; busy: boolean }

@@ -28,51 +28,51 @@ export function Approval({
   const { choices } = useAiMode()
   const theme = useThemePreference()
   const prefs = usePreferences()
-  const p = useMemo(
+  const proposal = useMemo(
     () => (dashboard ? proposalFor(toolName, args, dashboard, appSettings(theme, prefs, choices)) : null),
     [toolName, args, dashboard, theme, prefs, choices],
   )
-  if (!p) return null
+  if (!proposal) return null
   const answer = (yes: boolean) => {
     track('ask_orora_change', { tool: toolName, approved: yes })
     // A change that can't be made still runs, so its reason reaches the model.
-    const runs = yes || p.problem !== null
+    const runs = yes || proposal.problem !== null
     // It's made only if it still reads as shown here.
-    if (runs) rememberAnswer(toolCallId, p)
+    if (runs) rememberAnswer(toolCallId, proposal)
     onAnswer(runs)
   }
   return (
     <div className="glass animate-settle p-4">
       <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
-        <Icon name={p.problem ? 'info' : p.removes ? 'trash' : 'sparkle'} className={`size-4 ${p.removes ? 'text-danger-text' : 'text-accent-text'}`} />
-        {p.title}
+        <Icon name={proposal.problem ? 'info' : proposal.removes ? 'trash' : 'sparkle'} className={`size-4 ${proposal.removes ? 'text-danger-text' : 'text-accent-text'}`} />
+        {proposal.title}
       </p>
-      {p.problem ? (
-        <p className="mt-1.5 text-sm text-foreground-secondary">{p.problem}</p>
+      {proposal.problem ? (
+        <p className="mt-1.5 text-sm text-foreground-secondary">{proposal.problem}</p>
       ) : (
         <>
-          {p.lines.map((line, i) => (
+          {proposal.lines.map((line, i) => (
             <p key={i} className={i === 0 ? 'mt-1.5 text-md text-ink' : 'mt-0.5 text-sm text-foreground-secondary'}>
               {line}
             </p>
           ))}
-          {p.note && <p className="mt-1 text-sm text-foreground-secondary">{p.note}</p>}
+          {proposal.note && <p className="mt-1 text-sm text-foreground-secondary">{proposal.note}</p>}
           <p className="mt-1.5 text-xs text-foreground-muted">{messages.ai_approval_reassurance()}</p>
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
-        {!p.problem && (
+        {!proposal.problem && (
           <button
             type="button"
             disabled={disabled}
             onClick={() => answer(true)}
-            className={`btn min-h-10 px-4 text-sm ${p.removes ? 'btn-danger' : 'btn-primary'}`}
+            className={`btn min-h-10 px-4 text-sm ${proposal.removes ? 'btn-danger' : 'btn-primary'}`}
           >
-            {p.confirm}
+            {proposal.confirm}
           </button>
         )}
-        <button type="button" disabled={disabled} onClick={() => answer(false)} className={`btn min-h-10 px-4 text-sm ${p.problem ? 'btn-secondary' : 'btn-ghost'}`}>
-          {p.problem ? messages.common_dismiss() : messages.ai_approval_not_now()}
+        <button type="button" disabled={disabled} onClick={() => answer(false)} className={`btn min-h-10 px-4 text-sm ${proposal.problem ? 'btn-secondary' : 'btn-ghost'}`}>
+          {proposal.problem ? messages.common_dismiss() : messages.ai_approval_not_now()}
         </button>
       </div>
     </div>

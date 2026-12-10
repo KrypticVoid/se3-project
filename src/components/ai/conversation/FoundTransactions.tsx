@@ -22,7 +22,7 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
   const query = (input ?? {}) as { text?: string; category?: Category; direction?: string }
   const shown = found.listed.slice(0, 5)
   const thisMonth = dashboard ? startOfMonth(dashboard.asOf) : ''
-  const allThisMonth = found.listed.every((t) => t.date >= thisMonth)
+  const allThisMonth = found.listed.every((transaction) => transaction.date >= thisMonth)
   const canOpen = Boolean(query.text || query.category)
   return (
     <div className="glass animate-settle px-4 py-3">
@@ -45,11 +45,11 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
         )}
       </div>
       <ul className="mt-1.5 divide-y divide-border-light">
-        {shown.map((t, i) => (
-          <li key={`${t.date}-${t.merchant}-${i}`} className="flex items-center gap-3 py-1.5 text-sm">
-            <span className="num w-14 shrink-0 text-xs text-foreground-muted">{formatDay(t.date)}</span>
-            <span className="min-w-0 flex-1 truncate text-foreground">{t.merchant}</span>
-            <Amount cents={roundCents(t.amount * 100)} className="shrink-0" />
+        {shown.map((transaction, i) => (
+          <li key={`${transaction.date}-${transaction.merchant}-${i}`} className="flex items-center gap-3 py-1.5 text-sm">
+            <span className="num w-14 shrink-0 text-xs text-foreground-muted">{formatDay(transaction.date)}</span>
+            <span className="min-w-0 flex-1 truncate text-foreground">{transaction.merchant}</span>
+            <Amount cents={roundCents(transaction.amount * 100)} className="shrink-0" />
           </li>
         ))}
       </ul>

@@ -7,7 +7,7 @@ import { loginInputSchema, type User } from '~/lib/auth'
 import { login } from '~/lib/auth-client'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
 import { MOCKS_ENABLED } from '~/lib/mocks-enabled'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 type LoginProps = {
   onSuccess: (user: User) => void
@@ -36,9 +36,9 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 data-auth-heading tabIndex={-1} className="font-display text-2xl font-normal text-ink outline-none">
-            {m.auth_signin_title()}
+            {messages.auth_signin_title()}
           </h2>
-          <p className="mt-1 text-sm text-foreground-secondary">{m.auth_signin_subtitle()}</p>
+          <p className="mt-1 text-sm text-foreground-secondary">{messages.auth_signin_subtitle()}</p>
         </div>
         {/* Negative margins keep the header the same height as without the art. */}
         <Illustration name="key" className="-my-6 -mr-3 w-24 shrink-0" />
@@ -47,10 +47,10 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
       <form {...formProps} className="mt-6 flex flex-col gap-4">
         <FormAlert message={formError} />
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4 short:gap-3">
-          <legend className="sr-only">{m.auth_signin_legend()}</legend>
+          <legend className="sr-only">{messages.auth_signin_legend()}</legend>
           <Field
             id="email"
-            label={m.auth_email_label()}
+            label={messages.auth_email_label()}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -63,7 +63,7 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
           <div>
             <Field
               id="password"
-              label={m.auth_password_label()}
+              label={messages.auth_password_label()}
               type="password"
               autoComplete="current-password"
               revealable
@@ -73,29 +73,29 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
               error={errorFor('password')}
             />
             <button type="button" onClick={onForgotPassword} className="mt-1.5 text-xs font-medium text-accent-text hover:underline">
-              {m.auth_signin_forgot()}
+              {messages.auth_signin_forgot()}
             </button>
           </div>
         </fieldset>
         <button type="submit" aria-disabled={pending} className="btn btn-primary mt-1 w-full px-5 py-3">
-          {pending ? m.auth_signin_pending() : m.auth_signin_submit()}
+          {pending ? messages.auth_signin_pending() : messages.auth_signin_submit()}
         </button>
       </form>
 
       <p className="mt-5 text-center text-sm text-foreground-secondary short:mt-4">
-        {m.auth_signin_new_prompt()}{' '}
+        {messages.auth_signin_new_prompt()}{' '}
         <button type="button" onClick={onSwitchToRegister} className="font-medium text-accent-text hover:underline">
-          {m.auth_signin_create_account()}
+          {messages.auth_signin_create_account()}
         </button>
       </p>
 
       {MOCKS_ENABLED && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3.5 py-2.5 text-xs text-foreground-secondary">
           <span>
-            {m.auth_signin_demo_label()} · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
+            {messages.auth_signin_demo_label()} · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
           </span>
           <button type="button" onClick={fillDemoAccount} className="font-medium text-accent-text hover:underline">
-            {m.auth_signin_demo_use()}
+            {messages.auth_signin_demo_use()}
           </button>
         </div>
       )}

@@ -2,17 +2,17 @@ import { useSyncExternalStore } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import type { SignOutReason } from '~/lib/auth'
 import { signedOutNotice } from '~/lib/auth-client'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 // Signing out here never shows a note, so 'signed_out' is only a fallback.
 const SIGN_OUT_TEXT: Record<SignOutReason, () => string> = {
-  signed_out_elsewhere: m.auth_signed_out_elsewhere,
-  password_changed: m.auth_signed_out_password_changed,
-  password_reset: m.auth_signed_out_password_reset,
-  account_closed: m.auth_signed_out_account_closed,
-  signed_out: m.auth_signed_out_default,
-  expired: m.auth_signed_out_expired,
-  inactive: m.auth_signed_out_inactive,
+  signed_out_elsewhere: messages.auth_signed_out_elsewhere,
+  password_changed: messages.auth_signed_out_password_changed,
+  password_reset: messages.auth_signed_out_password_reset,
+  account_closed: messages.auth_signed_out_account_closed,
+  signed_out: messages.auth_signed_out_default,
+  expired: messages.auth_signed_out_expired,
+  inactive: messages.auth_signed_out_inactive,
 }
 
 /** A quiet, dismissible line when this device was signed out from elsewhere; informational, not an error. */
@@ -27,7 +27,7 @@ export function SignedOutNote() {
           <button
             type="button"
             onClick={signedOutNotice.dismiss}
-            aria-label={m.common_dismiss()}
+            aria-label={messages.common_dismiss()}
             className="btn btn-ghost -my-1 size-7 min-h-7 shrink-0 p-0"
           >
             <Icon name="close" className="size-3.5" />

@@ -29,7 +29,7 @@ describe('messages/en.json', () => {
       .map((path) => readFileSync(path, 'utf8'))
       .filter((text) => text.includes("from '~/paraglide/messages.js'"))
       .join('\n')
-    const unused = keys.filter((key) => !new RegExp(`\\bm\\.${key}\\b`).test(code))
+    const unused = keys.filter((key) => !new RegExp(`\\b(?:m|messages)\\.${key}\\b`).test(code))
     assert.deepEqual(unused, [])
   })
 })

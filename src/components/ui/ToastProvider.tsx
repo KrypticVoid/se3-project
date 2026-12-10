@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { Icon } from './Icon'
 import { ToastContext, type ToastInput } from './toast-context'
 
@@ -75,7 +75,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {toast.message}
               {toast.action && (
                 <span className="sr-only">
-                  . {(isMac() ? m.ui_toast_shortcut_hint_mac : m.ui_toast_shortcut_hint_other)({ action: toast.action.label.toLowerCase() })}
+                  . {(isMac() ? messages.ui_toast_shortcut_hint_mac : messages.ui_toast_shortcut_hint_other)({ action: toast.action.label.toLowerCase() })}
                 </span>
               )}
             </p>
@@ -87,12 +87,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.action?.onClick()
                   setToast(null)
                 }}
-                title={(isMac() ? m.ui_toast_action_title_mac : m.ui_toast_action_title_other)({ action: toast.action.label })}
+                title={(isMac() ? messages.ui_toast_action_title_mac : messages.ui_toast_action_title_other)({ action: toast.action.label })}
               >
                 {toast.action.label}
               </button>
             )}
-            <button type="button" onClick={dismiss} className="shrink-0 opacity-70 hover:opacity-100" aria-label={m.common_dismiss()}>
+            <button type="button" onClick={dismiss} className="shrink-0 opacity-70 hover:opacity-100" aria-label={messages.common_dismiss()}>
               <Icon name="close" className="size-4" />
             </button>
           </div>

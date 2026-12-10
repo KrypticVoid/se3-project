@@ -8,7 +8,7 @@ import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import type { User } from '~/lib/auth'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { AddButton } from './AddButton'
 import { DarkModeMenuRow } from './DarkModeMenuRow'
 import { NAV_ITEMS } from './nav-items'
@@ -28,7 +28,7 @@ export function Masthead({ user }: { user: User }) {
         </Link>
 
         <div className="hidden items-center lg:flex">
-          <nav aria-label={m.shell_nav_main_label()}>
+          <nav aria-label={messages.shell_nav_main_label()}>
             {/* Below 1280px the links sit closer, so Add still has room at 1024px. */}
             <ul className="flex items-center gap-1 max-xl:[&_.nav-mark]:px-3">
               {NAV_ITEMS.map((item) => (
@@ -56,7 +56,7 @@ export function Masthead({ user }: { user: User }) {
               <>
                 <Link to="/dashboard/profile" className="menu-item" onClick={close}>
                   <Icon name="user" className="size-4.5 text-foreground-muted" />
-                  {m.shell_menu_profile_link()}
+                  {messages.shell_menu_profile_link()}
                 </Link>
                 <AiModeMenuRow />
                 <DarkModeMenuRow />

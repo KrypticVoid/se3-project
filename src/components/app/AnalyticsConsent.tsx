@@ -2,7 +2,7 @@ import { useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useAnalyticsState } from '~/hooks/useAnalyticsState'
 import { chooseAnalytics, startAnalytics, trackPageview } from '~/lib/analytics'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** Starts analytics and asks once whether ORORA may count feature use; nothing is sent until they answer. */
 export function AnalyticsConsent() {
@@ -29,18 +29,18 @@ export function AnalyticsConsent() {
     >
       <div className="min-w-0 lg:flex-1">
         <h2 id="analytics-consent-title" className="font-semibold text-ink lg:text-sm">
-          {m.shell_analytics_title()}
+          {messages.shell_analytics_title()}
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary lg:mt-0">
-          {m.shell_analytics_body()}
+          {messages.shell_analytics_body()}
         </p>
       </div>
       <div className="mt-4 flex shrink-0 justify-end gap-2 lg:mt-0">
         <button type="button" className="btn btn-secondary px-4 text-sm" onClick={() => chooseAnalytics('declined')}>
-          {m.shell_analytics_decline()}
+          {messages.shell_analytics_decline()}
         </button>
         <button type="button" className="btn btn-secondary px-4 text-sm" onClick={() => chooseAnalytics('allowed')}>
-          {m.shell_analytics_allow()}
+          {messages.shell_analytics_allow()}
         </button>
       </div>
     </section>

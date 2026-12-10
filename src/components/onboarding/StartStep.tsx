@@ -11,7 +11,7 @@ import { listConnections } from '~/lib/banking/client'
 import type { Connection } from '~/lib/banking/schema'
 import { errorText } from '~/lib/error-text'
 import type { Statement } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { StartChoice } from './StartChoice'
 import { StepHeading } from './StepHeading'
 
@@ -60,7 +60,7 @@ export function StartStep({
       // The code was replaced elsewhere meanwhile: step 1 comes back.
       if (error instanceof ApiError && error.code === 'recovery_unsaved') return void refreshUser().catch(() => undefined)
       setFailed({
-        message: errorText(error, m.welcome_error_generic()),
+        message: errorText(error, messages.welcome_error_generic()),
         retry: () => void finish(choice, message),
       })
     }
@@ -70,8 +70,8 @@ export function StartStep({
 
   return (
     <div>
-      <StepHeading line={line} title={m.welcome_start_title()}>
-        {m.welcome_start_body()}
+      <StepHeading line={line} title={messages.welcome_start_title()}>
+        {messages.welcome_start_body()}
       </StepHeading>
 
       <ul className="mt-6 flex flex-col gap-2.5" aria-busy={finishing}>
@@ -79,8 +79,8 @@ export function StartStep({
           <li>
             <StartChoice
               illustration="card"
-              title={m.welcome_start_resume_title({ bank: waiting.institutionName })}
-              line={m.welcome_start_resume_line()}
+              title={messages.welcome_start_resume_title({ bank: waiting.institutionName })}
+              line={messages.welcome_start_resume_line()}
               onClick={() => setConnect({ resume: waiting })}
               disabled={busy}
             />
@@ -89,8 +89,8 @@ export function StartStep({
         <li>
           <StartChoice
             illustration="card"
-            title={m.welcome_start_bank_title()}
-            line={m.welcome_start_bank_line()}
+            title={messages.welcome_start_bank_title()}
+            line={messages.welcome_start_bank_line()}
             onClick={() => setConnect({})}
             disabled={busy}
           />
@@ -98,8 +98,8 @@ export function StartStep({
         <li>
           <StartChoice
             illustration="receipt"
-            title={m.welcome_start_statement_title()}
-            line={dashboard ? m.welcome_start_statement_line() : m.welcome_start_statement_loading()}
+            title={messages.welcome_start_statement_title()}
+            line={dashboard ? messages.welcome_start_statement_line() : messages.welcome_start_statement_loading()}
             onClick={() => setUploading(true)}
             // The reader checks rows against what's already here, so it waits for the first load.
             disabled={busy || !dashboard}
@@ -108,9 +108,9 @@ export function StartStep({
         <li>
           <StartChoice
             illustration="goal"
-            title={m.welcome_start_skip_title()}
-            line={m.welcome_start_skip_line()}
-            onClick={() => void finish('skip', m.welcome_start_skip_toast())}
+            title={messages.welcome_start_skip_title()}
+            line={messages.welcome_start_skip_line()}
+            onClick={() => void finish('skip', messages.welcome_start_skip_toast())}
             disabled={busy}
             quiet
           />
@@ -122,12 +122,12 @@ export function StartStep({
           <div className="flex flex-col gap-3">
             <FormAlert message={failed.message} />
             <button type="button" onClick={failed.retry} className="btn btn-primary w-full px-5 py-3">
-              {m.common_try_again()}
+              {messages.common_try_again()}
             </button>
           </div>
         ) : (
           <p role="status" className="text-center text-sm text-foreground-muted">
-            {finishing ? m.welcome_opening() : m.welcome_start_later_note()}
+            {finishing ? messages.welcome_opening() : messages.welcome_start_later_note()}
           </p>
         )}
       </div>
@@ -144,7 +144,7 @@ export function StartStep({
           setConnect(null)
           const done = linked.current
           linked.current = null
-          if (done) void finish('bank', m.welcome_start_bank_toast({ bank: done.institutionName }))
+          if (done) void finish('bank', messages.welcome_start_bank_toast({ bank: done.institutionName }))
           else void lookForWaiting()
         }}
       />

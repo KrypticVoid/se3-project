@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Field } from '~/components/ui/Field'
 import { passwordStrength, type StrengthLevel } from '~/lib/password-strength'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 // The steps filled and the word say the same as the colour, so none of it rests on colour alone.
 const FILL: Record<StrengthLevel, string> = { 0: '', 1: 'bg-danger', 2: 'bg-warning', 3: 'bg-success', 4: 'bg-success' }
@@ -55,7 +55,7 @@ export function NewPasswordField({ id, label, hint, error, personal = [] }: NewP
           </div>
           {/* Read out when it changes, so the meter isn't sight-only. */}
           <p aria-live="polite" className="mt-1">
-            {strength.label && <span className="sr-only">{m.auth_strength_label({ level: strength.label })} </span>}
+            {strength.label && <span className="sr-only">{messages.auth_strength_label({ level: strength.label })} </span>}
             {strength.hint || hint}
           </p>
         </>

@@ -3,7 +3,7 @@ import { loadRead, prepareRead, readyRead } from '~/lib/ai/client'
 import type { AiRead } from '~/lib/ai/read'
 import { ApiError } from '~/lib/api'
 import type { Dashboard } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { useAiMode } from './useAiMode'
 import { useSpending } from './useSpending'
 
@@ -38,7 +38,7 @@ export function useAiRead(d: Dashboard) {
         (read) => !cancelled && setOutcome({ key: prepared.key, read, error: null }),
         (error: unknown) =>
           !cancelled &&
-          setOutcome({ key: prepared.key, read: null, error: error instanceof ApiError ? error : new ApiError(m.ai_read_error(), 'unknown_error') }),
+          setOutcome({ key: prepared.key, read: null, error: error instanceof ApiError ? error : new ApiError(messages.ai_read_error(), 'unknown_error') }),
       )
     }, 400)
     return () => {

@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { TransactionsPage } from '~/components/transactions/TransactionsPage'
 import { categorySchema } from '~/lib/spending/categories'
 import { FLOWS, SORT_KEYS, SOURCES } from '~/lib/spending/transaction-filters'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export const Route = createFileRoute('/dashboard/transactions')({
-  head: () => ({ meta: [{ title: m.shell_meta_transactions_title() }] }),
+  head: () => ({ meta: [{ title: messages.shell_meta_transactions_title() }] }),
   // Every filter lives in the URL, so a filtered view can be bookmarked or shared.
   validateSearch: z.object({
     q: z.string().max(80).optional().catch(undefined),

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** The quiet line at the foot of every page, with the two promises about the customer's data. */
 export function SiteFooter({
@@ -22,23 +22,23 @@ export function SiteFooter({
           <p className="flex shrink-0 items-center gap-2">
             <OroraLogo className="h-[1.25em] w-auto shrink-0 opacity-80" />
             <span aria-hidden="true">·</span>
-            <span>{m.shell_footer_copyright({ year })}</span>
+            <span>{messages.shell_footer_copyright({ year })}</span>
           </p>
 
           <p className="hidden min-w-0 items-center gap-1.5 truncate md:flex">
             <Icon name="shield" className="size-3.5 shrink-0 text-success" />
-            <span className="truncate">{m.shell_footer_promise()}</span>
+            <span className="truncate">{messages.shell_footer_promise()}</span>
           </p>
 
           {signedIn ? (
-            <nav aria-label={m.shell_footer_nav_label()} className="flex shrink-0 items-center">
+            <nav aria-label={messages.shell_footer_nav_label()} className="flex shrink-0 items-center">
               <Link to="/dashboard/profile" className="inline-flex min-h-8 items-center gap-1 rounded-control px-1 hover:text-ink hover:underline">
-                {m.shell_footer_profile_link()}
+                {messages.shell_footer_profile_link()}
                 <Icon name="arrow-right" className="size-3.5" />
               </Link>
             </nav>
           ) : (
-            <p className="hidden shrink-0 sm:block">{m.shell_footer_tagline()}</p>
+            <p className="hidden shrink-0 sm:block">{messages.shell_footer_tagline()}</p>
           )}
         </div>
       </div>

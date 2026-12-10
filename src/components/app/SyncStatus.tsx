@@ -1,18 +1,18 @@
 import { Icon } from '~/components/ui/Icon'
 import { useSpending } from '~/hooks/useSpending'
 import { formatRelativeTime } from '~/lib/dates'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { Activity } from './spending-context'
 
 const ACTIVITY_TEXT: Record<Exclude<Activity, null>, () => string> = {
-  syncing: m.shell_sync_syncing,
-  building: m.shell_sync_building,
+  syncing: messages.shell_sync_syncing,
+  building: messages.shell_sync_building,
 }
 
 const BACKUP_TEXT = {
-  on: m.shell_sync_backed_up,
-  off: m.shell_sync_on_device,
-  unreachable: m.shell_sync_backup_unreachable,
+  on: messages.shell_sync_backed_up,
+  off: messages.shell_sync_on_device,
+  unreachable: messages.shell_sync_backup_unreachable,
 } as const
 
 /** "Encrypted on this device · synced 2 min ago"; `quietOnPhone` hides it on phones unless busy. */
@@ -29,7 +29,7 @@ export function SyncStatus({ quietOnPhone = false }: { quietOnPhone?: boolean })
         ) : meta ? (
           <>
             {where}
-            {!syncError && <span className="hidden sm:inline"> · {m.shell_sync_synced_ago({ when: formatRelativeTime(meta.syncedAt) })}</span>}
+            {!syncError && <span className="hidden sm:inline"> · {messages.shell_sync_synced_ago({ when: formatRelativeTime(meta.syncedAt) })}</span>}
           </>
         ) : (
           where
@@ -41,8 +41,8 @@ export function SyncStatus({ quietOnPhone = false }: { quietOnPhone?: boolean })
         onClick={sync}
         disabled={activity !== null}
         className={`inline-action btn btn-ghost size-7 min-h-7 p-0 ${quiet ? 'max-lg:hidden' : ''}`}
-        aria-label={m.shell_sync_now()}
-        title={m.shell_sync_now()}
+        aria-label={messages.shell_sync_now()}
+        title={messages.shell_sync_now()}
       >
         <Icon name="refresh" className={`size-3.5 ${activity === 'syncing' ? 'animate-spin' : ''}`} />
       </button>

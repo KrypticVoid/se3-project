@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from '@tanstack/react-router'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
 
@@ -11,7 +11,7 @@ export function RootLayout() {
     // One viewport tall, so only inner panels scroll; the aurora reaches under the notch, content doesn't.
     <div className="aurora safe-x grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <a href="#main" className="skip-link">
-        {m.shell_skip_link()}
+        {messages.shell_skip_link()}
       </a>
       <SiteHeader />
       {/* relative: absolutely positioned descendants stay in the clipped area, so the page can't grow. */}

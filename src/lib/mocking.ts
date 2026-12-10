@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { bankSourceFor, liveBankPath, type BankSource } from './bank-source'
 import { DEFAULT_FLAGS } from './flags'
 
@@ -21,7 +21,7 @@ export function preloadMockBank(): Promise<Answer> | null {
 }
 
 const notFound = () =>
-  new Response(JSON.stringify({ error: { code: 'not_found', message: m.error_not_found() } }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+  new Response(JSON.stringify({ error: { code: 'not_found', message: messages.error_not_found() } }), { status: 404, headers: { 'Content-Type': 'application/json' } })
 
 /** Where this account's bank data comes from right now. */
 export async function bankSource(): Promise<BankSource> {

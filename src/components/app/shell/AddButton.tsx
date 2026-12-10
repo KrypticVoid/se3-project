@@ -2,7 +2,7 @@ import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Icon } from '~/components/ui/Icon'
 import { useQuickAdd } from '~/hooks/useQuickAdd'
 import { usePreferences } from '~/hooks/usePreferences'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 const ADD_KEY = 'N'
 
@@ -22,7 +22,7 @@ export function AddButton() {
       </span>
       {/* The key hint is for eyes only; aria-keyshortcuts carries it. */}
       <span>
-        <ParaglideMessage message={m.shell_add_button} markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }} />
+        <ParaglideMessage message={messages.shell_add_button} markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }} />
       </span>
       {shortcuts && (
         <kbd className="key hidden text-foreground-muted xl:inline-flex" aria-hidden="true">

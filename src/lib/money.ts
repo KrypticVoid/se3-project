@@ -1,5 +1,5 @@
 // Integer cents, rounded half away from zero; allowances round down and set-asides up, so both stay safe.
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export const CURRENCY = 'ZAR'
 export const LOCALE = 'en-ZA'
@@ -115,8 +115,8 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
   // A pasted "R 250" or "ZAR 250" is fine; the field already says rands.
   body = body.replace(/^\+/, '').replace(/^(zar|r)\s*/i, '').replace(GROUP_SPACE, '')
   if (body === '') return null
-  if (MINUSES.test(body)) return { error: m.money_error_minus() }
-  if (/[^\d.,]/.test(body)) return { error: m.money_error_not_a_number() }
+  if (MINUSES.test(body)) return { error: messages.money_error_minus() }
+  if (/[^\d.,]/.test(body)) return { error: messages.money_error_not_a_number() }
 
   const marks = body.match(/[.,]/g) ?? []
   if (marks.length === 0) return { rands: body, cents: '' }
@@ -129,8 +129,8 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
   const integer = decimalAt === -1 ? body : body.slice(0, decimalAt)
   const fraction = decimalAt === -1 ? '' : body.slice(decimalAt + 1)
 
-  if (fraction.length > 2 && DIGITS.test(fraction)) return { error: m.money_error_too_precise() }
-  if (fraction !== '' && !DIGITS.test(fraction)) return { error: m.money_error_decimal_mark() }
+  if (fraction.length > 2 && DIGITS.test(fraction)) return { error: messages.money_error_too_precise() }
+  if (fraction !== '' && !DIGITS.test(fraction)) return { error: messages.money_error_decimal_mark() }
 
   const groups = integer.split(/[.,]/)
   if (groups.length > 1) {
@@ -139,10 +139,10 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
       integer.split('').every((c) => c === groupMark || /\d/.test(c)) &&
       /^\d{1,3}$/.test(groups[0] ?? '') &&
       groups.slice(1).every((g) => /^\d{3}$/.test(g))
-    if (!tidy) return { error: m.money_error_grouping() }
+    if (!tidy) return { error: messages.money_error_grouping() }
   }
   const rands = groups.join('')
-  if (rands === '' && fraction === '') return { error: m.money_error_not_a_number() }
+  if (rands === '' && fraction === '') return { error: messages.money_error_not_a_number() }
   return { rands, cents: fraction }
 }
 
@@ -150,16 +150,16 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
 export function parseMoneyInput(text: string, options: MoneyParseOptions = {}): MoneyParse {
   const { max = MAX_AMOUNT_CENTS, allowZero = false, required = true } = options
   const split = splitAmount(text)
-  if (split === null) return required ? { cents: null, error: m.money_error_required() } : { cents: null }
+  if (split === null) return required ? { cents: null, error: messages.money_error_required() } : { cents: null }
   if ('error' in split) return { cents: null, error: split.error }
 
   const rands = split.rands.replace(/^0+(?=\d)/, '')
   // Longer than this is far past any limit; it also keeps the sums below exact.
-  if (rands.length > 13) return { cents: null, error: m.money_error_too_large({ max: formatMoneyWhole(max) }) }
+  if (rands.length > 13) return { cents: null, error: messages.money_error_too_large({ max: formatMoneyWhole(max) }) }
   const cents = Number(rands || '0') * 100 + Number(split.cents.padEnd(2, '0'))
 
-  if (cents === 0 && !allowZero) return { cents: null, error: m.money_error_zero() }
-  if (cents > max) return { cents: null, error: m.money_error_too_large({ max: formatMoneyWhole(max) }) }
+  if (cents === 0 && !allowZero) return { cents: null, error: messages.money_error_zero() }
+  if (cents > max) return { cents: null, error: messages.money_error_too_large({ max: formatMoneyWhole(max) }) }
   return { cents }
 }
 

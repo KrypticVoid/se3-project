@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Icon } from '~/components/ui/Icon'
 import { useQuickAdd } from '~/hooks/useQuickAdd'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { NAV_ITEMS, type NavItem } from './nav-items'
 
 /** Phone navigation: four destinations with Add in the middle, where the thumb rests. */
@@ -19,7 +19,7 @@ export function BottomNav() {
   )
   return (
     <nav
-      aria-label={m.shell_nav_main_label()}
+      aria-label={messages.shell_nav_main_label()}
       // The bar owns the bottom inset (the home indicator) and, in landscape, the side ones.
       className="safe-x flex shrink-0 items-stretch border-t border-border-light bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
@@ -29,7 +29,7 @@ export function BottomNav() {
           type="button"
           onClick={() => openQuickAdd()}
           className="btn btn-primary size-12 rounded-full p-0 shadow-[var(--shadow-pop)]"
-          aria-label={m.shell_add_button_label()}
+          aria-label={messages.shell_add_button_label()}
         >
           <Icon name="plus" className="size-6" />
         </button>

@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export function SavedCheckbox({ checked, onChange, disabled }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
   return (
@@ -10,7 +10,7 @@ export function SavedCheckbox({ checked, onChange, disabled }: { checked: boolea
         onChange={(e) => onChange(e.target.checked)}
         className="size-5 shrink-0 accent-[var(--color-accent)]"
       />
-      {m.recovery_code_saved()}
+      {messages.recovery_code_saved()}
     </label>
   )
 }

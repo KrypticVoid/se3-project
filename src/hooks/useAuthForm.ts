@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { ApiError } from '~/lib/api'
 import type { FieldErrors } from '~/lib/auth'
 import { errorText } from '~/lib/error-text'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 type Options = {
   /** Fields re-checked when another changes, once filled in: `{ password: ['confirmPassword'] }`. */
@@ -53,10 +53,10 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
       let next = current
       for (const name of names) {
         if (!due(name, current)) continue
-        const messages = now[name]
-        if (messages?.[0] === current[name]?.[0]) continue
+        const fieldMessages = now[name]
+        if (fieldMessages?.[0] === current[name]?.[0]) continue
         next = next === current ? { ...current } : next
-        if (messages?.length) next[name] = messages
+        if (fieldMessages?.length) next[name] = fieldMessages
         else delete next[name]
       }
       return next
@@ -125,19 +125,19 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
       // Only fields this form shows: a message about one it doesn't would vanish without a trace.
       const shown =
         error instanceof ApiError
-          ? Object.entries(error.fields).flatMap(([name, messages]) => (messages?.length && form.elements.namedItem(name) ? [{ name, messages }] : []))
+          ? Object.entries(error.fields).flatMap(([name, fieldMessages]) => (fieldMessages?.length && form.elements.namedItem(name) ? [{ name, messages: fieldMessages }] : []))
           : []
       if (shown.length) {
         const errors: FieldErrors = {}
-        for (const { name, messages } of shown) {
-          errors[name] = messages
-          serverErrors.current.set(name, { value: values[name], messages })
+        for (const { name, messages: fieldMessages } of shown) {
+          errors[name] = fieldMessages
+          serverErrors.current.set(name, { value: values[name], messages: fieldMessages })
         }
         setFieldErrors(errors)
         focusFirst(form, errors)
       } else if (error instanceof ApiError && error.code === 'validation_error') {
         // The server disliked something the form doesn't show: nothing for the person to fix.
-        setFormError(m.auth_error_form_unexpected())
+        setFormError(messages.auth_error_form_unexpected())
       } else {
         setFormError(errorText(error))
       }

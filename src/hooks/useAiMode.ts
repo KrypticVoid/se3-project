@@ -4,7 +4,7 @@ import { useAiChoices } from '~/hooks/useAiChoices'
 import { getAiChoices, setAiChoices } from '~/lib/ai/mode-store'
 import { pushAiChoices } from '~/lib/ai/mode-sync'
 import { track } from '~/lib/analytics'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { useFlag } from './useFlag'
 import { useFlagsReady } from './useFlagsReady'
 import { useSpending } from './useSpending'
@@ -44,7 +44,7 @@ export function useAiMode(): AiMode {
       if (getAiChoices(user.id).on === next) return
       track('ai_mode_changed', { choice: onOff(next), from })
       change({ on: next })
-      notify({ message: next ? m.ai_mode_toast_on() : m.ai_mode_toast_off() })
+      notify({ message: next ? messages.ai_mode_toast_on() : messages.ai_mode_toast_off() })
     },
     [user.id, change, notify],
   )

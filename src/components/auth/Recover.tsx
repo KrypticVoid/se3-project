@@ -4,7 +4,7 @@ import { Illustration } from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { recoverFormSchema, type User } from '~/lib/auth'
 import { recoverAccount } from '~/lib/auth-client'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { NewPasswordField } from './NewPasswordField'
 
 type RecoverProps = {
@@ -27,9 +27,9 @@ export function Recover({ onSuccess, onBack }: RecoverProps) {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 data-auth-heading tabIndex={-1} className="font-display text-2xl font-normal text-ink outline-none">
-            {m.auth_recover_title()}
+            {messages.auth_recover_title()}
           </h2>
-          <p className="mt-1 text-sm text-foreground-secondary">{m.auth_recover_subtitle()}</p>
+          <p className="mt-1 text-sm text-foreground-secondary">{messages.auth_recover_subtitle()}</p>
         </div>
         <Illustration name="padlock" className="-my-6 -mr-3 w-24 shrink-0" />
       </div>
@@ -37,10 +37,10 @@ export function Recover({ onSuccess, onBack }: RecoverProps) {
       <form {...formProps} className="mt-5 flex flex-col gap-4 sm:mt-6 short:mt-4 short:gap-3">
         <FormAlert message={formError} />
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4 short:gap-3">
-          <legend className="sr-only">{m.auth_recover_legend()}</legend>
+          <legend className="sr-only">{messages.auth_recover_legend()}</legend>
           <Field
             id="email"
-            label={m.auth_email_label()}
+            label={messages.auth_email_label()}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -51,31 +51,31 @@ export function Recover({ onSuccess, onBack }: RecoverProps) {
           />
           <Field
             id="code"
-            label={m.auth_recover_code_label()}
+            label={messages.auth_recover_code_label()}
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            placeholder={m.auth_recover_code_placeholder()}
+            placeholder={messages.auth_recover_code_placeholder()}
             required
             error={errorFor('code')}
           />
           <NewPasswordField
             id="newPassword"
-            label={m.auth_recover_password_label()}
-            hint={m.auth_recover_password_hint()}
+            label={messages.auth_recover_password_label()}
+            hint={messages.auth_recover_password_hint()}
             error={errorFor('newPassword')}
           />
-          <Field id="confirmPassword" label={m.auth_recover_confirm_label()} type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
+          <Field id="confirmPassword" label={messages.auth_recover_confirm_label()} type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
         </fieldset>
         <button type="submit" aria-disabled={pending} className="btn btn-primary mt-1 w-full px-5 py-3">
-          {pending ? m.auth_recover_pending() : m.auth_recover_submit()}
+          {pending ? messages.auth_recover_pending() : messages.auth_recover_submit()}
         </button>
       </form>
 
       <p className="mt-5 text-center text-sm text-foreground-secondary short:mt-4">
-        {m.auth_recover_remembered()}{' '}
+        {messages.auth_recover_remembered()}{' '}
         <button type="button" onClick={onBack} className="font-medium text-accent-text hover:underline">
-          {m.auth_switch_to_signin()}
+          {messages.auth_switch_to_signin()}
         </button>
       </p>
     </div>

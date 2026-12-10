@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { FieldError } from './FieldError'
 import { MoneyInput, type MoneyInputProps } from './MoneyInput'
 
@@ -51,7 +51,7 @@ export function MoneyField({
       <div aria-live="polite">
         {note && (
           <p id={noteId} className="mt-1 text-xs text-foreground-secondary">
-            {m.ui_money_typing_note()}
+            {messages.ui_money_typing_note()}
           </p>
         )}
       </div>

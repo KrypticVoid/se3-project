@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Link } from '@tanstack/react-router'
 import { Amount } from '~/components/ui/Amount'
 import { Icon } from '~/components/ui/Icon'
@@ -5,6 +6,7 @@ import { useSpending } from '~/hooks/useSpending'
 import { formatDay, startOfMonth } from '~/lib/dates'
 import { formatMoneyWhole, roundCents } from '~/lib/money'
 import type { Category } from '~/lib/spending/categories'
+import { m } from '~/paraglide/messages.js'
 
 type Found = {
   count: number
@@ -26,8 +28,11 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
     <div className="glass animate-settle px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-foreground-muted">
         <span>
-          <span className="num">{found.count}</span> {found.count === 1 ? 'match' : 'matches'} ·{' '}
-          <span className="num">{formatMoneyWhole(Math.abs(roundCents(found.total * 100)))}</span>
+          <ParaglideMessage
+            message={m.ai_found_summary}
+            inputs={{ count: found.count, total: formatMoneyWhole(Math.abs(roundCents(found.total * 100))) }}
+            markup={{ num: ({ children }) => <span className="num">{children}</span> }}
+          />
         </span>
         {canOpen && (
           <Link
@@ -35,7 +40,7 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
             search={{ period: allThisMonth ? 'this-month' : '12m', q: query.text, category: query.category }}
             className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
           >
-            Open in Transactions <Icon name="arrow-right" className="size-3.5" />
+            {m.ai_found_open()} <Icon name="arrow-right" className="size-3.5" />
           </Link>
         )}
       </div>
@@ -50,7 +55,11 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
       </ul>
       {found.count > shown.length && (
         <p className="pt-1 text-xs text-foreground-muted">
-          and <span className="num">{found.count - shown.length}</span> more
+          <ParaglideMessage
+            message={m.ai_found_more}
+            inputs={{ count: found.count - shown.length }}
+            markup={{ num: ({ children }) => <span className="num">{children}</span> }}
+          />
         </p>
       )}
     </div>

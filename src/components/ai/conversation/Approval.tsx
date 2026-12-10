@@ -8,6 +8,7 @@ import { appSettings } from '~/lib/ai/answers'
 import { rememberAnswer } from '~/lib/ai/approved'
 import { proposalFor } from '~/lib/ai/proposals'
 import { track } from '~/lib/analytics'
+import { m } from '~/paraglide/messages.js'
 
 /** A change the model proposed, shown in full, waiting for a yes or a no. */
 export function Approval({
@@ -56,7 +57,7 @@ export function Approval({
             </p>
           ))}
           {p.note && <p className="mt-1 text-sm text-foreground-secondary">{p.note}</p>}
-          <p className="mt-1.5 text-xs text-foreground-muted">Nothing changes until you say so, and you can undo it afterwards.</p>
+          <p className="mt-1.5 text-xs text-foreground-muted">{m.ai_approval_reassurance()}</p>
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -71,7 +72,7 @@ export function Approval({
           </button>
         )}
         <button type="button" disabled={disabled} onClick={() => answer(false)} className={`btn min-h-10 px-4 text-sm ${p.problem ? 'btn-secondary' : 'btn-ghost'}`}>
-          {p.problem ? 'Dismiss' : 'Not now'}
+          {p.problem ? m.common_dismiss() : m.ai_approval_not_now()}
         </button>
       </div>
     </div>

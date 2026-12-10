@@ -18,7 +18,6 @@ import {
   linkEffects,
   pathFor,
   pickFromHistory,
-  QUICK_ADD_KINDS,
   reviewSummary,
   startStep,
   stepAfter,
@@ -31,6 +30,7 @@ import {
   type FlowContext,
   type QuickAddDraft,
 } from './quick-add-flow'
+import { QUICK_ADD_KINDS } from './quick-add-kinds'
 
 const TODAY = '2026-11-20'
 

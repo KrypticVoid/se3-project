@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
+import { DialogLoading } from '~/components/ui/DialogLoading'
 import { useSpending } from '~/hooks/useSpending'
 import { usePreferences } from '~/hooks/usePreferences'
 import * as messages from '~/paraglide/messages.js'
 import { QuickAddContext, type OpenedPreset, type QuickAddPreset } from './quick-add-context'
-import { QuickAddFlow } from './QuickAddFlow'
+
+// Downloaded when the dialog first opens, not with every dashboard.
+const QuickAddFlow = lazy(() => import('./QuickAddFlow').then((module) => ({ default: module.QuickAddFlow })))
 
 /** Owns the add dialog: open it with useQuickAdd(), or press N anywhere outside a text field. */
 export function QuickAddProvider({ children }: { children: ReactNode }) {
@@ -55,7 +58,9 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         context={context || undefined}
       >
         {preset && dashboard && (
-          <QuickAddFlow key={preset.nonce} preset={preset} dashboard={dashboard} onDone={close} onDirty={setDirty} onContext={setContext} />
+          <Suspense fallback={<DialogLoading />}>
+            <QuickAddFlow key={preset.nonce} preset={preset} dashboard={dashboard} onDone={close} onDirty={setDirty} onContext={setContext} />
+          </Suspense>
         )}
       </Dialog>
     </QuickAddContext.Provider>

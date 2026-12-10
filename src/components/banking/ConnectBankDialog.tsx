@@ -1,7 +1,11 @@
+import { lazy, Suspense } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
+import { DialogLoading } from '~/components/ui/DialogLoading'
 import type { Connection } from '~/lib/banking/schema'
 import * as messages from '~/paraglide/messages.js'
-import { ConnectFlow } from './ConnectFlow'
+
+// Downloaded when the dialog first opens: a bank is connected once, not on every visit.
+const ConnectFlow = lazy(() => import('./ConnectFlow').then((module) => ({ default: module.ConnectFlow })))
 
 export function ConnectBankDialog({
   open,
@@ -23,7 +27,11 @@ export function ConnectBankDialog({
       description={messages.banking_connect_description()}
       size="wide"
     >
-      {open && <ConnectFlow resume={resume} onClose={onClose} onConnected={onConnected} />}
+      {open && (
+        <Suspense fallback={<DialogLoading />}>
+          <ConnectFlow resume={resume} onClose={onClose} onConnected={onConnected} />
+        </Suspense>
+      )}
     </Dialog>
   )
 }

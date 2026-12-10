@@ -56,7 +56,7 @@ describe('session hub', () => {
 
 describe('session hub across instances', () => {
   // Real token hashes are SHA-256 in hex; announcements between instances accept nothing else.
-  const hash = (n: number) => n.toString(16).padStart(64, '0')
+  const hash = (seed: number) => seed.toString(16).padStart(64, '0')
   after(() => resetSessionEventsForTests())
 
   it('tells this instance’s devices about another instance’s announcement, and remembers why', () => {
@@ -102,7 +102,7 @@ describe('session hub across instances', () => {
     announceEnded([hash(5), hash(6)], 'account_closed')
     announceEnded([], 'account_closed')
     assert.deepEqual(
-      sent.map((m) => [m.reason, m.tokenHashes]),
+      sent.map((message) => [message.reason, message.tokenHashes]),
       [['account_closed', [hash(5), hash(6)]]],
     )
 
@@ -112,7 +112,7 @@ describe('session hub across instances', () => {
 })
 
 describe('session stream', () => {
-  let s: AccountStore
+  let accountStore: AccountStore
   const user: UserRecord = {
     id: 'usr_stream',
     email: 'stream@example.test',
@@ -131,24 +131,24 @@ describe('session stream', () => {
 
   async function session(tokenHash: string): Promise<ActiveSession> {
     const record = { tokenHash, userId: user.id, deviceKey: 'd', createdAt: Date.now(), expiresAt: Date.now() + DAY }
-    await s.insertSession(record)
+    await accountStore.insertSession(record)
     return { user, session: record }
   }
 
   const request = (signal?: AbortSignal) => new Request('http://localhost/api/auth/events', { signal })
 
   before(async () => {
-    s = await sqliteStore(':memory:')
-    await s.insertUser(user)
+    accountStore = await sqliteStore(':memory:')
+    await accountStore.insertUser(user)
   })
   after(async () => {
     // Every stream closed, so no timer or reader keeps the test process alive.
     await resetSessionEventsForTests()
-    await s.close()
+    await accountStore.close()
   })
 
   it('says ready at once, pings, and ends with the announced reason', async () => {
-    const response = openSessionStream(s, await session('st-1'), request(), { heartbeatMs: 20 })
+    const response = openSessionStream(accountStore, await session('st-1'), request(), { heartbeatMs: 20 })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8')
     assert.match(response.headers.get('cache-control')!, /no-store/)
@@ -169,10 +169,10 @@ describe('session stream', () => {
   })
 
   it('notices a session that ended without an announcement', async () => {
-    const stream = readStream(openSessionStream(s, await session('st-2'), request(), { recheckMs: 20 }))
+    const stream = readStream(openSessionStream(accountStore, await session('st-2'), request(), { recheckMs: 20 }))
     try {
       assert.equal((await stream.next()).event, 'ready')
-      await s.deleteSession('st-2')
+      await accountStore.deleteSession('st-2')
       assert.deepEqual(await stream.next(), { event: 'ended', data: '{"reason":"expired"}' })
       assert.ok(await stream.closes())
     } finally {
@@ -181,10 +181,10 @@ describe('session stream', () => {
   })
 
   it('says a session that lapsed before the 12-hour limit was left idle', async () => {
-    const stream = readStream(openSessionStream(s, await session('st-idle'), request(), { recheckMs: 20 }))
+    const stream = readStream(openSessionStream(accountStore, await session('st-idle'), request(), { recheckMs: 20 }))
     try {
       assert.equal((await stream.next()).event, 'ready')
-      await s.extendSession('st-idle', Date.now() - 1)
+      await accountStore.extendSession('st-idle', Date.now() - 1)
       assert.deepEqual(await stream.next(), { event: 'ended', data: '{"reason":"inactive"}' })
     } finally {
       await stream.cancel()
@@ -193,9 +193,9 @@ describe('session stream', () => {
 
   it('says why at once when the ending came before the stream', async () => {
     const active = await session('st-3')
-    await s.deleteSession('st-3')
+    await accountStore.deleteSession('st-3')
     announceEnded(['st-3'], 'password_reset')
-    const stream = readStream(openSessionStream(s, active, request()))
+    const stream = readStream(openSessionStream(accountStore, active, request()))
     try {
       assert.equal((await stream.next()).event, 'ready')
       assert.deepEqual(await stream.next(), { event: 'ended', data: '{"reason":"password_reset"}' })
@@ -206,7 +206,7 @@ describe('session stream', () => {
   })
 
   it('closes without a reason when its time is up, so the browser reconnects', async () => {
-    const stream = readStream(openSessionStream(s, await session('st-4'), request(), { maxAgeMs: 30 }))
+    const stream = readStream(openSessionStream(accountStore, await session('st-4'), request(), { maxAgeMs: 30 }))
     try {
       assert.equal((await stream.next()).event, 'ready')
       assert.ok(await stream.closes(), 'closed, with no ended event')
@@ -218,8 +218,8 @@ describe('session stream', () => {
 
   it('lets go when the browser goes away, either way it shows', async () => {
     const leaving = new AbortController()
-    const aborted = readStream(openSessionStream(s, await session('st-5'), request(leaving.signal)))
-    const cancelled = readStream(openSessionStream(s, await session('st-6'), request()))
+    const aborted = readStream(openSessionStream(accountStore, await session('st-5'), request(leaving.signal)))
+    const cancelled = readStream(openSessionStream(accountStore, await session('st-6'), request()))
     assert.equal((await aborted.next()).event, 'ready')
     assert.equal((await cancelled.next()).event, 'ready')
     assert.equal(watcherCount(), 2)
@@ -231,14 +231,14 @@ describe('session stream', () => {
 
     const gone = new AbortController()
     gone.abort()
-    const late = readStream(openSessionStream(s, await session('st-8'), request(gone.signal), { heartbeatMs: 10 }))
+    const late = readStream(openSessionStream(accountStore, await session('st-8'), request(gone.signal), { heartbeatMs: 10 }))
     assert.equal(watcherCount(), 0, 'gone before it started: nothing set up')
     assert.equal((await late.next()).event, 'ready')
     assert.ok(await late.closes())
   })
 
   it('closes every stream on shutdown', async () => {
-    const stream = readStream(openSessionStream(s, await session('st-7'), request()))
+    const stream = readStream(openSessionStream(accountStore, await session('st-7'), request()))
     try {
       assert.equal((await stream.next()).event, 'ready')
       closeAllStreams()

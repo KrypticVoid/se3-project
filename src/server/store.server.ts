@@ -181,7 +181,7 @@ const toBackup = (row: Row): BackupRecord => ({
   updatedAt: Number(row.updated_at),
 })
 
-const newVersions = (items: BackupSave[]) => Object.fromEntries(items.map((i) => [i.name, i.baseVersion + 1]))
+const newVersions = (items: BackupSave[]) => Object.fromEntries(items.map((item) => [item.name, item.baseVersion + 1]))
 
 const toSession = (row: Row): SessionRecord => ({
   tokenHash: String(row.token_hash),
@@ -235,7 +235,7 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
       const names = Object.keys(row)
       if (!names.length) return true
       try {
-        run(`UPDATE users SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`, ...Object.values(row), id)
+        run(`UPDATE users SET ${names.map((name) => `${name} = ?`).join(', ')} WHERE id = ?`, ...Object.values(row), id)
         return true
       } catch (error) {
         if (unique(error)) return false
@@ -248,14 +248,14 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
       run('DELETE FROM users WHERE id = ?', id)
       return ended
     },
-    async insertSession(s) {
+    async insertSession(session) {
       run(
         'INSERT INTO sessions (token_hash, user_id, device_key, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
-        s.tokenHash,
-        s.userId,
-        s.deviceKey,
-        s.createdAt,
-        s.expiresAt,
+        session.tokenHash,
+        session.userId,
+        session.deviceKey,
+        session.createdAt,
+        session.expiresAt,
       )
     },
     async session(tokenHash) {
@@ -322,13 +322,13 @@ export async function sqliteStore(file: string): Promise<AccountStore> {
 /** One-time migration in one transaction; runs on every start but only acts the first time. */
 function migrateSqlite(db: import('node:sqlite').DatabaseSync) {
   const have = new Set((db.prepare('PRAGMA table_info(users)').all() as Row[]).map((row) => String(row.name)))
-  const missing = ADDED_USER_COLUMNS.filter((c) => !have.has(c.name))
+  const missing = ADDED_USER_COLUMNS.filter((column) => !have.has(column.name))
   if (!missing.length) return
   db.exec('BEGIN IMMEDIATE')
   try {
-    for (const c of missing) {
-      db.exec(`ALTER TABLE users ADD COLUMN ${c.name} ${c.type}`)
-      db.exec(`UPDATE users SET ${c.name} = ${c.backfill}`)
+    for (const column of missing) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${column.name} ${column.type}`)
+      db.exec(`UPDATE users SET ${column.name} = ${column.backfill}`)
     }
     db.exec('COMMIT')
   } catch (error) {
@@ -345,16 +345,16 @@ export async function postgresStore(url: string): Promise<AccountStore> {
   const sql = postgres(url, { max: 5, idle_timeout: 30, connect_timeout: 15, onnotice: () => {} })
   await sql.unsafe(SCHEMA)
   // Same one-time migration as migrateSqlite, in one transaction so two starting instances can't both backfill.
-  await sql.begin(async (tx) => {
-    await tx`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
+  await sql.begin(async (dbTransaction) => {
+    await dbTransaction`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
     // Under the same lock: CREATE TABLE IF NOT EXISTS isn't safe when two instances run it at once.
-    await tx.unsafe(RATE_LIMIT_SCHEMA)
-    const rows = await tx`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'`
+    await dbTransaction.unsafe(RATE_LIMIT_SCHEMA)
+    const rows = await dbTransaction`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users'`
     const have = new Set(rows.map((row) => String(row.column_name)))
-    for (const c of ADDED_USER_COLUMNS) {
-      if (have.has(c.name)) continue
-      await tx.unsafe(`ALTER TABLE users ADD COLUMN ${c.name} ${c.type}`)
-      await tx.unsafe(`UPDATE users SET ${c.name} = ${c.backfill}`)
+    for (const column of ADDED_USER_COLUMNS) {
+      if (have.has(column.name)) continue
+      await dbTransaction.unsafe(`ALTER TABLE users ADD COLUMN ${column.name} ${column.type}`)
+      await dbTransaction.unsafe(`UPDATE users SET ${column.name} = ${column.backfill}`)
     }
   })
   const unique = (error: unknown) => (error as { code?: string } | null)?.code === '23505'
@@ -392,16 +392,16 @@ export async function postgresStore(url: string): Promise<AccountStore> {
       }
     },
     async deleteUser(id) {
-      return sql.begin(async (tx) => {
-        await tx`DELETE FROM backups WHERE user_id = ${id}`
-        const ended = await tx`DELETE FROM sessions WHERE user_id = ${id} RETURNING token_hash`
-        await tx`DELETE FROM users WHERE id = ${id}`
+      return sql.begin(async (dbTransaction) => {
+        await dbTransaction`DELETE FROM backups WHERE user_id = ${id}`
+        const ended = await dbTransaction`DELETE FROM sessions WHERE user_id = ${id} RETURNING token_hash`
+        await dbTransaction`DELETE FROM users WHERE id = ${id}`
         return ended.map((row) => String(row.token_hash))
       })
     },
-    async insertSession(s) {
+    async insertSession(session) {
       await sql`INSERT INTO sessions (token_hash, user_id, device_key, created_at, expires_at)
-        VALUES (${s.tokenHash}, ${s.userId}, ${s.deviceKey}, ${s.createdAt}, ${s.expiresAt})`
+        VALUES (${session.tokenHash}, ${session.userId}, ${session.deviceKey}, ${session.createdAt}, ${session.expiresAt})`
     },
     async session(tokenHash) {
       const [row] = await sql`SELECT * FROM sessions WHERE token_hash = ${tokenHash}`
@@ -432,14 +432,14 @@ export async function postgresStore(url: string): Promise<AccountStore> {
     async saveBackups(userId, items, now) {
       const stale = Symbol('stale')
       try {
-        return await sql.begin(async (tx) => {
+        return await sql.begin(async (dbTransaction) => {
           for (const item of items) {
             // A save racing this one waits for its row lock, then finds the version moved on.
             const result =
               item.baseVersion === 0
-                ? await tx`INSERT INTO backups (user_id, name, version, envelope, updated_at)
+                ? await dbTransaction`INSERT INTO backups (user_id, name, version, envelope, updated_at)
                     VALUES (${userId}, ${item.name}, 1, ${item.envelope}, ${now}) ON CONFLICT DO NOTHING`
-                : await tx`UPDATE backups SET version = version + 1, envelope = ${item.envelope}, updated_at = ${now}
+                : await dbTransaction`UPDATE backups SET version = version + 1, envelope = ${item.envelope}, updated_at = ${now}
                     WHERE user_id = ${userId} AND name = ${item.name} AND version = ${item.baseVersion}`
             if (result.count !== 1) throw stale
           }

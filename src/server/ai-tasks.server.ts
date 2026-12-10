@@ -51,8 +51,8 @@ type Deps = {
 }
 
 /** A 401 carries why the session ended, so the browser signs out with the right note at once. */
-const refuse = (r: Refusal) =>
-  json({ error: { code: r.code, message: r.message, ...(r.reason && { reason: r.reason }) } }, r.status, r.retryAfter)
+const refuse = (refusal: Refusal) =>
+  json({ error: { code: refusal.code, message: refusal.message, ...(refusal.reason && { reason: refusal.reason }) } }, refusal.status, refusal.retryAfter)
 const invalid = () => refuse({ status: 400, code: 'validation_error', message: messages.error_ai_request_invalid() })
 
 /** The gate, a valid body, the daily limit, then one model call; a failure is a bare 502. */

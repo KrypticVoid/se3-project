@@ -6,9 +6,9 @@ import { keepAwake } from './keep-awake.server'
 describe('keep awake', () => {
   it('does nothing off Render, or when switched off', async () => {
     let hits = 0
-    const server = createServer((_req, res) => {
+    const server = createServer((_req, response) => {
       hits += 1
-      res.end('{}')
+      response.end('{}')
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     try {
@@ -23,7 +23,7 @@ describe('keep awake', () => {
       process.env.RENDER_EXTERNAL_URL = 'not a web address'
       const malformed = keepAwake(20)
       malformed()
-      await new Promise((r) => setTimeout(r, 120))
+      await new Promise((resolve) => setTimeout(resolve, 120))
       offRender()
       switchedOff()
       assert.equal(hits, 0)
@@ -35,9 +35,9 @@ describe('keep awake', () => {
 
   it('visits the public health check on a schedule, once however often it is started', async () => {
     const hits: string[] = []
-    const server = createServer((req, res) => {
-      hits.push(`${req.url} ${req.headers['user-agent']}`)
-      res.end('{}')
+    const server = createServer((request, response) => {
+      hits.push(`${request.url} ${request.headers['user-agent']}`)
+      response.end('{}')
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     try {
@@ -46,10 +46,10 @@ describe('keep awake', () => {
       process.env.NODE_ENV = 'production'
       const stop = keepAwake(50)
       keepAwake(50)
-      await new Promise((r) => setTimeout(r, 280))
+      await new Promise((resolve) => setTimeout(resolve, 280))
       stop()
       assert.ok(hits.length >= 3 && hits.length <= 6, `expected one schedule's visits, got ${hits.length}`)
-      assert.ok(hits.every((h) => h === '/api/health orora-keep-awake'))
+      assert.ok(hits.every((hit) => hit === '/api/health orora-keep-awake'))
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }

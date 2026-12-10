@@ -61,9 +61,9 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
   }
 
   async function store(at: string) {
-    const s = await postgresStore(at)
-    open.push(s)
-    return s
+    const accountStore = await postgresStore(at)
+    open.push(accountStore)
+    return accountStore
   }
 
   /** A schema holding the first release's tables, with two accounts and their sessions in it. */
@@ -97,37 +97,37 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
   })
 
   after(async () => {
-    await Promise.all(open.map((s) => s.close()))
+    await Promise.all(open.map((accountStore) => accountStore.close()))
     for (const name of schemas) await admin.unsafe(`DROP SCHEMA IF EXISTS ${name} CASCADE`)
     await admin.end()
   })
 
   it('adds the setup columns to a first-release database once, counting existing accounts as set up', async () => {
     const target = await firstRelease('upgrade')
-    const s = await store(target.url)
+    const accountStore = await store(target.url)
     assert.deepEqual(await setupColumns(target.name), ['recovery_saved_at bigint null', 'started_at bigint null'])
 
-    const one = await s.userById('usr_one')
+    const one = await accountStore.userById('usr_one')
     assert.equal(one?.recoverySavedAt, 1_700_000_000_000, 'an existing account counts its code as saved')
     assert.equal(one?.startedAt, 1_700_000_000_000, 'and isn’t sent through the welcome')
     assert.equal(one?.passwordKey.iv, wrapped.iv, 'nothing else changes')
-    assert.deepEqual(await s.userById('usr_two').then((u) => [u?.recoverySavedAt, u?.startedAt]), [1_710_000_000_000, 1_710_000_000_000])
-    assert.equal((await s.session('usr_one_t'))?.userId, 'usr_one', 'sessions survive the upgrade')
+    assert.deepEqual(await accountStore.userById('usr_two').then((found) => [found?.recoverySavedAt, found?.startedAt]), [1_710_000_000_000, 1_710_000_000_000])
+    assert.equal((await accountStore.session('usr_one_t'))?.userId, 'usr_one', 'sessions survive the upgrade')
 
     // A new account starts unset, as real NULLs, and moves through setup one step at a time.
-    assert.equal(await s.insertUser(user('usr_new', 'new@x.test')), true)
-    assert.deepEqual(await s.userById('usr_new').then((u) => [u?.recoverySavedAt, u?.startedAt]), [null, null])
-    await s.updateUser('usr_new', { recoverySavedAt: 1_750_000_000_005 })
-    await s.updateUser('usr_new', { startedAt: 1_750_000_000_006 })
-    assert.deepEqual(await s.userById('usr_new').then((u) => [u?.recoverySavedAt, u?.startedAt]), [1_750_000_000_005, 1_750_000_000_006])
+    assert.equal(await accountStore.insertUser(user('usr_new', 'new@x.test')), true)
+    assert.deepEqual(await accountStore.userById('usr_new').then((found) => [found?.recoverySavedAt, found?.startedAt]), [null, null])
+    await accountStore.updateUser('usr_new', { recoverySavedAt: 1_750_000_000_005 })
+    await accountStore.updateUser('usr_new', { startedAt: 1_750_000_000_006 })
+    assert.deepEqual(await accountStore.userById('usr_new').then((found) => [found?.recoverySavedAt, found?.startedAt]), [1_750_000_000_005, 1_750_000_000_006])
     // A replaced recovery code is unsaved again; nothing else moves.
-    await s.updateUser('usr_new', { recoveryHash: 'r2', recoverySavedAt: null })
-    const replaced = await s.userById('usr_new')
+    await accountStore.updateUser('usr_new', { recoveryHash: 'r2', recoverySavedAt: null })
+    const replaced = await accountStore.userById('usr_new')
     assert.deepEqual([replaced?.recoveryHash, replaced?.recoverySavedAt, replaced?.startedAt], ['r2', null, 1_750_000_000_006])
     const [raw] = await admin.unsafe(`SELECT recovery_saved_at IS NULL AS unset FROM ${target.name}.users WHERE id = 'usr_new'`)
     assert.equal(raw?.unset, true, 'a real NULL, not the text "null"')
-    await s.close()
-    open.splice(open.indexOf(s), 1)
+    await accountStore.close()
+    open.splice(open.indexOf(accountStore), 1)
 
     // Opening it again changes nothing: the backfill happened once.
     const again = await store(target.url)
@@ -138,75 +138,75 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
 
   it('upgrades once when two instances start at the same moment', async () => {
     const target = await firstRelease('race')
-    const [a, b] = await Promise.all([store(target.url), store(target.url)])
-    assert.equal((await a.userById('usr_one'))?.recoverySavedAt, 1_700_000_000_000)
-    assert.equal((await b.userById('usr_two'))?.startedAt, 1_710_000_000_000)
+    const [firstStore, secondStore] = await Promise.all([store(target.url), store(target.url)])
+    assert.equal((await firstStore.userById('usr_one'))?.recoverySavedAt, 1_700_000_000_000)
+    assert.equal((await secondStore.userById('usr_two'))?.startedAt, 1_710_000_000_000)
     assert.deepEqual(await setupColumns(target.name), ['recovery_saved_at bigint null', 'started_at bigint null'])
   })
 
   it('creates a new database with the setup columns already there', async () => {
     const target = await schema('fresh')
-    const s = await store(target.url)
+    const accountStore = await store(target.url)
     assert.deepEqual(await setupColumns(target.name), ['recovery_saved_at bigint null', 'started_at bigint null'])
-    await s.insertUser(user('usr_a', 'a@x.test'))
-    assert.deepEqual(await s.userById('usr_a').then((u) => [u?.recoverySavedAt, u?.startedAt]), [null, null])
+    await accountStore.insertUser(user('usr_a', 'a@x.test'))
+    assert.deepEqual(await accountStore.userById('usr_a').then((found) => [found?.recoverySavedAt, found?.startedAt]), [null, null])
     // A second start on the new tables is a no-op too.
     const again = await store(target.url)
-    assert.deepEqual(await again.userById('usr_a').then((u) => [u?.recoverySavedAt, u?.startedAt]), [null, null])
+    assert.deepEqual(await again.userById('usr_a').then((found) => [found?.recoverySavedAt, found?.startedAt]), [null, null])
   })
 
   it('keeps emails unique, on create and on change', async () => {
-    const s = await store((await schema('unique')).url)
-    assert.equal(await s.insertUser(user('usr_a', 'a@x.test')), true)
-    assert.equal(await s.insertUser(user('usr_b', 'a@x.test')), false)
-    assert.equal(await s.insertUser(user('usr_b', 'b@x.test')), true)
-    assert.equal(await s.updateUser('usr_b', { email: 'a@x.test' }), false)
-    assert.equal(await s.updateUser('usr_b', { email: 'c@x.test' }), true)
-    assert.equal((await s.userByEmail('c@x.test'))?.id, 'usr_b')
+    const accountStore = await store((await schema('unique')).url)
+    assert.equal(await accountStore.insertUser(user('usr_a', 'a@x.test')), true)
+    assert.equal(await accountStore.insertUser(user('usr_b', 'a@x.test')), false)
+    assert.equal(await accountStore.insertUser(user('usr_b', 'b@x.test')), true)
+    assert.equal(await accountStore.updateUser('usr_b', { email: 'a@x.test' }), false)
+    assert.equal(await accountStore.updateUser('usr_b', { email: 'c@x.test' }), true)
+    assert.equal((await accountStore.userByEmail('c@x.test'))?.id, 'usr_b')
   })
 
   it('ends sessions selectively, and with the account, naming exactly the ones that ended', async () => {
-    const s = await store((await schema('sessions')).url)
-    await s.insertUser(user('usr_a', 'a@x.test'))
-    await s.insertUser(user('usr_b', 'b@x.test'))
-    const session = (tokenHash: string, userId: string) => s.insertSession({ tokenHash, userId, deviceKey: 'd', createdAt: 1, expiresAt: 100 })
-    for (const t of ['t1', 't2', 't3', 't4']) await session(t, 'usr_a')
+    const accountStore = await store((await schema('sessions')).url)
+    await accountStore.insertUser(user('usr_a', 'a@x.test'))
+    await accountStore.insertUser(user('usr_b', 'b@x.test'))
+    const session = (tokenHash: string, userId: string) => accountStore.insertSession({ tokenHash, userId, deviceKey: 'd', createdAt: 1, expiresAt: 100 })
+    for (const token of ['t1', 't2', 't3', 't4']) await session(token, 'usr_a')
     await session('b1', 'usr_b')
-    assert.equal(await s.countSessions('usr_a', 50), 4)
-    assert.equal(await s.countSessions('usr_a', 100), 0, 'expired ones don’t count')
+    assert.equal(await accountStore.countSessions('usr_a', 50), 4)
+    assert.equal(await accountStore.countSessions('usr_a', 100), 0, 'expired ones don’t count')
 
-    assert.deepEqual((await s.deleteSessions('usr_a', 't1')).sort(), ['t2', 't3', 't4'])
-    assert.equal((await s.session('t1'))?.userId, 'usr_a', 'the kept one stays')
-    assert.deepEqual(await s.deleteSessions('usr_a', 't1'), [], 'nothing more to end')
+    assert.deepEqual((await accountStore.deleteSessions('usr_a', 't1')).sort(), ['t2', 't3', 't4'])
+    assert.equal((await accountStore.session('t1'))?.userId, 'usr_a', 'the kept one stays')
+    assert.deepEqual(await accountStore.deleteSessions('usr_a', 't1'), [], 'nothing more to end')
     await session('t5', 'usr_a')
-    assert.deepEqual((await s.deleteSessions('usr_a')).sort(), ['t1', 't5'])
-    assert.deepEqual(await s.deleteSessions('usr_a'), [])
+    assert.deepEqual((await accountStore.deleteSessions('usr_a')).sort(), ['t1', 't5'])
+    assert.deepEqual(await accountStore.deleteSessions('usr_a'), [])
 
     await session('t6', 'usr_a')
     await session('t7', 'usr_a')
-    assert.deepEqual(await s.saveBackups('usr_a', [{ name: 'settings', baseVersion: 0, envelope: '{}' }], 1), { settings: 1 })
-    assert.deepEqual((await s.deleteUser('usr_a')).sort(), ['t6', 't7'])
-    assert.equal(await s.session('t6'), null)
-    assert.equal(await s.userById('usr_a'), null)
-    assert.deepEqual(await s.backups('usr_a'), [], 'the sealed backup goes with the account')
-    assert.deepEqual(await s.deleteUser('usr_a'), [], 'a second close finds nothing')
-    assert.equal((await s.session('b1'))?.userId, 'usr_b', 'another account’s sessions stay')
+    assert.deepEqual(await accountStore.saveBackups('usr_a', [{ name: 'settings', baseVersion: 0, envelope: '{}' }], 1), { settings: 1 })
+    assert.deepEqual((await accountStore.deleteUser('usr_a')).sort(), ['t6', 't7'])
+    assert.equal(await accountStore.session('t6'), null)
+    assert.equal(await accountStore.userById('usr_a'), null)
+    assert.deepEqual(await accountStore.backups('usr_a'), [], 'the sealed backup goes with the account')
+    assert.deepEqual(await accountStore.deleteUser('usr_a'), [], 'a second close finds nothing')
+    assert.equal((await accountStore.session('b1'))?.userId, 'usr_b', 'another account’s sessions stay')
   })
 
   it('saves backups all or nothing, refusing a stale version', async () => {
-    const s = await store((await schema('backups')).url)
-    await s.insertUser(user('usr_a', 'a@x.test'))
+    const accountStore = await store((await schema('backups')).url)
+    await accountStore.insertUser(user('usr_a', 'a@x.test'))
     const first = [
       { name: 'budgets', baseVersion: 0, envelope: 'e1' },
       { name: 'goals', baseVersion: 0, envelope: 'e1' },
     ]
-    assert.deepEqual(await s.saveBackups('usr_a', first, 1), { budgets: 1, goals: 1 })
+    assert.deepEqual(await accountStore.saveBackups('usr_a', first, 1), { budgets: 1, goals: 1 })
     const mixed = [
       { name: 'budgets', baseVersion: 1, envelope: 'e2' },
       { name: 'goals', baseVersion: 0, envelope: 'e2' },
     ]
-    assert.equal(await s.saveBackups('usr_a', mixed, 2), null, 'goals moved on, so nothing saves')
-    assert.deepEqual((await s.backups('usr_a')).map((b) => [b.name, b.version, b.envelope]).sort(), [
+    assert.equal(await accountStore.saveBackups('usr_a', mixed, 2), null, 'goals moved on, so nothing saves')
+    assert.deepEqual((await accountStore.backups('usr_a')).map((backup) => [backup.name, backup.version, backup.envelope]).sort(), [
       ['budgets', 1, 'e1'],
       ['goals', 1, 'e1'],
     ])
@@ -216,9 +216,9 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
     // Each test gets a schema of its own, so counts never carry over.
     let next = 0
     limiterContract(async () => {
-      const s = await store((await schema(`limits_${++next}`)).url)
-      assert.ok(s.sharedLimiter)
-      return s.sharedLimiter
+      const accountStore = await store((await schema(`limits_${++next}`)).url)
+      assert.ok(accountStore.sharedLimiter)
+      return accountStore.sharedLimiter
     })
 
     it('are shared: two servers on one database let exactly the limit through between them', async () => {
@@ -228,10 +228,10 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
       const first = postgres(target.url, { max: 4, onnotice: () => {} })
       const second = postgres(target.url, { max: 4, onnotice: () => {} })
       try {
-        const a = postgresLimiter(first)
-        const b = postgresLimiter(second)
+        const firstLimiter = postgresLimiter(first)
+        const secondLimiter = postgresLimiter(second)
         const rule = { limit: 10, windowMs: 60_000 }
-        const results = await Promise.all(Array.from({ length: 30 }, (_, i) => (i % 2 ? a : b).take('register|198.51.100.7', rule, 1_000)))
+        const results = await Promise.all(Array.from({ length: 30 }, (_, i) => (i % 2 ? firstLimiter : secondLimiter).take('register|198.51.100.7', rule, 1_000)))
         assert.equal(results.filter((wait) => wait === null).length, 10)
         assert.ok(results.every((wait) => wait === null || wait === 60))
         // A third "instance", started later (a deploy), still sees the count.
@@ -241,14 +241,14 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
       }
     })
 
-    it('measure windows by the database’s clock, so an instance whose clock is off can’t shift them', async (t) => {
+    it('measure windows by the database’s clock, so an instance whose clock is off can’t shift them', async (context) => {
       const target = await schema('limits_clock')
       await store(target.url)
       const sql = postgres(target.url, { max: 2, onnotice: () => {} })
       try {
         const rule = { limit: 2, windowMs: 60_000 }
         // One instance's clock runs an hour fast: its hits still open a 60 s window by the database's time.
-        const fast = t.mock.method(Date, 'now', () => Date.prototype.getTime.call(new Date()) + 3_600_000)
+        const fast = context.mock.method(Date, 'now', () => Date.prototype.getTime.call(new Date()) + 3_600_000)
         assert.equal(await postgresLimiter(sql).take('login|203.0.113.9', rule), null)
         assert.equal(await postgresLimiter(sql).take('login|203.0.113.9', rule), null)
         fast.mock.restore()
@@ -275,12 +275,12 @@ describe('accounts database (Postgres)', { skip: url ? false : 'set ORORA_TEST_D
       // 250 hashes: more than one NOTIFY payload holds (8000 bytes).
       const hashes = Array.from({ length: 250 }, (_, i) => i.toString(16).padStart(64, '0'))
       await postgresSessionBus(first).publish({ origin: 'instance-a', reason: 'password_changed', tokenHashes: hashes })
-      for (let tries = 0; heard.length < 3 && tries < 50; tries++) await new Promise((r) => setTimeout(r, 20))
+      for (let tries = 0; heard.length < 3 && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 20))
       const parts = heard as { origin: string; reason: string; tokenHashes: string[] }[]
       assert.equal(parts.length, 3)
-      assert.ok(parts.every((p) => p.origin === 'instance-a' && p.reason === 'password_changed'))
+      assert.ok(parts.every((part) => part.origin === 'instance-a' && part.reason === 'password_changed'))
       assert.deepEqual(
-        parts.flatMap((p) => p.tokenHashes),
+        parts.flatMap((part) => part.tokenHashes),
         hashes,
       )
       await stop()

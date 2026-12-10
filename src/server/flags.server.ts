@@ -20,7 +20,7 @@ export function parseFlagRules(text = ''): Partial<Record<FlagKey, boolean>> {
   const rules: Partial<Record<FlagKey, boolean>> = {}
   for (const part of text.split(',')) {
     if (!part.trim()) continue
-    const [key = '', value = ''] = part.split('=').map((s) => s.trim().toLowerCase())
+    const [key = '', value = ''] = part.split('=').map((piece) => piece.trim().toLowerCase())
     const on = value === 'on' || value === 'true' ? true : value === 'off' || value === 'false' ? false : null
     if (!isFlagKey(key) || on === null) {
       console.warn(`[flags] ignoring "${part.trim()}" in ORORA_FLAGS: flags are ${FLAG_KEYS.join(', ')}; each is on or off.`)

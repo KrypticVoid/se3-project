@@ -65,7 +65,7 @@ function read(body: string) {
     .split('\n')
     .filter((line) => line.startsWith('data: '))
     .map((line) => JSON.parse(line.slice(6)) as { type: string; delta?: string; toolCallName?: string; message?: string })
-  return { events, text: events.map((e) => (e.type === 'TEXT_MESSAGE_CONTENT' ? e.delta : '')).join('') }
+  return { events, text: events.map((event) => (event.type === 'TEXT_MESSAGE_CONTENT' ? event.delta : '')).join('') }
 }
 
 function post(body: unknown, { signedIn = true, ip = `203.0.113.${++address}` } = {}) {
@@ -119,10 +119,10 @@ describe('Ask ORORA endpoint', () => {
     assert.ok(seen)
     const request = seen as TextOptions
     assert.deepEqual(
-      request.tools?.map((t) => t.name),
-      CHAT_TOOLS.map((t) => t.name),
+      request.tools?.map((tool) => tool.name),
+      CHAT_TOOLS.map((tool) => tool.name),
     )
-    assert.ok(request.tools?.some((t) => t.name === 'plan_debt_payoff'), 'the interest maths is a tool, not the model')
+    assert.ok(request.tools?.some((tool) => tool.name === 'plan_debt_payoff'), 'the interest maths is a tool, not the model')
     assert.match(String(request.systemPrompts?.[0]), /Ask ORORA/)
     assert.match(String(request.systemPrompts?.[1]), /^Today is \d{4}-\d{2}-\d{2}\.$/)
     assert.equal(request.systemPrompts?.length, 2, 'no page, from the Ask page')

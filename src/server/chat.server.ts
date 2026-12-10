@@ -48,7 +48,7 @@ type Deps = {
 /** For the health check and the chat page: is a model configured (never the key itself)? */
 export const chatStatus = aiStatus
 
-const refuse = (r: Refusal) => json({ error: r.code, message: r.message, ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}) }, r.status, r.retryAfter)
+const refuse = (refusal: Refusal) => json({ error: refusal.code, message: refusal.message, ...(refusal.retryAfter ? { retryAfter: refusal.retryAfter } : {}) }, refusal.status, refusal.retryAfter)
 
 /** Provider errors (which can name the account, key state or quotas) go to the server log only. */
 async function* quietErrors(stream: AsyncIterable<StreamChunk>): AsyncIterable<StreamChunk> {

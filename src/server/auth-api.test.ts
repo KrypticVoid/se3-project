@@ -103,12 +103,12 @@ describe('auth API', () => {
 
   it('answers prelogin for unknown emails with stable made-up settings', async () => {
     const ip = newAddress()
-    const a = await call(ip, 'POST', 'prelogin', { email: 'nobody@example.test' })
-    const b = await call(ip, 'POST', 'prelogin', { email: 'nobody@example.test' })
-    assert.equal(a.status, 200)
-    assert.deepEqual(a.body, b.body)
-    assert.equal(a.body.kdf.iterations, PBKDF2_ITERATIONS)
-    assert.equal((await call(ip, 'POST', 'prelogin', { email: 'other@example.test' })).body.kdf.salt === a.body.kdf.salt, false)
+    const first = await call(ip, 'POST', 'prelogin', { email: 'nobody@example.test' })
+    const second = await call(ip, 'POST', 'prelogin', { email: 'nobody@example.test' })
+    assert.equal(first.status, 200)
+    assert.deepEqual(first.body, second.body)
+    assert.equal(first.body.kdf.iterations, PBKDF2_ITERATIONS)
+    assert.equal((await call(ip, 'POST', 'prelogin', { email: 'other@example.test' })).body.kdf.salt === first.body.kdf.salt, false)
   })
 
   it('changes the password and signs every other device out', async () => {
@@ -371,9 +371,9 @@ describe('auth API', () => {
     const ip = newAddress()
     const account = await newAccount(ip, 'cookie@example.test', 'a calm cookie')
     const cookie = account.reply.cookie!.split(';')[0]!
-    const letGo = (c: string) =>
+    const letGo = (cookieHeader: string) =>
       handleAuth(
-        new Request('http://localhost/api/auth/logout?ended=1', { method: 'POST', headers: { 'cf-connecting-ip': ip, cookie: c } }),
+        new Request('http://localhost/api/auth/logout?ended=1', { method: 'POST', headers: { 'cf-connecting-ip': ip, cookie: cookieHeader } }),
         'logout',
       )
     // The cookie belongs to a live session (say another tab just signed in): leave it be.

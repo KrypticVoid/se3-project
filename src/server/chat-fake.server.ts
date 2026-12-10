@@ -9,16 +9,16 @@ import { formatMoneyWhole } from '~/lib/money'
 
 type Message = ModelMessage & { toolCalls?: Array<{ function: { name: string } }> }
 
-const textOf = (m: Message | undefined) =>
-  typeof m?.content === 'string' ? m.content : Array.isArray(m?.content) ? m.content.map((p) => ('content' in p ? String(p.content) : '')).join('') : ''
+const textOf = (message: Message | undefined) =>
+  typeof message?.content === 'string' ? message.content : Array.isArray(message?.content) ? message.content.map((part) => ('content' in part ? String(part.content) : '')).join('') : ''
 
 const money = (rand: number) => formatMoneyWhole(rand * 100)
 const call = (name: string, input: Record<string, unknown>) => ({ toolCalls: [{ name, input }] })
 
 function answer(messages: Message[]) {
-  const lastUser = messages.map((m) => m.role).lastIndexOf('user')
+  const lastUser = messages.map((message) => message.role).lastIndexOf('user')
   const question = textOf(messages[lastUser]).toLowerCase()
-  const results = messages.slice(lastUser + 1).filter((m) => m.role === 'tool')
+  const results = messages.slice(lastUser + 1).filter((message) => message.role === 'tool')
   const result = results.at(-1)
 
   if (!result) {
@@ -34,7 +34,7 @@ function answer(messages: Message[]) {
     if (/\bsort\b.*\bother\b/.test(question)) return call('find_transactions', { category: 'other', limit: 50 })
     if (/\badd\b/.test(question) && amount) {
       const merchant = question.match(/\bat ([a-z' ]+?)(?: today| yesterday|$)/)?.[1]
-      return call('add_transaction', { type: 'spent', amount, ...(merchant ? { merchant: merchant.replace(/\b\w/g, (c) => c.toUpperCase()) } : {}) })
+      return call('add_transaction', { type: 'spent', amount, ...(merchant ? { merchant: merchant.replace(/\b\w/g, (letter) => letter.toUpperCase()) } : {}) })
     }
     if (/\b(set|make|create)\b.*\bbudget\b/.test(question)) return call('save_budget', { category: 'dining', limit: 2500 })
     if (/subscription|recurring/.test(question)) return call('get_recurring_payments', {})
@@ -63,8 +63,8 @@ function answer(messages: Message[]) {
     const top = data.debts[0]
     return { text: top ? `Your most expensive debt is ${top.name}${top.interestRatePerYear ? ` at ${top.interestRatePerYear}% a year` : ''}. Paying extra on it first saves the most.` : 'You aren’t tracking any debts yet.' }
   }
-  if (Array.isArray(data?.listed) && /\bsort\b/.test(question) && data.listed.length && !results.some((r) => /saved/.test(textOf(r)))) {
-    return call('recategorize_transactions', { transactionIds: data.listed.map((t: any) => t.id).slice(0, 50), category: 'shopping' })
+  if (Array.isArray(data?.listed) && /\bsort\b/.test(question) && data.listed.length && !results.some((message) => /saved/.test(textOf(message)))) {
+    return call('recategorize_transactions', { transactionIds: data.listed.map((transaction: any) => transaction.id).slice(0, 50), category: 'shopping' })
   }
   if (data?.totals) {
     const top = data.categories?.[0]
@@ -97,12 +97,12 @@ function scriptedRead(input: any) {
       : 'Not much has happened yet this period, so there’s little to read into.'
   return {
     headline: headline.replace(' ,', ','),
-    notes: notes.slice(0, 3).map((n) => ({
-      tone: n.tone ?? 'neutral',
-      title: n.title,
-      body: `${n.detail} (Scripted: ORORA_AI_FAKE is on.)`,
+    notes: notes.slice(0, 3).map((note) => ({
+      tone: note.tone ?? 'neutral',
+      title: note.title,
+      body: `${note.detail} (Scripted: ORORA_AI_FAKE is on.)`,
       category: 'none',
-      followUp: `Why is that? ${String(n.title).slice(0, 40)}`,
+      followUp: `Why is that? ${String(note.title).slice(0, 40)}`,
     })),
     questions: ['Where could I cut back this month?', 'Which subscriptions am I paying for?', 'Will I stay within my budgets?'],
   }
@@ -125,7 +125,7 @@ function step(request: TextOptions) {
   if (/ORORA's read/.test(prompt) || /sort bank statement lines/.test(prompt)) {
     let input: unknown = null
     try {
-      input = JSON.parse(textOf(messages.find((m) => m.role === 'user')))
+      input = JSON.parse(textOf(messages.find((message) => message.role === 'user')))
     } catch {
       // Answer with nothing to go on.
     }

@@ -31,8 +31,8 @@ function parseHash(stored: string) {
     if (format === 's1') return { secretId, logN: 14, salt, hash }
   }
   if (parts.length === 5) {
-    const [format, secretId = '', n, salt = '', hash = ''] = parts
-    const logN = Number(n)
+    const [format, secretId = '', cost, salt = '', hash = ''] = parts
+    const logN = Number(cost)
     if (format === 's2' && Number.isInteger(logN) && logN >= 10 && logN <= 20) return { secretId, logN, salt, hash }
   }
   return null
@@ -41,14 +41,14 @@ function parseHash(stored: string) {
 /** Whether a hash was made with a secret this server still has (if not, nothing can ever match it). */
 export function knowsSecretOf(stored: string) {
   const parsed = parseHash(stored)
-  return !!parsed && secrets().all.some((s) => s.id === parsed.secretId)
+  return !!parsed && secrets().all.some((secret) => secret.id === parsed.secretId)
 }
 
 /** Whether the key matches, and whether the hash should be re-made (older secret or settings). */
 export async function verifyKey(authKey: string, stored: string): Promise<{ ok: boolean; stale: boolean }> {
   const parsed = parseHash(stored)
   const { current, all } = secrets()
-  const secret = parsed && all.find((s) => s.id === parsed.secretId)
+  const secret = parsed && all.find((known) => known.id === parsed.secretId)
   if (!parsed || !secret) {
     await burn()
     return { ok: false, stale: false }

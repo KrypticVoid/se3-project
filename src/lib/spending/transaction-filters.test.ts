@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import type { DashboardTransaction } from './insights'
 import { filterTransactions, matchesSearch, sortTransactions, sourceOf, typedAmountOf } from './transaction-filters'
 
-const tx = (id: string, date: string, amount: number, category: DashboardTransaction['category'], extra: Partial<DashboardTransaction> = {}): DashboardTransaction => ({
+const makeTransaction = (id: string, date: string, amount: number, category: DashboardTransaction['category'], extra: Partial<DashboardTransaction> = {}): DashboardTransaction => ({
   id,
   date,
   merchant: id,
@@ -16,13 +16,13 @@ const tx = (id: string, date: string, amount: number, category: DashboardTransac
   ...extra,
 })
 
-const coffee = tx('tx_coffee', '2026-11-03', -4_500, 'dining', { merchant: 'Bean There', description: 'Flat white' })
-const rent = tx('tx_rent', '2026-11-01', -1_234_56, 'home', { merchant: 'Landlord', source: 'manual', description: 'November rent' })
-const salary = tx('tx_salary', '2026-11-25', 2_500_000, 'income', { merchant: 'Acme Payroll' })
-const saving = tx('tx_saving', '2026-11-02', -100_000, 'savings', { merchant: 'Transfer', accountId: 'acc_card', source: 'statement' })
+const coffee = makeTransaction('tx_coffee', '2026-11-03', -4_500, 'dining', { merchant: 'Bean There', description: 'Flat white' })
+const rent = makeTransaction('tx_rent', '2026-11-01', -1_234_56, 'home', { merchant: 'Landlord', source: 'manual', description: 'November rent' })
+const salary = makeTransaction('tx_salary', '2026-11-25', 2_500_000, 'income', { merchant: 'Acme Payroll' })
+const saving = makeTransaction('tx_saving', '2026-11-02', -100_000, 'savings', { merchant: 'Transfer', accountId: 'acc_card', source: 'statement' })
 const all = [coffee, rent, salary, saving]
 
-const ids = (list: readonly DashboardTransaction[]) => list.map((t) => t.id)
+const ids = (list: readonly DashboardTransaction[]) => list.map((transaction) => transaction.id)
 const search = (query: string) => ids(filterTransactions(all, { query }))
 
 describe('typedAmountOf', () => {
@@ -87,7 +87,7 @@ describe('filtering transactions', () => {
 
 describe('sorting transactions', () => {
   it('sorts by date, newest first by default, ties held still by id', () => {
-    const twin = tx('tx_a', '2026-11-03', -100, 'other')
+    const twin = makeTransaction('tx_a', '2026-11-03', -100, 'other')
     assert.deepEqual(ids(sortTransactions([...all, twin], 'date', 'desc')), ['tx_salary', 'tx_coffee', 'tx_a', 'tx_saving', 'tx_rent'])
     assert.deepEqual(ids(sortTransactions([...all, twin], 'date', 'asc')), ['tx_rent', 'tx_saving', 'tx_a', 'tx_coffee', 'tx_salary'])
   })

@@ -42,7 +42,7 @@ describe('safeToSpend', () => {
     assert.ok(safe)
     assert.equal(safe.until, '2026-12-25')
     assert.deepEqual(
-      safe.bills.map((b) => b.merchant),
+      safe.bills.map((bill) => bill.merchant),
       ['Vodacom', 'OUTsurance'],
       'card charges, payday itself and after it are left out',
     )
@@ -73,7 +73,7 @@ describe('safeToSpend', () => {
       '2026-12-03',
     )
     assert.deepEqual(
-      safe?.bills.map((b) => [b.merchant, b.date]),
+      safe?.bills.map((bill) => [bill.merchant, bill.date]),
       [
         ['Today', '2026-12-03'],
         ['Three late', '2026-12-03'],

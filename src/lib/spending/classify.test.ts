@@ -25,7 +25,7 @@ describe('suggestCategories', () => {
   it('only suggests, without auto-picking, when rules disagree', () => {
     const suggestions = suggestCategories('coffee at the cinema', history)
     assert.ok(suggestions.length >= 2)
-    assert.ok(suggestions.every((s) => s.confidence < AUTO_PICK))
+    assert.ok(suggestions.every((suggestion) => suggestion.confidence < AUTO_PICK))
   })
   it('stays quiet on too little input or no match', () => {
     assert.deepEqual(suggestCategories('w', history), [])
@@ -36,7 +36,7 @@ describe('suggestCategories', () => {
 describe('matchMerchants', () => {
   it('ranks prefix matches first, then by how often they were used', () => {
     assert.deepEqual(
-      matchMerchants('wool', history).map((h) => h.merchant),
+      matchMerchants('wool', history).map((hint) => hint.merchant),
       ['Woolworths Food', 'Woolworths'],
     )
   })

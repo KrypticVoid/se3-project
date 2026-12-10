@@ -11,7 +11,7 @@ describe('joining a device copy with the backup', () => {
   it('keeps everything in either, and the backup’s version of anything in both', () => {
     const merged = mergeSetting('budgets', [budget('a', 100), budget('b', 200)], [budget('b', 999), budget('c', 300)])
     assert.deepEqual(
-      merged.map((b) => [b.id, b.limit]),
+      merged.map((item) => [item.id, item.limit]),
       [
         ['a', 100],
         ['b', 200],
@@ -51,7 +51,7 @@ describe('joining a device copy with the backup', () => {
   it('joins removed bank transactions by id, within the list’s limit', () => {
     const hidden = (id: string) => ({ id, accountId: 'acc_cheque', date: '2026-11-10', hiddenAt: '2026-11-20T10:00:00.000Z' })
     assert.deepEqual(
-      mergeSetting('hidden', [hidden('a'), hidden('b')], [hidden('b'), hidden('c')]).map((h) => h.id),
+      mergeSetting('hidden', [hidden('a'), hidden('b')], [hidden('b'), hidden('c')]).map((item) => item.id),
       ['a', 'b', 'c'],
     )
     const many = Array.from({ length: 5001 }, (_, i) => hidden(`h${i}`))

@@ -55,6 +55,19 @@ describe('SessionTimeout', () => {
     expect(signOutInactive).toHaveBeenCalledTimes(1)
   })
 
+  it('counts moving the mouse, reading the shared clock once, not on every move', async () => {
+    render(<SessionTimeout />)
+    await wait(10 * MINUTE)
+    const reads = vi.spyOn(Storage.prototype, 'getItem')
+    for (let i = 0; i < 50; i++) fireEvent.pointerMove(window)
+    expect(reads).toHaveBeenCalledTimes(1)
+    expect(keepSessionAlive).toHaveBeenCalledTimes(1)
+    reads.mockRestore()
+    await wait(10 * MINUTE)
+    expect(stayButton()).toBeNull()
+    expect(signOutInactive).not.toHaveBeenCalled()
+  })
+
   it('counts activity in another tab of this browser', async () => {
     render(<SessionTimeout />)
     await wait(10 * MINUTE)

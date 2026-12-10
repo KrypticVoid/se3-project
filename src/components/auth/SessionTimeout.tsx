@@ -32,6 +32,8 @@ export function SessionTimeout() {
     // Once the prompt shows, only its button keeps the session.
     const onActivity = () => {
       const now = Date.now()
+      // Most moves land between a stamp and a ping, with nothing to do: skip reading the shared clock.
+      if (now - stamped < STAMP_EVERY_MS && now - pinged < ACTIVITY_PING_MS) return
       if (idleState(lastActivity(now), now).phase !== 'active') return
       if (now - stamped >= STAMP_EVERY_MS) {
         stamped = now

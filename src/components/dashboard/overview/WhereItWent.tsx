@@ -15,29 +15,29 @@ import { SplitBar } from './SplitBar'
 
 type BreakdownTab = 'categories' | 'merchants' | 'recurring'
 
-export function WhereItWent({ dashboard: d, period, className = '', compact = false }: PaneProps & { compact?: boolean }) {
+export function WhereItWent({ dashboard, period, className = '', compact = false }: PaneProps & { compact?: boolean }) {
   const [tab, setTab] = useState<BreakdownTab>('categories')
   const named = useMediaQuery(ROOMY) ? 7 : 5
-  const merchantsTotal = d.merchants.reduce((sum, row) => sum + row.spent, 0)
-  const recurringTotal = d.recurring.payments.reduce((sum, p) => sum + p.amount, 0)
+  const merchantsTotal = dashboard.merchants.reduce((sum, row) => sum + row.spent, 0)
+  const recurringTotal = dashboard.recurring.payments.reduce((sum, payment) => sum + payment.amount, 0)
 
   const parts: Record<BreakdownTab, Part[]> = {
     categories: foldParts(
-      d.categories.map((c) => ({ key: c.category, name: CATEGORY_LABELS[c.category], amount: c.spent, category: c.category })),
-      d.totals.spent.current,
+      dashboard.categories.map((categoryRow) => ({ key: categoryRow.category, name: CATEGORY_LABELS[categoryRow.category], amount: categoryRow.spent, category: categoryRow.category })),
+      dashboard.totals.spent.current,
       named,
     ),
     merchants: foldParts(
-      d.merchants.map((row) => ({ key: row.merchant, name: row.merchant, amount: row.spent })),
+      dashboard.merchants.map((row) => ({ key: row.merchant, name: row.merchant, amount: row.spent })),
       merchantsTotal,
       named,
     ),
     recurring: foldParts(
-      d.recurring.payments.map((p) => ({ key: p.merchant, name: p.merchant, amount: p.amount })),
+      dashboard.recurring.payments.map((payment) => ({ key: payment.merchant, name: payment.merchant, amount: payment.amount })),
       recurringTotal,
       named,
-      (p) => {
-        const payment = d.recurring.payments.find((x) => x.merchant === p.key)
+      (part) => {
+        const payment = dashboard.recurring.payments.find((candidate) => candidate.merchant === part.key)
         return payment ? messages.overview_where_next_payment({ day: formatWeekday(payment.nextDate) }) : ''
       },
     ),
@@ -50,7 +50,7 @@ export function WhereItWent({ dashboard: d, period, className = '', compact = fa
   const label = {
     categories: messages.overview_where_bar_categories(),
     merchants: messages.overview_where_bar_merchants(),
-    recurring: messages.overview_where_bar_recurring({ amount: formatMoneyWhole(d.recurring.monthlyTotal) }),
+    recurring: messages.overview_where_bar_recurring({ amount: formatMoneyWhole(dashboard.recurring.monthlyTotal) }),
   }[tab]
 
   return (

@@ -66,11 +66,11 @@ export type BudgetContext = {
   unfinished?: { from?: boolean; to?: boolean }
 }
 
-export function checkBudget(draft: BudgetDraft, ctx: BudgetContext): { errors: BudgetErrors; limit: number | null } {
+export function checkBudget(draft: BudgetDraft, context: BudgetContext): { errors: BudgetErrors; limit: number | null } {
   const errors: BudgetErrors = {}
   const name = draft.name.trim()
 
-  if (draft.repeat === 'monthly' && draft.category && ctx.categoryTaken) {
+  if (draft.repeat === 'monthly' && draft.category && context.categoryTaken) {
     errors.category = messages.plan_budget_category_taken({ category: CATEGORY_LABELS[draft.category] })
   }
 
@@ -81,13 +81,13 @@ export function checkBudget(draft: BudgetDraft, ctx: BudgetContext): { errors: B
   if (limit.error) errors.amount = limit.error
 
   if (draft.repeat === 'dates') {
-    const { earliest, latest } = budgetDateBounds(ctx.today)
-    const kept = ctx.initialDates
-    if (ctx.unfinished?.from) errors.from = messages.plan_budget_error_from_unfinished()
+    const { earliest, latest } = budgetDateBounds(context.today)
+    const kept = context.initialDates
+    if (context.unfinished?.from) errors.from = messages.plan_budget_error_from_unfinished()
     else if (!isIsoDate(draft.from)) errors.from = messages.plan_budget_error_from_required()
     else if (draft.from < earliest && draft.from !== kept?.from) errors.from = messages.plan_budget_error_from_early({ date: formatDayYear(earliest) })
 
-    if (ctx.unfinished?.to) errors.to = messages.plan_budget_error_to_unfinished()
+    if (context.unfinished?.to) errors.to = messages.plan_budget_error_to_unfinished()
     else if (!isIsoDate(draft.to)) errors.to = messages.plan_budget_error_to_required()
     else if (draft.to > latest && draft.to !== kept?.to) errors.to = messages.plan_budget_error_to_late({ date: formatDayYear(latest) })
 
@@ -143,7 +143,7 @@ export function rateProblem(text: string): { rate: number | undefined; error?: s
 
 export function checkGoal(
   draft: GoalDraft,
-  ctx: GoalContext,
+  context: GoalContext,
 ): { errors: GoalErrors; target: number | null; start: number; rate: number | undefined; repayment: number | undefined } {
   const errors: GoalErrors = {}
   const saving = draft.kind === 'save'
@@ -151,7 +151,7 @@ export function checkGoal(
 
   if (!name) errors.name = saving ? messages.plan_goal_error_name_required_save() : messages.plan_goal_error_name_required_debt()
   else if (name.length > NAME_MAX) errors.name = messages.plan_form_error_name_max({ max: NAME_MAX })
-  else if (ctx.otherNames.some((other) => sameName(other, name))) errors.name = messages.plan_goal_error_name_taken({ name })
+  else if (context.otherNames.some((other) => sameName(other, name))) errors.name = messages.plan_goal_error_name_taken({ name })
 
   const target = amountProblem(draft.target, saving ? messages.plan_goal_error_target_required_save() : messages.plan_goal_error_target_required_debt())
   if (target.error) errors.target = target.error
@@ -165,16 +165,16 @@ export function checkGoal(
     else start = read.cents ?? 0
   }
 
-  if (ctx.dueUnfinished) errors.due = messages.plan_goal_error_due_unfinished()
+  if (context.dueUnfinished) errors.due = messages.plan_goal_error_due_unfinished()
   else if (draft.dueDate !== '') {
-    const latest = latestGoalDate(ctx.today)
-    const kept = draft.dueDate === ctx.initialDueDate
+    const latest = latestGoalDate(context.today)
+    const kept = draft.dueDate === context.initialDueDate
     if (!isIsoDate(draft.dueDate)) errors.due = messages.plan_goal_error_due_invalid()
-    else if (draft.dueDate <= ctx.today && !kept) errors.due = messages.plan_goal_error_due_early({ date: formatDayYear(addDays(ctx.today, 1)) })
+    else if (draft.dueDate <= context.today && !kept) errors.due = messages.plan_goal_error_due_early({ date: formatDayYear(addDays(context.today, 1)) })
     else if (draft.dueDate > latest && !kept) errors.due = messages.plan_goal_error_due_late({ date: formatDayYear(latest) })
   }
 
-  if (!saving && draft.accountId && !ctx.accountIds.includes(draft.accountId)) {
+  if (!saving && draft.accountId && !context.accountIds.includes(draft.accountId)) {
     errors.account = messages.plan_goal_error_account_gone()
   }
 
@@ -196,16 +196,16 @@ export function checkGoal(
 export const suggestionProblem = (text: string) => amountProblem(text, messages.plan_budget_error_limit_required())
 
 /** Another monthly budget (not `self`) on this category: one per category keeps the totals honest. */
-export function monthlyBudgetFor(d: Pick<Dashboard, 'budgets'>, category: SpendingCategory | '', self?: string): Budget | undefined {
+export function monthlyBudgetFor(dashboard: Pick<Dashboard, 'budgets'>, category: SpendingCategory | '', self?: string): Budget | undefined {
   if (!category) return undefined
-  return d.budgets.rows.find((r) => r.budget.period.kind === 'monthly' && r.category === category && r.id !== self)?.budget
+  return dashboard.budgets.rows.find((budget) => budget.budget.period.kind === 'monthly' && budget.category === category && budget.id !== self)?.budget
 }
 
 /** Monthly category budgets from the customer's three-month averages, for categories without one. */
-export function suggestedBudgets(d: Dashboard): Budget[] {
-  const covered = new Set(d.budgets.rows.filter((r) => r.budget.period.kind === 'monthly').map((r) => r.category))
+export function suggestedBudgets(dashboard: Dashboard): Budget[] {
+  const covered = new Set(dashboard.budgets.rows.filter((budget) => budget.budget.period.kind === 'monthly').map((budget) => budget.category))
   return SPENDING_CATEGORIES.flatMap((category) => {
-    const limit = d.budgets.suggestions[category]
+    const limit = dashboard.budgets.suggestions[category]
     if (!limit || covered.has(category)) return []
     return [{ id: newId('bud'), name: '', category, limit, period: { kind: 'monthly' as const } }]
   })

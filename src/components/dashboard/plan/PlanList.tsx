@@ -21,7 +21,7 @@ export function PlanList({
   onOpen?: (id: string) => void
   label: string
 }) {
-  const needsLook = groups.some((g) => g.id === 'look')
+  const needsLook = groups.some((group) => group.id === 'look')
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return

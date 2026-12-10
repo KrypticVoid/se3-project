@@ -13,7 +13,7 @@ describe('foldParts', () => {
   it('names the biggest few with their share and folds the rest into one part', () => {
     const folded = foldParts(parts, 10_000, 2)
     assert.deepEqual(
-      folded.map((p) => [p.key, p.name, p.amount, p.detail, p.rest ?? false]),
+      folded.map((part) => [part.key, part.name, part.amount, part.detail, part.rest ?? false]),
       [
         ['groceries', 'Groceries', 5_000, '50%', false],
         ['dining', 'Eating out', 3_000, '30%', false],
@@ -24,13 +24,13 @@ describe('foldParts', () => {
 
   it('leaves nothing to fold when every part is named', () => {
     assert.deepEqual(
-      foldParts(parts, 10_000, 4).map((p) => p.key),
+      foldParts(parts, 10_000, 4).map((part) => part.key),
       ['groceries', 'dining', 'transport', 'other'],
     )
   })
 
   it('describes named parts its own way when asked, and the rest by its share', () => {
-    const folded = foldParts(parts, 10_000, 1, (p) => `about ${p.name}`)
+    const folded = foldParts(parts, 10_000, 1, (part) => `about ${part.name}`)
     assert.equal(folded[0]!.detail, 'about Groceries')
     assert.equal(folded[1]!.detail, '50%')
   })

@@ -21,7 +21,7 @@ export function PlanListRow({
   return (
     <Link
       to="/dashboard/budgets"
-      search={(prev) => ({ ...prev, view, id: item.id })}
+      search={(previous) => ({ ...previous, view, id: item.id })}
       // Large screens: picking a row is a selection, not a page, so Back still leaves the page.
       replace={!compact}
       resetScroll={compact}

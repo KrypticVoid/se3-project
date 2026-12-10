@@ -36,7 +36,7 @@ export function OverviewPhone({ dashboard, period }: { dashboard: Dashboard; per
         label={messages.overview_stories_label()}
         value={story}
         onChange={show}
-        tabs={STORIES.map((s) => ({ id: s.id, label: s.label() }))}
+        tabs={STORIES.map((item) => ({ id: item.id, label: item.label() }))}
         className="mx-5 shrink-0 *:flex-auto *:px-2.5 sm:mx-7"
       />
       <div ref={scroller} className="scroll-area min-h-0 flex-1 px-5 pt-6 pb-6 phone-short:pt-4 phone-short:pb-2.5 sm:px-7">

@@ -22,7 +22,7 @@ export function PlanListGroup({
 }) {
   const id = useId()
   // The detail's row is never hidden in a fold.
-  const [open, setOpen] = useState(() => !startFolded || group.rows.some((r) => r.id === selectedId))
+  const [open, setOpen] = useState(() => !startFolded || group.rows.some((row) => row.id === selectedId))
   const foldable = startFolded
   const count = group.rows.length
   const foldText = open ? group.label : group.id === 'track' ? messages.plan_list_fold_track({ count }) : messages.plan_list_fold_count({ label: group.label, count })
@@ -35,7 +35,7 @@ export function PlanListGroup({
           id={`${id}-label`}
           aria-expanded={open}
           aria-controls={`${id}-rows`}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
           className="-mx-1 flex min-h-8 items-center gap-1 rounded-control px-1 text-sm text-foreground-secondary hover:text-ink"
         >
           {foldText}

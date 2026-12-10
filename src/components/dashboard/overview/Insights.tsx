@@ -10,21 +10,21 @@ import { visibleNotes } from './visible-notes'
 
 /** ORORA's read once it's on and has arrived; the app's own notes until then. */
 export function Insights({
-  dashboard: d,
+  dashboard,
   period,
   className = '',
   compact = false,
   limit,
 }: PaneProps & { compact?: boolean; limit?: number }) {
-  const { view, retry, answer } = useAiRead(d)
+  const { view, retry, answer } = useAiRead(dashboard)
   const [offerOpen, setOfferOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const firstMoreRef = useRef<HTMLLIElement>(null)
   const read = view.mode === 'ready' ? view.read : null
   // An empty period has nothing to note ("Spending is down 100%" just says it's empty).
-  const quiet = d.transactions.length === 0
-  const notes: Note[] = read ? read.notes : quiet ? [] : d.insights
+  const quiet = dashboard.transactions.length === 0
+  const notes: Note[] = read ? read.notes : quiet ? [] : dashboard.insights
   const shown = visibleNotes(notes, limit, expanded)
 
   // A new read starts at its headline, wherever the reader had scrolled the notes to.

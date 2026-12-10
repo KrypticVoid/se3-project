@@ -8,7 +8,7 @@ import type { Dashboard } from '~/lib/spending/insights'
 import * as messages from '~/paraglide/messages.js'
 
 /** The overview before there's anything in it: one calm story instead of a page of zeros. */
-export function StartHere({ dashboard: d }: { dashboard: Dashboard }) {
+export function StartHere({ dashboard }: { dashboard: Dashboard }) {
   const { openQuickAdd } = useQuickAdd()
   const [uploading, setUploading] = useState(false)
   return (
@@ -38,7 +38,7 @@ export function StartHere({ dashboard: d }: { dashboard: Dashboard }) {
       >
         {messages.overview_start_connect()}
       </Link>
-      <StatementDialog open={uploading} dashboard={d} onClose={() => setUploading(false)} />
+      <StatementDialog open={uploading} dashboard={dashboard} onClose={() => setUploading(false)} />
     </section>
   )
 }

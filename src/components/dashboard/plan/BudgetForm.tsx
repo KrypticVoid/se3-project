@@ -32,12 +32,12 @@ export type BudgetFormProps = {
   onEditOther?: (budget: Budget) => void
 }
 
-export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, onEditOther }: BudgetFormProps) {
+export function BudgetForm({ initial, dashboard, onClose, onSave, onDelete, onEditOther }: BudgetFormProps) {
   const ids = useId()
   const today = todayIso()
   // A new budget starts on the first category that doesn't have a monthly one yet.
   const [category, setCategory] = useState<SpendingCategory | ''>(() =>
-    initial ? (initial.category ?? '') : (SPENDING_CATEGORIES.find((c) => !monthlyBudgetFor(d, c)) ?? ''),
+    initial ? (initial.category ?? '') : (SPENDING_CATEGORIES.find((candidate) => !monthlyBudgetFor(dashboard, candidate)) ?? ''),
   )
   const [name, setName] = useState(initial?.name ?? '')
   const [amount, setAmount] = useState(initial ? toRands(initial.limit) : '')
@@ -48,12 +48,12 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const suggestion = category ? d.budgets.suggestions[category] : undefined
+  const suggestion = category ? dashboard.budgets.suggestions[category] : undefined
   const remove = removerFor(initial, onDelete, onClose, setSaving, setFormError)
   // A second monthly budget for the same category would count its spending twice.
-  const existing = repeat === 'monthly' ? monthlyBudgetFor(d, category, initial?.id) : undefined
+  const existing = repeat === 'monthly' ? monthlyBudgetFor(dashboard, category, initial?.id) : undefined
   const bounds = budgetDateBounds(today)
-  const clear = (field: keyof BudgetErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e))
+  const clear = (field: keyof BudgetErrors) => setErrors((previous) => (previous[field] ? { ...previous, [field]: undefined } : previous))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -101,12 +101,12 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           id={`${ids}-category`}
           label={messages.plan_budget_category_label()}
           value={category}
-          onChange={(v) => {
-            setCategory(v)
-            setErrors((e) => ({ ...e, category: undefined }))
+          onChange={(next) => {
+            setCategory(next)
+            setErrors((previous) => ({ ...previous, category: undefined }))
           }}
           options={[
-            ...SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
+            ...SPENDING_CATEGORIES.map((item) => ({ value: item, label: CATEGORY_LABELS[item] })),
             { value: '', label: messages.plan_budget_category_none() },
           ]}
           describedBy={existing && category ? `${ids}-category-error` : undefined}
@@ -139,8 +139,8 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
-          onChange={(e) => {
-            setName(e.target.value)
+          onChange={(event) => {
+            setName(event.target.value)
             clear('name')
           }}
           error={errors.name}
@@ -182,7 +182,7 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
           <Segmented
             label={messages.plan_budget_repeat_label()}
             value={repeat}
-            onChange={(v) => setRepeat(v)}
+            onChange={(next) => setRepeat(next)}
             options={[
               { value: 'monthly', label: messages.plan_budget_repeat_monthly() },
               { value: 'dates', label: messages.plan_budget_repeat_dates() },
@@ -200,8 +200,8 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
               value={from}
               min={initial?.period.kind === 'dates' && initial.period.from < bounds.earliest ? initial.period.from : bounds.earliest}
               max={bounds.latest}
-              onChange={(e) => {
-                setFrom(e.target.value)
+              onChange={(event) => {
+                setFrom(event.target.value)
                 clear('from')
               }}
               error={errors.from}
@@ -215,8 +215,8 @@ export function BudgetForm({ initial, dashboard: d, onClose, onSave, onDelete, o
               value={to}
               min={from || bounds.earliest}
               max={initial?.period.kind === 'dates' && initial.period.to > bounds.latest ? initial.period.to : bounds.latest}
-              onChange={(e) => {
-                setTo(e.target.value)
+              onChange={(event) => {
+                setTo(event.target.value)
                 clear('to')
               }}
               error={errors.to}

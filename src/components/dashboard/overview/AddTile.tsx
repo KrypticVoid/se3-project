@@ -35,15 +35,15 @@ export function AddTile({ className = '' }: { className?: string }) {
         </span>
       </button>
       <div className="grid grid-cols-2 gap-2">
-        {QUICK_ADD_KINDS.map((k) => (
+        {QUICK_ADD_KINDS.map((kind) => (
           <button
-            key={k.id}
+            key={kind.id}
             type="button"
-            onClick={() => openQuickAdd({ kind: k.id })}
+            onClick={() => openQuickAdd({ kind: kind.id })}
             className="btn btn-secondary min-h-9 justify-start gap-2 px-3 text-sm lg:short:min-h-8"
           >
-            <Icon name={k.icon} className="size-4 text-foreground-muted" />
-            {k.label}
+            <Icon name={kind.icon} className="size-4 text-foreground-muted" />
+            {kind.label}
           </button>
         ))}
       </div>

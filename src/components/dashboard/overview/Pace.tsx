@@ -47,19 +47,19 @@ const keyed = (slot: Slot | undefined, text: string) => (
 )
 
 /** How the money added up (or where a balance stood); the heading itself picks the lines. */
-export function Pace({ dashboard: d, className = '' }: PaneProps) {
+export function Pace({ dashboard, className = '' }: PaneProps) {
   const [asTable, setAsTable] = useState(false)
-  const { ids, slots, choose } = useChartLines(d)
-  const names = { current: LINE_NAMES[d.period].current(), previous: LINE_NAMES[d.period].previous() }
-  const chosen = ids.flatMap((id) => d.series.lines[id] ?? [])
+  const { ids, slots, choose } = useChartLines(dashboard)
+  const names = { current: LINE_NAMES[dashboard.period].current(), previous: LINE_NAMES[dashboard.period].previous() }
+  const chosen = ids.flatMap((id) => dashboard.series.lines[id] ?? [])
   const kind = kindOf(ids[0] ?? 'spent')
   const single = chosen.length === 1 ? chosen[0] : undefined
-  const previous = kind === 'total' && single?.previous?.some((v) => v !== null) ? single.previous : null
-  const tracking = chosen.some((line) => line.values.some((v) => v !== null))
+  const previous = kind === 'total' && single?.previous?.some((value) => value !== null) ? single.previous : null
+  const tracking = chosen.some((line) => line.values.some((value) => value !== null))
   const since = chosen.flatMap((line) => line.since ?? []).sort()[0]
   const allSpending = ids.length === 1 && ids[0] === 'spent'
 
-  const range = d.window.label
+  const range = dashboard.window.label
   const comparison = names.previous.toLowerCase()
   const label =
     kind === 'balance'
@@ -88,7 +88,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
     }
   })
 
-  const move = single && kind === 'balance' ? balanceMove(single, d) : null
+  const move = single && kind === 'balance' ? balanceMove(single, dashboard) : null
   const legend: LegendItem[] = !tracking
     ? []
     : single
@@ -104,7 +104,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
   // Phones show the legend only with lines to tell apart, or a balance's change to tell.
   const phoneLegend = legend.length > 1 || Boolean(move)
 
-  const rows = d.series.buckets.map((_, i) => i).filter((i) => chosen.some((line) => line.values[i] !== null))
+  const rows = dashboard.series.buckets.map((_, i) => i).filter((i) => chosen.some((line) => line.values[i] !== null))
   const whole = (value: number | null | undefined) => (value === null || value === undefined ? '–' : formatMoneyWhole(value))
   const columns: PaceColumn[] =
     single && kind === 'total'
@@ -134,12 +134,12 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
               },
             },
           ]
-        : chosen.map((line, k) => ({
+        : chosen.map((line, index) => ({
             key: line.id,
             header: keyed(slots[line.id], lineMeta(line.id).short),
             cell: (i: number) => whole(line.values[i]),
-            strong: k === 0,
-            edge: k === chosen.length - 1,
+            strong: index === 0,
+            edge: index === chosen.length - 1,
           }))
 
   return (
@@ -152,7 +152,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
             message={kind === 'total' ? messages.overview_pace_heading_total : messages.overview_pace_heading_balance}
             markup={{
               words: ({ children }) => <span className="shrink-0">{children}</span>,
-              picker: () => <LinePicker dashboard={d} value={ids} slots={slots} onChange={choose} />,
+              picker: () => <LinePicker dashboard={dashboard} value={ids} slots={slots} onChange={choose} />,
             }}
           />
         </h2>
@@ -162,7 +162,7 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
             type="button"
             className="btn btn-ghost min-h-8 shrink-0 px-2 text-xs whitespace-nowrap"
             aria-pressed={asTable}
-            onClick={() => setAsTable((v) => !v)}
+            onClick={() => setAsTable((wasTable) => !wasTable)}
           >
             <Icon name={asTable ? 'chart' : 'table'} className="size-4" />
             {asTable ? messages.overview_pace_view_chart() : messages.overview_pace_view_table()}
@@ -179,8 +179,8 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
         </div>
       ) : asTable ? (
         <PaceTable
-          buckets={d.series.buckets}
-          granularity={d.series.granularity}
+          buckets={dashboard.series.buckets}
+          granularity={dashboard.series.granularity}
           columns={columns}
           rows={rows}
           caption={allSpending ? messages.overview_pace_label_spending({ range }) : label}
@@ -190,8 +190,8 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
         <>
           <div className={`mt-2 w-full ${CHART_HEIGHT}`}>
             <PaceLine
-              buckets={d.series.buckets}
-              granularity={d.series.granularity}
+              buckets={dashboard.series.buckets}
+              granularity={dashboard.series.granularity}
               kind={kind}
               lines={plotLines}
               comparison={previous ? { name: names.previous, values: previous } : null}

@@ -11,10 +11,10 @@ import { ROOMY } from './roomy'
 // tap-row: a full 44px tall target on touch screens.
 const CARD_LINK = 'tap-row inline-flex min-h-9 items-center gap-1 rounded-control px-2 -mx-2 text-sm font-medium text-accent-text hover:bg-accent-bg'
 
-export function Goals({ dashboard: d, className = '' }: PaneProps) {
+export function Goals({ dashboard, className = '' }: PaneProps) {
   // One running late comes first, as on Budgets & goals, so it's never the one left off.
-  const late = (g: (typeof d.goals)[number]) => (goalWords(g, d.asOf).tone === 'warn' ? 0 : 1)
-  const open = d.goals.filter((g) => g.remaining > 0).sort((a, b) => late(a) - late(b))
+  const late = (goal: (typeof dashboard.goals)[number]) => (goalWords(goal, dashboard.asOf).tone === 'warn' ? 0 : 1)
+  const open = dashboard.goals.filter((goal) => goal.remaining > 0).sort((a, b) => late(a) - late(b))
   const shown = open.slice(0, useMediaQuery(ROOMY) ? 4 : 3)
 
   return (
@@ -40,7 +40,7 @@ export function Goals({ dashboard: d, className = '' }: PaneProps) {
       ) : (
         <ul className="mt-1 flex flex-col">
           {shown.map((row) => {
-            const words = goalWords(row, d.asOf)
+            const words = goalWords(row, dashboard.asOf)
             return (
               <li key={row.goal.id}>
                 <Link

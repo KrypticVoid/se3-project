@@ -5,6 +5,21 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+// Text in JSX, in the attributes that carry words, and in literals rendered as children.
+const COPY_MESSAGE = 'Words go in messages/en.json; render them with m.key() (CONTRIBUTING.md, "Writing copy").'
+const COPY_ATTRIBUTE = 'JSXAttribute[name.name=/^(aria-label|aria-description|aria-valuetext|aria-roledescription|alt|title|placeholder|label|hint|description|intro|heading|cancelLabel|confirmLabel)$/]'
+const INLINE_COPY = [
+  'JSXText[value=/[A-Za-z]/]',
+  `${COPY_ATTRIBUTE} > Literal[value=/[A-Za-z]/]`,
+  ...[`${COPY_ATTRIBUTE} > JSXExpressionContainer`, ':matches(JSXElement, JSXFragment) > JSXExpressionContainer'].flatMap((at) => [
+    `${at} > Literal[value=/[A-Za-z]/]`,
+    `${at} > ConditionalExpression > Literal.consequent[value=/[A-Za-z]/]`,
+    `${at} > ConditionalExpression > Literal.alternate[value=/[A-Za-z]/]`,
+    `${at} > LogicalExpression > Literal.right[value=/[A-Za-z]/]`,
+    `${at} > TemplateLiteral > TemplateElement[value.raw=/[A-Za-z]/]`,
+  ]),
+].map((selector) => ({ selector, message: COPY_MESSAGE }))
+
 export default tseslint.config(
   // floorplan/ is a separate tool; .claude/ holds Claude Code's files; src/paraglide is compiled from messages/.
   { ignores: ['.output/**', '.nitro/**', '.tanstack/**', '.claude/**', 'floorplan/**', 'node_modules/**', 'public/**', 'src/routeTree.gen.ts', 'src/paraglide/**'] },
@@ -35,6 +50,12 @@ export default tseslint.config(
       // Rows with a Switch are labels around it, so the whole row toggles it.
       'jsx-a11y/label-has-associated-control': ['error', { controlComponents: ['Switch'], depth: 3 }],
     },
+  },
+  {
+    // Words a person sees live in messages/en.json (CONTRIBUTING.md, "Writing copy"), not inline in JSX.
+    files: ['src/**/*.tsx'],
+    ignores: ['**/*.test.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...INLINE_COPY] },
   },
   {
     // Bodies go through readBody or readBodyBytes (body.server.ts), which stop at a size limit; these don't.

@@ -1,5 +1,5 @@
 import { useCallback, useRef, type ChangeEvent, type ClipboardEvent, type InputHTMLAttributes, type KeyboardEvent, type Ref } from 'react'
-import { MAX_AMOUNT_CENTS, parseMoneyInput, sanitizeMoneyEdit, tidyMoneyInput } from '~/lib/money'
+import { CURRENCY_SIGN, MAX_AMOUNT_CENTS, parseMoneyInput, sanitizeMoneyEdit, tidyMoneyInput } from '~/lib/money'
 
 /** 'edited' when the person changed the text; 'tidied' when leaving the field only regrouped it. */
 export type MoneyChange = 'edited' | 'tidied'
@@ -121,7 +121,7 @@ export function MoneyInput({
         aria-hidden="true"
         className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-foreground-muted ${look.prefix}`}
       >
-        R
+        {CURRENCY_SIGN}
       </span>
       <input
         {...rest}

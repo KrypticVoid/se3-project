@@ -23,6 +23,9 @@ const compactFmt = new Intl.NumberFormat(LOCALE, {
 const percentFmt = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 })
 const countFmt = new Intl.NumberFormat(LOCALE)
 
+/** The currency's sign as the locale writes it: R. */
+export const CURRENCY_SIGN = exactFmt.formatToParts(0).find((part) => part.type === 'currency')?.value ?? CURRENCY
+
 /* --------------------------------------------------------------- rounding */
 
 /** Clears binary noise (1234.4999999999998 is really 1234.5) before rounding. */

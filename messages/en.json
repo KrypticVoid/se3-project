@@ -512,6 +512,262 @@
   ],
   "period_previous_same_days": "the same days last month",
   "period_this_month": "This month",
+  "plan_budget_amounts": "{spent} of {limit} spent.",
+  "plan_budget_hero_to_spend": "{amount} to spend",
+  "plan_budget_left": "{amount} left",
+  "plan_budget_line_afresh": "It starts afresh on {date}.",
+  "plan_budget_line_ended": "It ended on {date}.",
+  "plan_budget_line_heading_over": "At this pace, about {amount} by {date}.",
+  "plan_budget_line_paid": "{amount} in regular payments went through, and nothing else so far.",
+  "plan_budget_line_per_day": [
+    {
+      "declarations": ["input amount", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About {amount} a day for {count} day.",
+        "countPlural=other": "About {amount} a day for {count} days."
+      }
+    }
+  ],
+  "plan_budget_line_runs_until": "It runs until {date}.",
+  "plan_budget_line_today_last": "Today is its last day.",
+  "plan_budget_line_today_last_day": "That’s for today, its last day.",
+  "plan_budget_line_today_month_end": "That’s for today, the last day of {month}.",
+  "plan_budget_line_untouched": [
+    {
+      "declarations": ["input amount", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Nothing spent yet: about {amount} a day for {count} day.",
+        "countPlural=other": "Nothing spent yet: about {amount} a day for {count} days."
+      }
+    }
+  ],
+  "plan_budget_line_untouched_last_day": "Nothing spent yet, and today is its last day.",
+  "plan_budget_line_untouched_month_end": "Nothing spent yet, and today is the last day of {month}.",
+  "plan_budget_line_upcoming": [
+    {
+      "declarations": ["input count", "input date", "input amount", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day from {date}, about {amount} a day.",
+        "countPlural=other": "{count} days from {date}, about {amount} a day."
+      }
+    }
+  ],
+  "plan_budget_line_upcoming_one_day": "For one day, {date}.",
+  "plan_budget_on_budget": "Right on budget",
+  "plan_budget_over": "{amount} over",
+  "plan_budget_paid_for_month": "Paid for the month",
+  "plan_budget_period_dates": "{from} – {to}",
+  "plan_budget_period_dates_days_left": [
+    {
+      "declarations": ["input from", "input to", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{from} – {to}, {count} day left",
+        "countPlural=other": "{from} – {to}, {count} days left"
+      }
+    }
+  ],
+  "plan_budget_period_dates_last_day": "{from} – {to}, last day",
+  "plan_budget_period_month_days_left": [
+    {
+      "declarations": ["input month", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{month}, {count} day left",
+        "countPlural=other": "{month}, {count} days left"
+      }
+    }
+  ],
+  "plan_budget_period_month_last_day": "{month}, last day",
+  "plan_budget_places": "Mostly at {names}",
+  "plan_budget_under": "{amount} under",
+  "plan_budget_word_heading_over": "Heading over",
+  "plan_budget_word_starts": "Starts {date}",
+  "plan_budget_word_tight": "Tight",
+  "plan_budget_word_untouched": "Untouched",
+  "plan_budgets_group_dated": "Trips and one-offs",
+  "plan_budgets_group_look": "Needs a look",
+  "plan_budgets_group_track": "On track",
+  "plan_budgets_note_heading_over": "{names} could go over at this pace.",
+  "plan_budgets_note_many_over": "{names} are over.",
+  "plan_budgets_note_one_over": "{name} is {amount} over.",
+  "plan_budgets_note_unbudgeted": "{amount} of {month}’s spending has no budget.",
+  "plan_budgets_verdict_empty": "Set a budget now, or wait until a few weeks of spending are in and ORORA will suggest some.",
+  "plan_budgets_verdict_left": [
+    {
+      "declarations": ["input amount", "input perDay", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{amount} left across your budgets, about {perDay} a day for {count} day.",
+        "countPlural=other": "{amount} left across your budgets, about {perDay} a day for {count} days."
+      }
+    }
+  ],
+  "plan_budgets_verdict_left_today": "{amount} left across your budgets for today, the last day of {month}.",
+  "plan_budgets_verdict_none_running": "No budget is running right now.",
+  "plan_budgets_verdict_none_set": "None of {month}’s {amount} has a budget yet.",
+  "plan_budgets_verdict_nothing_spent": "Nothing spent in {month} yet, and no budgets set.",
+  "plan_budgets_verdict_on_track": "Every budget is on track.",
+  "plan_budgets_verdict_others_close": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{names} is getting close.",
+        "countPlural=other": "{names} are getting close."
+      }
+    }
+  ],
+  "plan_budgets_verdict_others_over": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{names} is over.",
+        "countPlural=other": "{names} are over."
+      }
+    }
+  ],
+  "plan_budgets_verdict_over": "{amount} over across your budgets.",
+  "plan_budgets_verdict_over_most": "{amount} over across your budgets. {first} and {second} went over the most.",
+  "plan_budgets_verdict_over_one": "{amount} over across your budgets. {name} went over.",
+  "plan_budgets_verdict_over_two": "{amount} over across your budgets. {first} and {second} went over.",
+  "plan_goal_amounts_paid_off": "{amount} of {target} paid off.",
+  "plan_goal_amounts_saved": "{amount} of {target} saved.",
+  "plan_goal_hero_owed": "{amount} still owed",
+  "plan_goal_hero_paid_off": "Paid off",
+  "plan_goal_hero_saved": "{amount} saved",
+  "plan_goal_hero_to_go": "{amount} to go",
+  "plan_goal_line_around_debt": "About {pace} a month lately, paid off around {date}.",
+  "plan_goal_line_around_save": "About {pace} a month lately, ready around {date}.",
+  "plan_goal_line_debt_grew": "It has grown lately.",
+  "plan_goal_line_debt_idle": "No payments lately.",
+  "plan_goal_line_done": "All done.",
+  "plan_goal_line_early_debt": [
+    {
+      "declarations": ["input pace", "input date", "input count", "input due", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About {pace} a month lately, paid off around {date}, {count} month before {due}.",
+        "countPlural=other": "About {pace} a month lately, paid off around {date}, {count} months before {due}."
+      }
+    }
+  ],
+  "plan_goal_line_early_save": [
+    {
+      "declarations": ["input pace", "input date", "input count", "input due", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "About {pace} a month lately, ready around {date}, {count} month before {due}.",
+        "countPlural=other": "About {pace} a month lately, ready around {date}, {count} months before {due}."
+      }
+    }
+  ],
+  "plan_goal_line_just_started": "ORORA can say when you’ll get there after a couple of weeks of progress.",
+  "plan_goal_line_needs": "Making {date} takes about {amount} a month.",
+  "plan_goal_line_on_time_debt": "About {pace} a month lately, paid off around {date}, right on time.",
+  "plan_goal_line_on_time_save": "About {pace} a month lately, ready around {date}, right on time.",
+  "plan_goal_line_paid_off_on": "Paid off on {date}.",
+  "plan_goal_line_reached_on": "Reached on {date}.",
+  "plan_goal_line_save_fell": "More came out than went in lately.",
+  "plan_goal_line_save_idle": "Nothing added lately.",
+  "plan_goal_line_was_due": "It was due {date}.",
+  "plan_goal_line_years_away": "About {pace} a month lately: more than ten years away at this pace.",
+  "plan_goal_word_around": "Around {date}",
+  "plan_goal_word_early": "Early",
+  "plan_goal_word_just_started": "Just started",
+  "plan_goal_word_late": "Late at this pace",
+  "plan_goal_word_not_moving": "Not moving yet",
+  "plan_goal_word_on_time": "On time",
+  "plan_goal_word_paid_off": "Paid off",
+  "plan_goal_word_past_due": "Past its date",
+  "plan_goal_word_reached": "Reached",
+  "plan_goal_word_years_away": "Years away",
+  "plan_goals_group_paying": "Paying off",
+  "plan_goals_group_saving": "Saving up",
+  "plan_goals_note_early": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{names} is ahead of its date.",
+        "countPlural=other": "{names} are ahead of their dates."
+      }
+    }
+  ],
+  "plan_goals_note_late": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{names} is running late at this pace.",
+        "countPlural=other": "{names} are running late at this pace."
+      }
+    }
+  ],
+  "plan_goals_verdict_all_reached": "Every goal is reached. Time to set the next one?",
+  "plan_goals_verdict_both": "{toSave} still to save for {saveName}, and {owed} still owed on {debtName}.",
+  "plan_goals_verdict_both_counts": [
+    {
+      "declarations": ["input toSave", "input goals", "input owed", "input debts", "local goalsPlural = goals: plural", "local debtsPlural = debts: plural"],
+      "selectors": ["goalsPlural", "debtsPlural"],
+      "match": {
+        "goalsPlural=one, debtsPlural=one": "{toSave} still to save across {goals} goal, and {owed} still owed across {debts} debt.",
+        "goalsPlural=one, debtsPlural=other": "{toSave} still to save across {goals} goal, and {owed} still owed across {debts} debts.",
+        "goalsPlural=other, debtsPlural=one": "{toSave} still to save across {goals} goals, and {owed} still owed across {debts} debt.",
+        "goalsPlural=other, debtsPlural=other": "{toSave} still to save across {goals} goals, and {owed} still owed across {debts} debts."
+      }
+    }
+  ],
+  "plan_goals_verdict_both_debts": [
+    {
+      "declarations": ["input toSave", "input saveName", "input owed", "input debts", "local debtsPlural = debts: plural"],
+      "selectors": ["debtsPlural"],
+      "match": {
+        "debtsPlural=one": "{toSave} still to save for {saveName}, and {owed} still owed across {debts} debt.",
+        "debtsPlural=other": "{toSave} still to save for {saveName}, and {owed} still owed across {debts} debts."
+      }
+    }
+  ],
+  "plan_goals_verdict_both_goals": [
+    {
+      "declarations": ["input toSave", "input goals", "input owed", "input debtName", "local goalsPlural = goals: plural"],
+      "selectors": ["goalsPlural"],
+      "match": {
+        "goalsPlural=one": "{toSave} still to save across {goals} goal, and {owed} still owed on {debtName}.",
+        "goalsPlural=other": "{toSave} still to save across {goals} goals, and {owed} still owed on {debtName}."
+      }
+    }
+  ],
+  "plan_goals_verdict_empty": "Save up for something, or track a debt as you pay it off.",
+  "plan_goals_verdict_owe_many": [
+    {
+      "declarations": ["input amount", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{amount} still owed across {count} debt.",
+        "countPlural=other": "{amount} still owed across {count} debts."
+      }
+    }
+  ],
+  "plan_goals_verdict_owe_one": "{amount} still owed on {name}.",
+  "plan_goals_verdict_save_many": [
+    {
+      "declarations": ["input amount", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{amount} still to save across {count} goal.",
+        "countPlural=other": "{amount} still to save across {count} goals."
+      }
+    }
+  ],
+  "plan_goals_verdict_save_one": "{amount} still to save for {name}.",
+  "plan_group_finished": "Finished",
+  "plan_list_more": "{first}, {second} and {count} more",
+  "plan_list_two": "{first} and {second}",
   "recovery_code_explain": "Your data is locked with your password, and nobody at ORORA can unlock it or reset it for you. If you forget your password, this code is the only way back in.",
   "recovery_code_file_account": "Account: {email}",
   "recovery_code_file_code": "Code:    {code}",

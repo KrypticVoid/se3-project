@@ -3,6 +3,7 @@ import { Dialog } from '~/components/ui/Dialog'
 import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { Icon } from '~/components/ui/Icon'
+import { m } from '~/paraglide/messages.js'
 
 /** The search box, with the filters beside it on large screens and behind one button on phones. */
 export function Filters({
@@ -24,13 +25,13 @@ export function Filters({
       <div className="flex flex-wrap items-center gap-2">
         {/* A set width (not "whatever's left"), so nothing after it moves when filters change. */}
         <label className="relative min-w-48 flex-1 lg:w-48 lg:flex-none xl:w-72">
-          <span className="sr-only">Search transactions</span>
+          <span className="sr-only">{m.transactions_search_label()}</span>
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-muted" />
           <input
             type="search"
             className="field-input min-h-10 py-2 pr-9 pl-9"
-            placeholder="Search"
-            title="Search by merchant, category, note or amount"
+            placeholder={m.transactions_search_placeholder()}
+            title={m.transactions_search_title()}
             // The address keeps 80 characters of it (validateSearch); a longer search would be dropped.
             maxLength={80}
             value={query}
@@ -41,7 +42,7 @@ export function Filters({
               type="button"
               onClick={() => onQuery('')}
               className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-foreground-muted hover:bg-surface hover:text-ink"
-              aria-label="Clear search"
+              aria-label={m.transactions_search_clear()}
             >
               <Icon name="close" className="size-4" />
             </button>
@@ -56,7 +57,7 @@ export function Filters({
           className="btn btn-secondary min-h-10 w-30 justify-center px-3 text-sm lg:hidden"
         >
           <Icon name="filter" className="size-4" />
-          Filters
+          {m.transactions_filters_button()}
           {activeCount > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4 text-on-accent">{activeCount}</span>}
         </button>
         {/* Always laid out on large screens but invisible until needed, so it never pushes anything. */}
@@ -68,21 +69,21 @@ export function Filters({
           tabIndex={activeCount === 0 ? -1 : undefined}
           className={`btn btn-ghost hidden min-h-10 px-3 text-sm lg:inline-flex ${activeCount === 0 ? 'lg:invisible' : ''}`}
         >
-          Clear
+          {m.transactions_filters_clear_button()}
         </button>
       </div>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Filter transactions">
+      <Dialog open={open} onClose={() => setOpen(false)} title={m.transactions_filters_dialog_title()}>
         <DialogBody>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{controls}</div>
         </DialogBody>
         <DialogFooter>
           {activeCount > 0 && (
             <button type="button" onClick={onClear} className="btn btn-ghost mr-auto px-3 text-sm">
-              Clear all
+              {m.transactions_filters_clear_all_button()}
             </button>
           )}
           <button type="button" onClick={() => setOpen(false)} className="btn btn-primary px-5 text-sm">
-            Show results
+            {m.transactions_filters_show_results_button()}
           </button>
         </DialogFooter>
       </Dialog>

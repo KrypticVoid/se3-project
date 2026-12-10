@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatCount } from '~/lib/money'
+import { m } from '~/paraglide/messages.js'
 
 /** Announces the number of results once typing settles, not on every keystroke. */
 export function ResultCount({ count }: { count: number }) {
@@ -10,7 +11,7 @@ export function ResultCount({ count }: { count: number }) {
   }, [count])
   return (
     <p className="sr-only" aria-live="polite">
-      {formatCount(announced)} {announced === 1 ? 'transaction' : 'transactions'} found
+      {m.transactions_result_count({ count: announced, shown: formatCount(announced) })}
     </p>
   )
 }

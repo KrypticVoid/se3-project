@@ -9,7 +9,7 @@ export function TransactionList({ rows, onOpen }: { rows: DashboardTransaction[]
   return (
     <ul className="divide-y divide-border-light">
       {rows.map((t) => {
-        const marker = SOURCE_MARKERS[sourceOf(t)]
+        const marker = SOURCE_MARKERS[sourceOf(t)]?.()
         return (
           <li key={t.id}>
             <button

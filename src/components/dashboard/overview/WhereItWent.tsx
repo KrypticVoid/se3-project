@@ -6,6 +6,7 @@ import { useMediaQuery } from '~/hooks/useMediaQuery'
 import { formatWeekday } from '~/lib/dates'
 import { formatMoneyWhole } from '~/lib/money'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
+import { m } from '~/paraglide/messages.js'
 import { foldParts, type Part } from './fold-parts'
 import { PaneHeading } from './PaneHeading'
 import type { PaneProps } from './pane-props'
@@ -17,7 +18,7 @@ type BreakdownTab = 'categories' | 'merchants' | 'recurring'
 export function WhereItWent({ dashboard: d, period, className = '', compact = false }: PaneProps & { compact?: boolean }) {
   const [tab, setTab] = useState<BreakdownTab>('categories')
   const named = useMediaQuery(ROOMY) ? 7 : 5
-  const merchantsTotal = d.merchants.reduce((sum, m) => sum + m.spent, 0)
+  const merchantsTotal = d.merchants.reduce((sum, row) => sum + row.spent, 0)
   const recurringTotal = d.recurring.payments.reduce((sum, p) => sum + p.amount, 0)
 
   const parts: Record<BreakdownTab, Part[]> = {
@@ -27,7 +28,7 @@ export function WhereItWent({ dashboard: d, period, className = '', compact = fa
       named,
     ),
     merchants: foldParts(
-      d.merchants.map((m) => ({ key: m.merchant, name: m.merchant, amount: m.spent })),
+      d.merchants.map((row) => ({ key: row.merchant, name: row.merchant, amount: row.spent })),
       merchantsTotal,
       named,
     ),
@@ -37,19 +38,19 @@ export function WhereItWent({ dashboard: d, period, className = '', compact = fa
       named,
       (p) => {
         const payment = d.recurring.payments.find((x) => x.merchant === p.key)
-        return payment ? `next ${formatWeekday(payment.nextDate)}` : ''
+        return payment ? m.overview_where_next_payment({ day: formatWeekday(payment.nextDate) }) : ''
       },
     ),
   }
   const empty = {
-    categories: 'No spending in this period yet.',
-    merchants: 'No purchases in this period.',
-    recurring: 'No regular debit orders or subscriptions found yet.',
+    categories: m.overview_where_empty_categories(),
+    merchants: m.overview_where_empty_merchants(),
+    recurring: m.overview_where_empty_recurring(),
   }[tab]
   const label = {
-    categories: 'Spending by category',
-    merchants: 'Day-to-day spending by merchant',
-    recurring: `Recurring payments, ${formatMoneyWhole(d.recurring.monthlyTotal)} a month`,
+    categories: m.overview_where_bar_categories(),
+    merchants: m.overview_where_bar_merchants(),
+    recurring: m.overview_where_bar_recurring({ amount: formatMoneyWhole(d.recurring.monthlyTotal) }),
   }[tab]
 
   return (
@@ -61,24 +62,24 @@ export function WhereItWent({ dashboard: d, period, className = '', compact = fa
           <TabList
             variant="pill"
             idPrefix="breakdown"
-            label="Breakdown"
+            label={m.overview_where_tabs_label()}
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: 'categories', label: 'Categories' },
-              { id: 'merchants', label: 'Merchants' },
-              { id: 'recurring', label: 'Recurring' },
+              { id: 'categories', label: m.overview_where_tab_categories() },
+              { id: 'merchants', label: m.overview_where_tab_merchants() },
+              { id: 'recurring', label: m.overview_where_tab_recurring() },
             ]}
           />
         }
       >
-        Where it went
+        {m.overview_where_title()}
       </PaneHeading>
 
       <div {...tabPanel('breakdown', tab)} className="mt-3 lg:short:mt-2">
         {parts[tab].length === 0 ? (
           tab === 'categories' ? (
-            <EmptyState illustration="receipt" title="No spending yet" />
+            <EmptyState illustration="receipt" title={m.overview_where_empty_title()} />
           ) : (
             <p className="py-2 text-sm text-foreground-secondary">{empty}</p>
           )

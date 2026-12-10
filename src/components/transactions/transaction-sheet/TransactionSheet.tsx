@@ -1,7 +1,7 @@
 import { Dialog } from '~/components/ui/Dialog'
 import { formatDayYear } from '~/lib/dates'
 import type { DashboardTransaction } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { SheetContent } from './SheetContent'
 
 /** One transaction as one story; a phone shows it as a sheet from the bottom of the screen. */
@@ -19,7 +19,7 @@ export function TransactionSheet({
     <Dialog
       open={transaction !== null}
       onClose={onClose}
-      title={transaction?.merchant ?? m.transactions_sheet_title_fallback()}
+      title={transaction?.merchant ?? messages.transactions_sheet_title_fallback()}
       description={transaction ? formatDayYear(transaction.date) : undefined}
     >
       {transaction && <SheetContent key={transaction.id} t={transaction} onClose={onClose} onRemoved={onRemoved} />}

@@ -1,8 +1,8 @@
 import { formatCount, formatMoney } from '~/lib/money'
 import type { Account, HiddenTransaction } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
-const KIND_LABELS = { cheque: m.banking_account_kind_cheque_short, credit: m.banking_account_kind_credit, savings: m.banking_account_kind_savings }
+const KIND_LABELS = { cheque: messages.banking_account_kind_cheque_short, credit: messages.banking_account_kind_credit, savings: messages.banking_account_kind_savings }
 
 export function AccountList({
   accounts,
@@ -37,14 +37,14 @@ export function AccountList({
             </div>
             {removed.length > 0 && (
               <p className="text-xs text-foreground-muted">
-                {m.banking_account_removed_count({ count: formatCount(removed.length) })} ·{' '}
+                {messages.banking_account_removed_count({ count: formatCount(removed.length) })} ·{' '}
                 <button
                   type="button"
                   onClick={() => void onBringBack(removed.map((h) => h.id))}
                   className="inline-action text-accent-text underline-offset-2 hover:underline"
-                  aria-label={m.banking_bring_back_label({ count: removed.length, shown: formatCount(removed.length), account: a.name })}
+                  aria-label={messages.banking_bring_back_label({ count: removed.length, shown: formatCount(removed.length), account: a.name })}
                 >
-                  {m.banking_bring_back_button()}
+                  {messages.banking_bring_back_button()}
                 </button>
               </p>
             )}

@@ -6,7 +6,7 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { useToast } from '~/hooks/useToast'
 import { profileUpdateSchema, type User } from '~/lib/auth'
 import { updateProfile } from '~/lib/auth-client'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export function EditProfileForm({ user, onDone }: { user: User; onDone: () => void }) {
   const { notify } = useToast()
@@ -15,17 +15,17 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
     if (values.name === user.name && values.email.toLowerCase() === user.email.toLowerCase()) return onDone()
     await updateProfile(values)
     onDone()
-    notify({ message: m.profile_edit_saved() })
+    notify({ message: messages.profile_edit_saved() })
   })
   return (
     <form {...formProps} className="flex min-h-0 flex-1 flex-col">
       <DialogBody>
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
-          <legend className="sr-only">{m.profile_edit_legend()}</legend>
+          <legend className="sr-only">{messages.profile_edit_legend()}</legend>
           <FormAlert message={formError} />
           <Field
             id="name"
-            label={m.profile_edit_name_label()}
+            label={messages.profile_edit_name_label()}
             autoComplete="name"
             defaultValue={user.name}
             maxLength={80}
@@ -35,7 +35,7 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
           />
           <Field
             id="email"
-            label={m.auth_email_label()}
+            label={messages.auth_email_label()}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -44,17 +44,17 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
             defaultValue={user.email}
             maxLength={254}
             required
-            hint={m.profile_edit_email_hint()}
+            hint={messages.profile_edit_email_hint()}
             error={errorFor('email')}
           />
         </fieldset>
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={onDone} className="btn btn-ghost px-4">
-          {m.common_cancel()}
+          {messages.common_cancel()}
         </button>
         <button type="submit" disabled={pending} className="btn btn-primary px-5">
-          {pending ? m.common_saving() : m.common_save()}
+          {pending ? messages.common_saving() : messages.common_save()}
         </button>
       </DialogFooter>
     </form>

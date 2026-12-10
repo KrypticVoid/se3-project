@@ -6,7 +6,7 @@ import { isOrora, type Connection } from '~/lib/banking/schema'
 import { formatDayYear, formatRelativeTime } from '~/lib/dates'
 import { errorText } from '~/lib/error-text'
 import type { Goal, HiddenTransaction } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { AccountList } from './AccountList'
 import { ConfirmRemoveBank } from './ConfirmRemoveBank'
 import { StatusNote } from './StatusNote'
@@ -61,11 +61,11 @@ export function ConnectionItem({
   }
 
   const status = unfinished
-    ? { tone: 'neutral' as const, label: m.banking_connection_status_unfinished() }
+    ? { tone: 'neutral' as const, label: messages.banking_connection_status_unfinished() }
     : c.status === 'expired'
-      ? { tone: 'bad' as const, label: m.banking_connection_status_expired() }
+      ? { tone: 'bad' as const, label: messages.banking_connection_status_expired() }
       : !own && daysLeft <= 14
-        ? { tone: 'warn' as const, label: m.banking_connection_status_renew({ days: daysLeft }) }
+        ? { tone: 'warn' as const, label: messages.banking_connection_status_renew({ days: daysLeft }) }
         : null
 
   return (
@@ -76,10 +76,10 @@ export function ConnectionItem({
           <p className="truncate font-medium text-ink">{c.institutionName}</p>
           <p className="truncate text-xs text-foreground-muted">
             {own
-              ? m.banking_connection_orora_detail()
+              ? messages.banking_connection_orora_detail()
               : c.lastSyncedAt
-                ? m.banking_connection_synced_detail({ when: formatRelativeTime(c.lastSyncedAt), until })
-                : m.banking_connection_unsynced_detail({ until })}
+                ? messages.banking_connection_synced_detail({ when: formatRelativeTime(c.lastSyncedAt), until })
+                : messages.banking_connection_unsynced_detail({ until })}
           </p>
         </div>
         {status && <StatusNote tone={status.tone} label={status.label} />}
@@ -103,22 +103,22 @@ export function ConnectionItem({
           <>
             {unfinished && (
               <button type="button" onClick={onResume} className="btn btn-secondary min-h-8 px-3 text-xs">
-                {m.banking_connection_finish()}
+                {messages.banking_connection_finish()}
               </button>
             )}
             {!own && !unfinished && status && status.tone !== 'neutral' && (
               <button type="button" disabled={busy} onClick={() => void act(onRenew)} className="btn btn-secondary min-h-8 px-3 text-xs">
                 <Icon name="refresh" className="size-3.5" />
-                {busy ? m.banking_connection_renewing() : m.banking_connection_renew()}
+                {busy ? messages.banking_connection_renewing() : messages.banking_connection_renew()}
               </button>
             )}
             {!unfinished && c.available.length > 1 && (
               <button type="button" onClick={onChoose} className="inline-action min-h-8 text-xs font-medium text-foreground-secondary hover:text-ink">
-                {m.banking_connection_choose_accounts()}
+                {messages.banking_connection_choose_accounts()}
               </button>
             )}
             <button ref={removeRef} type="button" onClick={() => setConfirming(true)} className="inline-action min-h-8 text-xs font-medium text-danger-text hover:underline">
-              {m.common_remove()}
+              {messages.common_remove()}
             </button>
           </>
         )}

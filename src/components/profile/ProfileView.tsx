@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import type { User } from '~/lib/auth'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { ProfileViewName } from './profile-views'
 import { ProfileViewBody } from './ProfileViewBody'
 
@@ -22,7 +22,7 @@ export function ProfileView({ view, user }: { view: ProfileViewName; user: User 
           className="btn btn-ghost min-h-11 gap-1 px-2 text-sm"
         >
           <Icon name="chevron-left" className="size-4" />
-          {m.profile_back_link()}
+          {messages.profile_back_link()}
         </Link>
       </div>
       <div key={view} className="animate-settle">

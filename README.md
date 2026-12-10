@@ -108,7 +108,8 @@ flowchart LR
 | `pnpm build` | Production build into `.output/` (client assets and a self-contained Node server) |
 | `pnpm start` | Runs the production build (reads `.env` if present) |
 | `pnpm check` | Typecheck, lint, unit tests and component tests: what CI runs before the build |
-| `pnpm typecheck` | `tsc --noEmit` (strict, `noUncheckedIndexedAccess`) |
+| `pnpm typecheck` | Compiles the messages, then `tsc --noEmit` (strict, `noUncheckedIndexedAccess`) |
+| `pnpm i18n` | Compiles `messages/` into typed message functions in `src/paraglide/` (dev and build do it themselves) |
 | `pnpm lint` | ESLint with TypeScript, React Hooks and jsx-a11y rules, no warnings allowed |
 | `pnpm test` | Unit tests for logic and server handlers (`node:test`) |
 | `pnpm test:components` | Component tests (Vitest, jsdom, Testing Library) |
@@ -169,6 +170,8 @@ src/
     spending/dashboard/   the dashboard's parts: series, chart lines, budgets, goals, notes
   server/           server-only code: auth, backup, AI, flags, rate limits, store
   mocks/            the mock bank, answered inside the page
+messages/           every word the app shows, one file per language (ADR 0007)
+project.inlang/     the message settings: languages, file format, compiler options
 e2e/                Playwright journeys and accessibility scans
 docs/adr/           architecture decision records
 scripts/            the node:test loader and the illustration builder
@@ -177,13 +180,13 @@ scripts/            the node:test loader and the illustration builder
 ## Further reading
 
 - [`docs/adr/`](docs/adr/): why the important choices are the way they are: padding sealed records,
-  rate limits and session events across instances, the server's hash cost, the in-page mock bank, and
-  switching to a live bank.
+  rate limits and session events across instances, the server's hash cost, the in-page mock bank,
+  switching to a live bank, and keeping the copy in message files.
 - [`src/server/README.md`](src/server/README.md): the threat model, what the server stores, sign-in step by step,
   feature flags, analytics, and signing out other devices.
 - [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),
   [`src/mocks/README.md`](src/mocks/README.md): conventions and how each part works.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, and tests.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, tests, and writing copy.
 
 ## References and studies
 

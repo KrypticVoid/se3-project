@@ -11,6 +11,7 @@ considered. A record is never edited to say something new. A later one supersede
 | [4](0004-key-derivation-and-server-hash-cost.md) | Stretch the password in the browser, and keep the server's scrypt cheap | accepted |
 | [5](0005-mock-bank-in-the-page.md) | Answer the mock bank inside the page, not through a service worker | accepted |
 | [6](0006-simulated-or-live-bank.md) | Switch between the simulated bank and a live one with a feature flag | accepted |
+| [7](0007-copy-in-message-files.md) | Keep the app's words in message files, compiled by Paraglide | accepted |
 
 ## Writing one
 

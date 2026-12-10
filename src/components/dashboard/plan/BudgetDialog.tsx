@@ -2,7 +2,7 @@ import { Dialog } from '~/components/ui/Dialog'
 import * as messages from '~/paraglide/messages.js'
 import { BudgetForm, type BudgetFormProps } from './BudgetForm'
 
-export function BudgetDialog({ open, initial, dashboard: d, onClose, onSave, onDelete, onEditOther }: BudgetFormProps & { open: boolean }) {
+export function BudgetDialog({ open, initial, dashboard, onClose, onSave, onDelete, onEditOther }: BudgetFormProps & { open: boolean }) {
   return (
     <Dialog
       open={open}
@@ -12,7 +12,7 @@ export function BudgetDialog({ open, initial, dashboard: d, onClose, onSave, onD
     >
       {/* Keyed, so switching to another budget starts its form afresh. */}
       {open && (
-        <BudgetForm key={initial?.id ?? 'new'} initial={initial} dashboard={d} onClose={onClose} onSave={onSave} onDelete={onDelete} onEditOther={onEditOther} />
+        <BudgetForm key={initial?.id ?? 'new'} initial={initial} dashboard={dashboard} onClose={onClose} onSave={onSave} onDelete={onDelete} onEditOther={onEditOther} />
       )}
     </Dialog>
   )

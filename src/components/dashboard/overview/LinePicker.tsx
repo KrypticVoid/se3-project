@@ -35,7 +35,7 @@ type LinePickerProps = {
 }
 
 /** The chart heading's control, "How [all spending ▾] added up", opening a non-modal panel of lines. */
-export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerProps) {
+export function LinePicker({ dashboard, value, slots, onChange }: LinePickerProps) {
   const panelId = useId()
   const hintId = useId()
   const noteId = useId()
@@ -48,13 +48,13 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
   valueRef.current = value
   const openedWith = useRef('')
 
-  const available = d.series.lines
+  const available = dashboard.series.lines
   const totals = TOTAL_LINES.filter((id) => available[id])
   const balances = BALANCE_LINES.filter((id) => available[id])
   // Biggest this period first, then the ones only the period before had.
   const categories = [
-    ...d.categories.map((c) => categoryLine(c.category)),
-    ...SPENDING_CATEGORIES.map(categoryLine).filter((id) => !d.categories.some((c) => categoryLine(c.category) === id)),
+    ...dashboard.categories.map((categoryRow) => categoryLine(categoryRow.category)),
+    ...SPENDING_CATEGORIES.map(categoryLine).filter((id) => !dashboard.categories.some((categoryRow) => categoryLine(categoryRow.category) === id)),
   ].filter((id) => available[id])
   const full = value.length >= 3
 
@@ -63,27 +63,27 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
     const trigger = triggerRef.current
     const panel = panelRef.current
     if (!trigger || !panel) return
-    const t = trigger.getBoundingClientRect()
+    const triggerRect = trigger.getBoundingClientRect()
     // On phones the page scrolls in a frame above the tab bar: stay inside it.
     const floor = Math.min(window.innerHeight, trigger.closest('[data-page-scroller]')?.getBoundingClientRect().bottom ?? Infinity)
-    if (t.bottom < 0 || t.top > floor) {
+    if (triggerRect.bottom < 0 || triggerRect.top > floor) {
       panel.hidePopover?.()
       return
     }
     const width = window.innerWidth < 640 ? window.innerWidth - SCREEN_EDGE * 2 : PANEL_WIDTH
     // Phones keep a 16px gutter all round; larger screens can use more of their height.
     const edge = window.innerWidth < 640 ? SCREEN_EDGE : 8
-    const below = floor - t.bottom - PANEL_GAP - edge
-    const above = t.top - PANEL_GAP - edge
+    const below = floor - triggerRect.bottom - PANEL_GAP - edge
+    const above = triggerRect.top - PANEL_GAP - edge
     // Before it shows, the panel can't be measured: assume it needs most of its room.
     const natural = panel.matches(':popover-open') ? panel.scrollHeight + (panel.offsetHeight - panel.clientHeight) : 300
     const up = natural > below && above > below
     panel.style.width = `${width}px`
-    panel.style.left = `${Math.round(Math.max(SCREEN_EDGE, Math.min(t.left - 8, window.innerWidth - SCREEN_EDGE - width)))}px`
+    panel.style.left = `${Math.round(Math.max(SCREEN_EDGE, Math.min(triggerRect.left - 8, window.innerWidth - SCREEN_EDGE - width)))}px`
     panel.style.maxHeight = `${Math.floor(Math.min(PANEL_MAX_HEIGHT, up ? above : below))}px`
     // Anchored by its bottom edge when above, so its height needn't be known before it shows.
-    panel.style.top = up ? 'auto' : `${Math.round(t.bottom + PANEL_GAP)}px`
-    panel.style.bottom = up ? `${Math.round(window.innerHeight - t.top + PANEL_GAP)}px` : 'auto'
+    panel.style.top = up ? 'auto' : `${Math.round(triggerRect.bottom + PANEL_GAP)}px`
+    panel.style.bottom = up ? `${Math.round(window.innerHeight - triggerRect.top + PANEL_GAP)}px` : 'auto'
   }
 
   useEffect(() => {

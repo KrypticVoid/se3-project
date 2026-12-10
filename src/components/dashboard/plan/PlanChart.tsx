@@ -27,7 +27,7 @@ export function PlanChart({ compact, buckets, granularity, line, comparison = nu
   const [asTable, setAsTable] = useState(false)
   const rows = buckets
     .map((_, i) => i)
-    .filter((i) => [line.values[i], line.projection?.values[i], comparison?.values[i]].some((v) => v !== null && v !== undefined))
+    .filter((i) => [line.values[i], line.projection?.values[i], comparison?.values[i]].some((value) => value !== null && value !== undefined))
   // Large screens: the chart takes the spare height up to 30rem; beyond that the room goes above it.
   const body = compact ? 'mt-1 h-44' : 'mt-1 max-h-[30rem] min-h-28 flex-1'
 
@@ -40,7 +40,7 @@ export function PlanChart({ compact, buckets, granularity, line, comparison = nu
           type="button"
           className="btn btn-ghost min-h-8 shrink-0 px-2 text-xs whitespace-nowrap max-lg:min-h-11"
           aria-label={asTable ? messages.plan_chart_view_chart_label() : messages.plan_chart_view_table_label()}
-          onClick={() => setAsTable((v) => !v)}
+          onClick={() => setAsTable((wasTable) => !wasTable)}
         >
           <Icon name={asTable ? 'chart' : 'table'} className="size-4" />
           {asTable ? messages.plan_chart_view_chart() : messages.plan_chart_view_table()}

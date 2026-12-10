@@ -33,7 +33,7 @@ const QUIET_BUTTON = 'btn btn-ghost min-h-8 px-2 text-sm whitespace-nowrap'
 
 /** Large screens: the list beside the picked one's detail. Phones open a detail as its own page. */
 export function PlanPage() {
-  const d = useDashboard()
+  const dashboard = useDashboard()
   const { changeBudgets, changeGoals, restoreGoal } = useSpending()
   const { openQuickAdd } = useQuickAdd()
   const { notify } = useToast()
@@ -56,21 +56,21 @@ export function PlanPage() {
     const create = search.create
     if (create === 'budget') setBudgetEditor({})
     else setGoalEditor({ kind: create })
-    void navigate({ search: (prev) => ({ ...prev, create: undefined, view: create === 'budget' ? 'budgets' : 'goals' }), replace: true })
+    void navigate({ search: (previous) => ({ ...previous, create: undefined, view: create === 'budget' ? 'budgets' : 'goals' }), replace: true })
   }, [search.create, navigate])
 
   // An id with no view (an older link) finds its own list.
-  const view: PlanView = search.view ?? (search.id && d.goals.some((g) => g.goal.id === search.id) ? 'goals' : 'budgets')
-  const budgets = budgetItems(d)
-  const goals = goalItems(d)
-  const pickedBudget = view === 'budgets' ? d.budgets.rows.find((r) => r.id === search.id) : undefined
-  const pickedGoal = view === 'goals' ? d.goals.find((g) => g.goal.id === search.id) : undefined
+  const view: PlanView = search.view ?? (search.id && dashboard.goals.some((goal) => goal.goal.id === search.id) ? 'goals' : 'budgets')
+  const budgets = budgetItems(dashboard)
+  const goals = goalItems(dashboard)
+  const pickedBudget = view === 'budgets' ? dashboard.budgets.rows.find((budget) => budget.id === search.id) : undefined
+  const pickedGoal = view === 'goals' ? dashboard.goals.find((goal) => goal.goal.id === search.id) : undefined
   // Nothing picked, or a stale id: the first that needs attention, never an empty panel.
-  const shownBudget = pickedBudget ?? d.budgets.rows.find((r) => r.id === firstOf(budgets)?.id)
-  const shownGoal = pickedGoal ?? d.goals.find((g) => g.goal.id === firstOf(goals)?.id)
+  const shownBudget = pickedBudget ?? dashboard.budgets.rows.find((budget) => budget.id === firstOf(budgets)?.id)
+  const shownGoal = pickedGoal ?? dashboard.goals.find((goal) => goal.goal.id === firstOf(goals)?.id)
   const phoneDetail = !wide && Boolean(view === 'budgets' ? pickedBudget : pickedGoal)
-  const suggestions = suggestedBudgets(d)
-  const empty = view === 'budgets' ? d.budgets.rows.length === 0 : d.goals.length === 0
+  const suggestions = suggestedBudgets(dashboard)
+  const empty = view === 'budgets' ? dashboard.budgets.rows.length === 0 : dashboard.goals.length === 0
 
   // A phone opening a detail starts reading at its name.
   useEffect(() => {
@@ -78,11 +78,11 @@ export function PlanPage() {
   }, [phoneDetail, search.id])
 
   const historyIndex = () => router.state.location.state.__TSR_index
-  const showView = (next: PlanView) => void navigate({ search: (prev) => ({ ...prev, view: next, id: undefined }), replace: true })
+  const showView = (next: PlanView) => void navigate({ search: (previous) => ({ ...previous, view: next, id: undefined }), replace: true })
 
   async function addSuggested(items: Budget[]) {
     await changeBudgets({ op: 'upsert', items })
-    const added = items.map((b) => b.id)
+    const added = items.map((budget) => budget.id)
     notify({
       message: messages.plan_toast_suggested_added({ count: added.length }),
       // Undo removes just these, keeping any other edits made meanwhile.
@@ -93,12 +93,12 @@ export function PlanPage() {
   async function saveBudget(budget: Budget) {
     await changeBudgets({ op: 'upsert', items: [budget] })
     // A new one becomes the one shown beside the list.
-    if (wide && !budgetEditor?.budget) void navigate({ search: (prev) => ({ ...prev, view: 'budgets', id: budget.id }), replace: true })
+    if (wide && !budgetEditor?.budget) void navigate({ search: (previous) => ({ ...previous, view: 'budgets', id: budget.id }), replace: true })
   }
 
   async function saveGoal(goal: Goal) {
     await changeGoals({ op: 'upsert', items: [goal] })
-    if (wide && !goalEditor?.goal) void navigate({ search: (prev) => ({ ...prev, view: 'goals', id: goal.id }), replace: true })
+    if (wide && !goalEditor?.goal) void navigate({ search: (previous) => ({ ...previous, view: 'goals', id: goal.id }), replace: true })
   }
 
   async function deleteBudget(budget: Budget) {
@@ -111,7 +111,7 @@ export function PlanPage() {
 
   async function deleteGoal(goal: Goal) {
     // Deleting drops the goal's links too, so Undo needs them.
-    const links = d.goalLinks
+    const links = dashboard.goalLinks
     await changeGoals({ op: 'remove', ids: [goal.id] })
     notify({
       message: messages.plan_toast_goal_deleted({ name: goal.name }),
@@ -188,7 +188,7 @@ export function PlanPage() {
         <GoalDetail
           key={shownGoal.goal.id}
           row={shownGoal}
-          asOf={d.asOf}
+          asOf={dashboard.asOf}
           compact={compact}
           titleId="plan-detail-title"
           headingRef={headingRef}
@@ -205,7 +205,7 @@ export function PlanPage() {
           <section aria-labelledby="plan-detail-title" className="flex min-h-0 flex-1 flex-col">
             <Link
               to="/dashboard/budgets"
-              search={(prev) => ({ ...prev, view, id: undefined })}
+              search={(previous) => ({ ...previous, view, id: undefined })}
               replace
               onClick={(event) => {
                 // Opened from the list just now: step back to it, so Back and this agree and its place is kept.
@@ -254,7 +254,7 @@ export function PlanPage() {
               aria-labelledby={`plan-tab-${view}`}
               className={`flex min-h-0 flex-1 flex-col ${wide ? '' : 'scroll-area pb-6'}`}
             >
-              <Verdict sentence={view === 'budgets' ? planSentence(d) : goalSentence(d.goals, d.asOf)} />
+              <Verdict sentence={view === 'budgets' ? planSentence(dashboard) : goalSentence(dashboard.goals, dashboard.asOf)} />
 
               {empty ? (
                 !wide && <div className="mt-4">{emptyState}</div>
@@ -307,7 +307,7 @@ export function PlanPage() {
       <BudgetDialog
         open={budgetEditor !== null}
         initial={budgetEditor?.budget}
-        dashboard={d}
+        dashboard={dashboard}
         onClose={() => setBudgetEditor(null)}
         onSave={saveBudget}
         onDelete={deleteBudget}
@@ -317,12 +317,12 @@ export function PlanPage() {
         open={goalEditor !== null}
         initial={goalEditor?.goal}
         kind={goalEditor?.kind}
-        dashboard={d}
+        dashboard={dashboard}
         onClose={() => setGoalEditor(null)}
         onSave={saveGoal}
         onDelete={deleteGoal}
       />
-      <SuggestDialog open={suggesting} dashboard={d} onClose={() => setSuggesting(false)} onAdd={addSuggested} />
+      <SuggestDialog open={suggesting} dashboard={dashboard} onClose={() => setSuggesting(false)} onAdd={addSuggested} />
     </div>
   )
 }

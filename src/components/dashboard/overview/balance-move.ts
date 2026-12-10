@@ -4,14 +4,14 @@ import type { ChartLine, Dashboard } from '~/lib/spending/insights'
 import * as messages from '~/paraglide/messages.js'
 
 /** "R 2 660 less since 31 Oct": how a lone balance moved across the chart. */
-export function balanceMove(line: ChartLine, d: Dashboard) {
-  const first = line.values.findIndex((v) => v !== null)
-  const last = line.values.findLastIndex((v) => v !== null)
+export function balanceMove(line: ChartLine, dashboard: Dashboard) {
+  const first = line.values.findIndex((value) => value !== null)
+  const last = line.values.findLastIndex((value) => value !== null)
   const base = line.start ?? line.values[first] ?? null
   const now = line.values[last] ?? null
   // Tracking began at the last step: nothing has moved yet.
   if (base === null || now === null || (line.start === null && first === last)) return null
-  const since = line.start !== null ? addDays(d.window.chart.from, -1) : (line.since ?? d.series.buckets[first]?.to)
+  const since = line.start !== null ? addDays(dashboard.window.chart.from, -1) : (line.since ?? dashboard.series.buckets[first]?.to)
   if (since === undefined) return null
   const day = formatDay(since)
   const change = now - base

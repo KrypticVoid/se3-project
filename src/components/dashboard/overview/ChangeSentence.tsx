@@ -5,12 +5,12 @@ import type { Dashboard } from '~/lib/spending/insights'
 import * as messages from '~/paraglide/messages.js'
 
 /** "25% more than the same days last month": the words carry the meaning, the colour only echoes it. */
-export function ChangeSentence({ dashboard: d }: { dashboard: Dashboard }) {
-  const change = d.totals.spent.change
+export function ChangeSentence({ dashboard }: { dashboard: Dashboard }) {
+  const change = dashboard.totals.spent.change
   const className = 'mt-2 text-md text-foreground-secondary lg:short:mt-1.5'
   if (change === null) return <p className={className}>{messages.overview_change_none()}</p>
-  const sameDays = d.period === 'this-month'
-  const range = d.window.previousLabel
+  const sameDays = dashboard.period === 'this-month'
+  const range = dashboard.window.previousLabel
   if (Math.abs(change) < 0.005) {
     return <p className={className}>{sameDays ? messages.overview_change_flat_same_days() : messages.overview_change_flat_range({ range })}</p>
   }

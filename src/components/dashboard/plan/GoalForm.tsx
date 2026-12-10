@@ -30,7 +30,7 @@ export type GoalFormProps = {
   onDelete?: (goal: Goal) => Promise<void>
 }
 
-export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, onSave, onDelete }: GoalFormProps) {
+export function GoalForm({ initial, kind: initialKind, dashboard, onClose, onSave, onDelete }: GoalFormProps) {
   const ids = useId()
   const today = todayIso()
   const [kind, setKind] = useState<'save' | 'debt'>(initial?.kind ?? initialKind ?? 'save')
@@ -46,10 +46,10 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const remove = removerFor(initial, onDelete, onClose, setSaving, setFormError)
-  const creditAccounts = d.accounts.filter((a) => a.kind === 'credit')
+  const creditAccounts = dashboard.accounts.filter((account) => account.kind === 'credit')
   // With no card left to pick, a link to one that has gone is dropped: there's nothing to choose instead.
   const linkTo = creditAccounts.length ? accountId : ''
-  const clear = (field: keyof GoalErrors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e))
+  const clear = (field: keyof GoalErrors) => setErrors((previous) => (previous[field] ? { ...previous, [field]: undefined } : previous))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,8 +58,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
       { kind, name, target, start, dueDate, accountId: linkTo, rate, repayment },
       {
         today,
-        otherNames: d.goals.filter((g) => g.goal.id !== initial?.id).map((g) => g.goal.name),
-        accountIds: creditAccounts.map((a) => a.id),
+        otherNames: dashboard.goals.filter((goal) => goal.goal.id !== initial?.id).map((goal) => goal.goal.name),
+        accountIds: creditAccounts.map((account) => account.id),
         initialDueDate: initial?.dueDate,
         dueUnfinished: dateInputUnfinished(form.elements.namedItem('due')),
       },
@@ -92,7 +92,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
     }
   }
 
-  const months = (n: number) => endOfMonth(addMonths(today, n))
+  const months = (monthCount: number) => endOfMonth(addMonths(today, monthCount))
 
   return (
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -101,7 +101,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
         <Segmented
           label={messages.plan_goal_kind_label()}
           value={kind}
-          onChange={(v) => setKind(v)}
+          onChange={(next) => setKind(next)}
           options={[
             // Short enough to sit whole beside its partner on a phone.
             { value: 'save', label: messages.plan_goal_kind_save() },
@@ -118,8 +118,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
-          onChange={(e) => {
-            setName(e.target.value)
+          onChange={(event) => {
+            setName(event.target.value)
             clear('name')
           }}
           error={errors.name}
@@ -169,8 +169,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
               placeholder={messages.plan_goal_rate_placeholder()}
               hint={messages.plan_goal_rate_hint()}
               value={rate}
-              onChange={(e) => {
-                setRate(tidyRate(e.target.value))
+              onChange={(event) => {
+                setRate(tidyRate(event.target.value))
                 clear('rate')
               }}
               error={errors.rate}
@@ -202,18 +202,18 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
             <span className="font-normal text-foreground-muted">{messages.plan_form_optional()}</span>
           </label>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {[3, 6, 12].map((n) => (
+            {[3, 6, 12].map((monthCount) => (
               <button
-                key={n}
+                key={monthCount}
                 type="button"
-                aria-pressed={dueDate === months(n)}
+                aria-pressed={dueDate === months(monthCount)}
                 onClick={() => {
-                  setDueDate(months(n))
+                  setDueDate(months(monthCount))
                   clear('due')
                 }}
                 className="btn btn-secondary min-h-10 px-3 text-sm aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text"
               >
-                {messages.plan_goal_due_chip({ month: formatMonthShort(monthKey(months(n))), count: n })}
+                {messages.plan_goal_due_chip({ month: formatMonthShort(monthKey(months(monthCount))), count: monthCount })}
               </button>
             ))}
             <input
@@ -224,8 +224,8 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
               value={dueDate}
               min={initial?.dueDate && initial.dueDate <= today ? initial.dueDate : addDays(today, 1)}
               max={latestGoalDate(today)}
-              onChange={(e) => {
-                setDueDate(e.target.value)
+              onChange={(event) => {
+                setDueDate(event.target.value)
                 clear('due')
               }}
               aria-invalid={errors.due ? true : undefined}
@@ -245,7 +245,7 @@ export function GoalForm({ initial, kind: initialKind, dashboard: d, onClose, on
             }}
             options={[
               { value: '', label: messages.plan_goal_account_none() },
-              ...creditAccounts.map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` })),
+              ...creditAccounts.map((account) => ({ value: account.id, label: `${account.name} ·· ${account.mask}` })),
             ]}
             error={errors.account}
           />

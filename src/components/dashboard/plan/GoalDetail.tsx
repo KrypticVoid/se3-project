@@ -106,7 +106,7 @@ export function GoalDetail({
       ? [{ key: 'projection', header: messages.plan_chart_at_this_pace(), cell: (i: number) => cell(series.values[i] === null ? series.projection?.[i] : null) }]
       : []),
     ...(series.even ? [{ key: 'even', header: evenName, cell: (i: number) => cell(series.even?.[i]) }] : []),
-  ].map((column, k, all) => ({ ...column, edge: k === all.length - 1 }))
+  ].map((column, index, all) => ({ ...column, edge: index === all.length - 1 }))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

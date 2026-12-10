@@ -14,22 +14,22 @@ export type PlanItem = {
   chip: Category | IconName
 }
 
-export function budgetItems(d: Dashboard): PlanGroup<PlanItem>[] {
-  return budgetGroups(d.budgets.rows).map((g) => ({
-    ...g,
-    rows: g.rows.map((r) => {
-      const w = budgetWords(r)
-      return { id: r.id, name: r.name, word: w.word, tone: w.tone, chip: r.category ?? 'flag' }
+export function budgetItems(dashboard: Dashboard): PlanGroup<PlanItem>[] {
+  return budgetGroups(dashboard.budgets.rows).map((group) => ({
+    ...group,
+    rows: group.rows.map((budget) => {
+      const words = budgetWords(budget)
+      return { id: budget.id, name: budget.name, word: words.word, tone: words.tone, chip: budget.category ?? 'flag' }
     }),
   }))
 }
 
-export function goalItems(d: Dashboard): PlanGroup<PlanItem>[] {
-  return goalGroups(d.goals, d.asOf).map((g) => ({
-    ...g,
-    rows: g.rows.map((r) => {
-      const w = goalWords(r, d.asOf)
-      return { id: r.goal.id, name: r.goal.name, word: w.word, tone: w.tone, chip: r.goal.kind === 'save' ? 'savings' : 'debt' }
+export function goalItems(dashboard: Dashboard): PlanGroup<PlanItem>[] {
+  return goalGroups(dashboard.goals, dashboard.asOf).map((group) => ({
+    ...group,
+    rows: group.rows.map((goal) => {
+      const words = goalWords(goal, dashboard.asOf)
+      return { id: goal.goal.id, name: goal.goal.name, word: words.word, tone: words.tone, chip: goal.goal.kind === 'save' ? 'savings' : 'debt' }
     }),
   }))
 }

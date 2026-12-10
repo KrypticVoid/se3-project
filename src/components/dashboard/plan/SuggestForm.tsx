@@ -17,12 +17,12 @@ const SHOWN_FIRST = 5
 
 export type SuggestFormProps = { dashboard: Dashboard; onClose: () => void; onAdd: (budgets: Budget[]) => Promise<void> }
 
-export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) {
+export function SuggestForm({ dashboard, onClose, onAdd }: SuggestFormProps) {
   const ids = useId()
-  const [offers] = useState(() => suggestedBudgets(d).sort((a, b) => b.limit - a.limit))
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(offers.slice(0, PRE_TICKED).map((b) => b.id)))
+  const [offers] = useState(() => suggestedBudgets(dashboard).sort((a, b) => b.limit - a.limit))
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(offers.slice(0, PRE_TICKED).map((budget) => budget.id)))
   const [showAll, setShowAll] = useState(offers.length <= SHOWN_FIRST + 1)
-  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(offers.map((b) => [b.id, toRands(b.limit)])))
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(offers.map((budget) => [budget.id, toRands(budget.limit)])))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -44,14 +44,14 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
     event.preventDefault()
     const form = event.currentTarget
     const next: Record<string, string> = {}
-    const chosen = offers.flatMap((b) => {
-      if (!picked.has(b.id)) return []
-      const read = suggestionProblem(amounts[b.id] ?? '')
+    const chosen = offers.flatMap((budget) => {
+      if (!picked.has(budget.id)) return []
+      const read = suggestionProblem(amounts[budget.id] ?? '')
       if (read.error || !read.cents) {
-        next[b.id] = read.error ?? messages.plan_budget_error_limit_required()
+        next[budget.id] = read.error ?? messages.plan_budget_error_limit_required()
         return []
       }
-      return [{ ...b, limit: read.cents }]
+      return [{ ...budget, limit: read.cents }]
     })
     setErrors(next)
     if (Object.keys(next).length) return focusFirstInvalid(form)
@@ -73,18 +73,18 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
       <DialogBody>
         <FormAlert message={formError} />
         <ul className="-mx-2 flex flex-col">
-          {(showAll ? offers : offers.slice(0, SHOWN_FIRST)).map((b) => {
-            const category = b.category as SpendingCategory
-            const checkId = `${ids}-${b.id}-pick`
-            const error = errors[b.id]
+          {(showAll ? offers : offers.slice(0, SHOWN_FIRST)).map((budget) => {
+            const category = budget.category as SpendingCategory
+            const checkId = `${ids}-${budget.id}-pick`
+            const error = errors[budget.id]
             return (
-              <li key={b.id} className="rounded-control px-2 py-1.5 hover:bg-surface">
+              <li key={budget.id} className="rounded-control px-2 py-1.5 hover:bg-surface">
                 <div className="flex items-center gap-3">
                   <input
                     id={checkId}
                     type="checkbox"
-                    checked={picked.has(b.id)}
-                    onChange={(e) => toggle(b.id, e.target.checked)}
+                    checked={picked.has(budget.id)}
+                    onChange={(event) => toggle(budget.id, event.target.checked)}
                     className="size-4 shrink-0 accent-[var(--color-accent)]"
                   />
                   <label htmlFor={checkId} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -95,18 +95,18 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
                     className="w-36 shrink-0"
                     inputClassName="min-h-10 py-2"
                     aria-label={messages.plan_suggest_amount_label({ category: CATEGORY_LABELS[category] })}
-                    value={amounts[b.id] ?? ''}
+                    value={amounts[budget.id] ?? ''}
                     onValueChange={(text, _cents, how) => {
-                      setAmounts((current) => ({ ...current, [b.id]: text }))
+                      setAmounts((current) => ({ ...current, [budget.id]: text }))
                       // Leaving the field only regroups it: the row's message and tick stay as they are.
                       if (how === 'tidied') return
-                      setErrors((current) => (current[b.id] ? { ...current, [b.id]: '' } : current))
+                      setErrors((current) => (current[budget.id] ? { ...current, [budget.id]: '' } : current))
                       setNoted(null)
-                      if (!picked.has(b.id)) toggle(b.id, true)
+                      if (!picked.has(budget.id)) toggle(budget.id, true)
                     }}
-                    onFiltered={() => setNoted(b.id)}
+                    onFiltered={() => setNoted(budget.id)}
                     invalid={Boolean(error)}
-                    describedBy={error ? `${checkId}-error` : noted === b.id ? `${checkId}-note` : undefined}
+                    describedBy={error ? `${checkId}-error` : noted === budget.id ? `${checkId}-note` : undefined}
                   />
                 </div>
                 {error ? (
@@ -114,7 +114,7 @@ export function SuggestForm({ dashboard: d, onClose, onAdd }: SuggestFormProps) 
                     {error}
                   </p>
                 ) : (
-                  noted === b.id && (
+                  noted === budget.id && (
                     <p id={`${checkId}-note`} aria-live="polite" className="mt-1 text-right text-xs text-foreground-secondary">
                       {messages.ui_money_typing_note()}
                     </p>

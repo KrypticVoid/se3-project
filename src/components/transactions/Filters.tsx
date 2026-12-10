@@ -35,7 +35,7 @@ export function Filters({
             // The address keeps 80 characters of it (validateSearch); a longer search would be dropped.
             maxLength={80}
             value={query}
-            onChange={(e) => onQuery(e.target.value)}
+            onChange={(event) => onQuery(event.target.value)}
           />
           {query && (
             <button
@@ -51,7 +51,7 @@ export function Filters({
         <div className="hidden items-center gap-2 lg:flex">{controls}</div>
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
           aria-haspopup="dialog"
           // A set width, so the count appearing doesn't squeeze the search box.
           className="btn btn-secondary min-h-10 w-30 justify-center px-3 text-sm lg:hidden"

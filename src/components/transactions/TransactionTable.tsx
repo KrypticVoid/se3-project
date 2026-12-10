@@ -44,36 +44,36 @@ export function TransactionTable({
         </tr>
       </thead>
       <tbody className="divide-y divide-border-light">
-        {rows.map((t) => {
-          const marker = SOURCE_MARKERS[sourceOf(t)]?.()
-          const details = messages.transactions_row_details_label({ merchant: t.merchant, date: formatDay(t.date) })
+        {rows.map((transaction) => {
+          const marker = SOURCE_MARKERS[sourceOf(transaction)]?.()
+          const details = messages.transactions_row_details_label({ merchant: transaction.merchant, date: formatDay(transaction.date) })
           return (
             // Not one big click target: the category is a control of its own.
-            <tr key={t.id} className="h-13.5 hover:bg-surface/60">
-              <td className="num truncate px-3 whitespace-nowrap text-foreground-secondary">{formatWeekday(t.date)}</td>
+            <tr key={transaction.id} className="h-13.5 hover:bg-surface/60">
+              <td className="num truncate px-3 whitespace-nowrap text-foreground-secondary">{formatWeekday(transaction.date)}</td>
               <td className="px-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <CategoryIcon category={t.category} className="size-8" />
+                  <CategoryIcon category={transaction.category} className="size-8" />
                   <p className="min-w-0 truncate">
                     <button
                       type="button"
-                      onClick={() => onOpen(t.id)}
+                      onClick={() => onOpen(transaction.id)}
                       aria-label={details}
                       className="rounded-sm font-medium text-ink underline-offset-2 hover:underline"
                     >
-                      {t.merchant}
+                      {transaction.merchant}
                     </button>
-                    {showDescription(t) && <span className="text-foreground-muted"> · {t.description}</span>}
+                    {showDescription(transaction) && <span className="text-foreground-muted"> · {transaction.description}</span>}
                     {marker && <span className="text-foreground-muted"> · {marker}</span>}
                   </p>
                 </div>
               </td>
               <td className="px-3">
-                <CategoryPicker transaction={t} />
+                <CategoryPicker transaction={transaction} />
               </td>
-              <td className="hidden truncate px-3 text-foreground-secondary xl:table-cell">{accountLabel(t.accountId, accounts)}</td>
+              <td className="hidden truncate px-3 text-foreground-secondary xl:table-cell">{accountLabel(transaction.accountId, accounts)}</td>
               <td className="w-36 px-3 text-right">
-                <Amount cents={t.amount} className="font-medium whitespace-nowrap" />
+                <Amount cents={transaction.amount} className="font-medium whitespace-nowrap" />
               </td>
               <td className="w-12 px-2 text-right">
                 {/* The merchant button is the keyboard way in; this is the same thing for the pointer. */}
@@ -81,7 +81,7 @@ export function TransactionTable({
                   type="button"
                   tabIndex={-1}
                   aria-hidden="true"
-                  onClick={() => onOpen(t.id)}
+                  onClick={() => onOpen(transaction.id)}
                   className="btn btn-ghost size-8 min-h-8 p-0 text-foreground-muted"
                   title={messages.transactions_row_details_title()}
                 >

@@ -27,7 +27,7 @@ import { TransactionTable } from './TransactionTable'
 const routeApi = getRouteApi('/dashboard/transactions')
 
 export function TransactionsPage() {
-  const d = useDashboard()
+  const dashboard = useDashboard()
   const search = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
   // Phones fit as many one-tap rows as the screen holds, so nothing scrolls; the pager turns pages.
@@ -35,16 +35,16 @@ export function TransactionsPage() {
   const { enabled: askShown } = useAskOrora()
   const wide = !compact
   const { rowsPerPage } = usePreferences()
-  const { q = '', category, flow, account, source, sort = 'date', dir = 'desc', page = 1 } = search
-  const [query, setQuery] = useState(q)
+  const { q: urlQuery = '', category, flow, account, source, sort = 'date', dir = 'desc', page = 1 } = search
+  const [query, setQuery] = useState(urlQuery)
   // Looked up fresh, so a change made in the sheet shows at once.
   const [openId, setOpenId] = useState<string | null>(null)
-  const opened = openId ? (d.transactions.find((t) => t.id === openId) ?? null) : null
+  const opened = openId ? (dashboard.transactions.find((transaction) => transaction.id === openId) ?? null) : null
 
   // The page handles its own scrolling, so the router neither jumps to the top nor restores a position.
   const update = (patch: Partial<typeof search>) =>
     void navigate({
-      search: (prev) => ({ ...prev, page: undefined, ...patch }),
+      search: (previous) => ({ ...previous, page: undefined, ...patch }),
       replace: true,
       resetScroll: false,
     })
@@ -52,15 +52,15 @@ export function TransactionsPage() {
   // Results update as you type; the URL catches up after a short pause.
   useEffect(() => {
     const id = setTimeout(() => {
-      if (query !== q) update({ q: query.trim() || undefined })
+      if (query !== urlQuery) update({ q: query.trim() || undefined })
     }, 250)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- following q would type the old search back in
   }, [query])
 
   const filtered = useMemo(
-    () => sortTransactions(filterTransactions(d.transactions, { query, category, flow, account, source }), sort, dir),
-    [d.transactions, query, category, flow, account, source, sort, dir],
+    () => sortTransactions(filterTransactions(dashboard.transactions, { query, category, flow, account, source }), sort, dir),
+    [dashboard.transactions, query, category, flow, account, source, sort, dir],
   )
 
   const sectionRef = useRef<HTMLElement>(null)
@@ -81,28 +81,28 @@ export function TransactionsPage() {
   // Phones: on a re-fit, open the page holding the row that was on top. No deps, so it sees every change.
   const top = useRef<{ size: number; anchor: number; from: number | null } | null>(null)
   useLayoutEffect(() => {
-    const t = top.current
-    if (!t) {
+    const remembered = top.current
+    if (!remembered) {
       top.current = { size: pageSize, anchor: first, from: null }
       return
     }
     // A re-fit's page is on its way to the address: wait for it.
-    if (t.from !== null) {
-      if (page === t.from) return
-      t.from = null
+    if (remembered.from !== null) {
+      if (page === remembered.from) return
+      remembered.from = null
     }
-    if (compact && t.size !== pageSize) {
-      const target = pageForFirstRow(t.anchor, pageSize)
-      t.size = pageSize
+    if (compact && remembered.size !== pageSize) {
+      const target = pageForFirstRow(remembered.anchor, pageSize)
+      remembered.size = pageSize
       // Against the address, not just the page on show, so it never keeps a page past the end.
       if (target !== page) {
-        t.from = page
+        remembered.from = page
         update({ page: target > 1 ? target : undefined })
       }
       return
     }
-    t.size = pageSize
-    if (pageForFirstRow(t.anchor, pageSize) !== current) t.anchor = first
+    remembered.size = pageSize
+    if (pageForFirstRow(remembered.anchor, pageSize) !== current) remembered.anchor = first
   })
 
   // A new page starts at its first row; phones scroll the whole page, so bring the search bar back too.
@@ -117,8 +117,8 @@ export function TransactionsPage() {
     const above = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top
     if (above < 0) scroller.scrollTop += above
   }, [current])
-  const moneyOut = filtered.filter((t) => t.amount < 0 && isSpendingCategory(t.category)).reduce((s, t) => s - t.amount, 0)
-  const moneyIn = filtered.filter((t) => t.amount > 0 && t.category === 'income').reduce((s, t) => s + t.amount, 0)
+  const moneyOut = filtered.filter((transaction) => transaction.amount < 0 && isSpendingCategory(transaction.category)).reduce((total, transaction) => total - transaction.amount, 0)
+  const moneyIn = filtered.filter((transaction) => transaction.amount > 0 && transaction.category === 'income').reduce((total, transaction) => total + transaction.amount, 0)
   const activeFilters = [category, flow, account, source].filter(Boolean).length + (query.trim() ? 1 : 0)
 
   const toggleSort = (key: SortKey) =>
@@ -133,12 +133,12 @@ export function TransactionsPage() {
     update({ q: undefined, category: undefined, flow: undefined, account: undefined, source: undefined })
   }
 
-  if (d.empty) return <NoTransactionsYet />
+  if (dashboard.empty) return <NoTransactionsYet />
 
   return (
     <section ref={sectionRef} aria-labelledby="transactions-title" className="flex min-h-0 flex-col border-t border-border-light max-lg:flex-1">
       <h2 id="transactions-title" className="sr-only">
-        {messages.transactions_title_with_period({ period: d.window.label })}
+        {messages.transactions_title_with_period({ period: dashboard.window.label })}
       </h2>
 
       <Filters
@@ -159,7 +159,7 @@ export function TransactionsPage() {
         aria-label={messages.transactions_list_label()}
       >
         {visible.length === 0 ? (
-          d.transactions.length === 0 ? (
+          dashboard.transactions.length === 0 ? (
             <QuietPeriod />
           ) : (
             <EmptyState
@@ -214,7 +214,7 @@ export function TransactionsPage() {
               }}
             />
           )}
-          {pages > 1 && <Pager current={current} pages={pages} onPage={(p) => update({ page: p > 1 ? p : undefined })} />}
+          {pages > 1 && <Pager current={current} pages={pages} onPage={(nextPage) => update({ page: nextPage > 1 ? nextPage : undefined })} />}
         </div>
       </footer>
 

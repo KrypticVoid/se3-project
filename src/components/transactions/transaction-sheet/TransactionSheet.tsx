@@ -22,7 +22,7 @@ export function TransactionSheet({
       title={transaction?.merchant ?? messages.transactions_sheet_title_fallback()}
       description={transaction ? formatDayYear(transaction.date) : undefined}
     >
-      {transaction && <SheetContent key={transaction.id} t={transaction} onClose={onClose} onRemoved={onRemoved} />}
+      {transaction && <SheetContent key={transaction.id} transaction={transaction} onClose={onClose} onRemoved={onRemoved} />}
     </Dialog>
   )
 }

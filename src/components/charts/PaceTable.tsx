@@ -36,9 +36,9 @@ export function PaceTable({
             <th scope="col" className="py-2 pr-2 font-medium">
               {STEP_NAMES[granularity]()}
             </th>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" className={`py-2 text-right font-medium ${c.edge ? '' : 'pr-2'}`}>
-                {c.header}
+            {columns.map((column) => (
+              <th key={column.key} scope="col" className={`py-2 text-right font-medium ${column.edge ? '' : 'pr-2'}`}>
+                {column.header}
               </th>
             ))}
           </tr>
@@ -52,9 +52,9 @@ export function PaceTable({
               <th scope="row" className="py-2 pr-2 text-left font-normal text-foreground">
                 {bucketLabel(bucket, granularity)}
               </th>
-              {columns.map((c) => (
-                <td key={c.key} className={`num py-2 text-right ${c.edge ? '' : 'pr-2'} ${c.strong ? 'text-ink' : 'text-foreground-secondary'}`}>
-                  {c.cell(i)}
+              {columns.map((column) => (
+                <td key={column.key} className={`num py-2 text-right ${column.edge ? '' : 'pr-2'} ${column.strong ? 'text-ink' : 'text-foreground-secondary'}`}>
+                  {column.cell(i)}
                 </td>
               ))}
             </tr>

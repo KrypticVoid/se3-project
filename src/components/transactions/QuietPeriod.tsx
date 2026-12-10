@@ -7,14 +7,14 @@ import * as messages from '~/paraglide/messages.js'
 
 /** Transactions exist, just none in the period on screen. */
 export function QuietPeriod() {
-  const d = useDashboard()
+  const dashboard = useDashboard()
   const { period } = useSpending()
   const { defaultPeriod } = usePreferences()
   const navigate = useNavigate()
   return (
     <EmptyState
       illustration="magnifier"
-      title={messages.transactions_quiet_period_title({ period: d.window.label })}
+      title={messages.transactions_quiet_period_title({ period: dashboard.window.label })}
       action={
         period !== '12m' && (
           <button
@@ -22,8 +22,8 @@ export function QuietPeriod() {
             onClick={() =>
               void navigate({
                 to: '.',
-                search: (prev: Record<string, unknown>) => ({
-                  ...prev,
+                search: (previous: Record<string, unknown>) => ({
+                  ...previous,
                   period: defaultPeriod === '12m' ? undefined : ('12m' as const),
                   page: undefined,
                 }),

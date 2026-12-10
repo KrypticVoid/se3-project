@@ -3,7 +3,7 @@ import * as messages from '~/paraglide/messages.js'
 
 /** 1 … 4 5 6 … 12 */
 export function Pager({ current, pages, onPage }: { current: number; pages: number; onPage: (page: number) => void }) {
-  const shown = new Set([1, pages, current - 1, current, current + 1].filter((p) => p >= 1 && p <= pages))
+  const shown = new Set([1, pages, current - 1, current, current + 1].filter((page) => page >= 1 && page <= pages))
   const list = [...shown].sort((a, b) => a - b)
   return (
     <nav aria-label={messages.transactions_pager_label()} className="flex items-center gap-1">
@@ -13,16 +13,16 @@ export function Pager({ current, pages, onPage }: { current: number; pages: numb
       <span className="num px-2 text-sm font-semibold text-foreground-secondary sm:hidden">
         {current} / {pages}
       </span>
-      {list.map((p, i) => (
-        <span key={p} className="hidden items-center sm:flex">
-          {i > 0 && p - (list[i - 1] ?? p) > 1 && <span className="px-1 text-foreground-muted">…</span>}
+      {list.map((page, i) => (
+        <span key={page} className="hidden items-center sm:flex">
+          {i > 0 && page - (list[i - 1] ?? page) > 1 && <span className="px-1 text-foreground-muted">…</span>}
           <button
             type="button"
-            onClick={() => onPage(p)}
-            aria-current={p === current ? 'page' : undefined}
+            onClick={() => onPage(page)}
+            aria-current={page === current ? 'page' : undefined}
             className="num inline-flex size-9 items-center justify-center rounded-control text-sm font-semibold text-foreground-secondary hover:bg-surface aria-[current=page]:bg-accent-bg aria-[current=page]:text-accent-text"
           >
-            {p}
+            {page}
           </button>
         </span>
       ))}

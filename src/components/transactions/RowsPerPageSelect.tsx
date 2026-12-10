@@ -11,8 +11,8 @@ export function RowsPerPageSelect({ value, onChange }: { value: RowsPerPage; onC
         aria-label={messages.transactions_rows_per_page_label()}
         size="sm"
         value={String(value)}
-        onChange={(next) => onChange(ROWS_PER_PAGE_OPTIONS.find((n) => String(n) === next) ?? 10)}
-        options={ROWS_PER_PAGE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))}
+        onChange={(next) => onChange(ROWS_PER_PAGE_OPTIONS.find((option) => String(option) === next) ?? 10)}
+        options={ROWS_PER_PAGE_OPTIONS.map((option) => ({ value: String(option), label: String(option) }))}
         className="num min-h-9 w-19 py-1.5 text-sm"
       />
     </div>

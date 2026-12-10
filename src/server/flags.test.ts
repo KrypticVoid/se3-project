@@ -18,14 +18,14 @@ process.env.ORORA_VAULT_SECRET = 'test-secret-0123456789abcdef-0123456789abcdef'
 /** What the stand-in PostHog serves at /flags/definitions, and every request it got. */
 let definitions: unknown = { flags: [], group_type_mapping: {}, cohorts: {} }
 const seen: { url: string; authorization?: string; body: string }[] = []
-const posthog = createServer((req: IncomingMessage, res) => {
+const posthog = createServer((request: IncomingMessage, response) => {
   let body = ''
-  req.on('data', (chunk: Buffer) => (body += chunk.toString()))
-  req.on('end', () => {
-    seen.push({ url: req.url ?? '', authorization: req.headers.authorization, body })
-    if (req.url?.startsWith('/flags/definitions')) {
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(definitions))
-    } else res.writeHead(404).end()
+  request.on('data', (chunk: Buffer) => (body += chunk.toString()))
+  request.on('end', () => {
+    seen.push({ url: request.url ?? '', authorization: request.headers.authorization, body })
+    if (request.url?.startsWith('/flags/definitions')) {
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(definitions))
+    } else response.writeHead(404).end()
   })
 })
 let host = ''
@@ -38,7 +38,7 @@ const withPostHog = (rules: unknown) => {
 
 /** A flag as PostHog's definitions describe it: condition sets, any of which turns it on. */
 const flag = (key: string, groups: { properties?: unknown[]; rollout_percentage: number }[], active = true) => ({
-  flags: [{ id: 1, key, active, filters: { groups: groups.map((g) => ({ properties: [], ...g })) } }],
+  flags: [{ id: 1, key, active, filters: { groups: groups.map((group) => ({ properties: [], ...group })) } }],
   group_type_mapping: {},
   cohorts: {},
 })
@@ -55,7 +55,7 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-const person = (n: number, email = `person${n}@example.test`) => ({ id: `usr_person${n}`, email, demo: false })
+const makePerson = (index: number, email = `person${index}@example.test`) => ({ id: `usr_person${index}`, email, demo: false })
 
 describe('feature flags without PostHog (ORORA_FLAGS)', () => {
   it('reads on and off, and skips what it doesn’t understand', () => {
@@ -67,24 +67,24 @@ describe('feature flags without PostHog (ORORA_FLAGS)', () => {
 
   it('keeps each flag at its default when nothing is set (all off)', async () => {
     await configureFlags({})
-    assert.deepEqual(await evaluateFlags(person(1)), DEFAULT_FLAGS)
+    assert.deepEqual(await evaluateFlags(makePerson(1)), DEFAULT_FLAGS)
     assert.deepEqual(DEFAULT_FLAGS, { 'ask-orora': false, 'live-bank': false })
     assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'default (off)', 'live-bank': 'default (off)' } })
   })
 
   it('switches a flag on or off for every account', async () => {
     await configureFlags({ ORORA_FLAGS: 'ask-orora=on' })
-    assert.deepEqual(await evaluateFlags(person(1)), { 'ask-orora': true, 'live-bank': false })
+    assert.deepEqual(await evaluateFlags(makePerson(1)), { 'ask-orora': true, 'live-bank': false })
     assert.deepEqual(flagStatus(), { source: 'environment', flags: { 'ask-orora': 'on', 'live-bank': 'default (off)' } })
     assert.deepEqual(await evaluateFlags(null), DEFAULT_FLAGS, 'signed out: defaults')
     await configureFlags({ ORORA_FLAGS: 'ask-orora=off,live-bank=on' })
-    assert.deepEqual(await evaluateFlags(person(1)), { 'ask-orora': false, 'live-bank': true })
+    assert.deepEqual(await evaluateFlags(makePerson(1)), { 'ask-orora': false, 'live-bank': true })
   })
 
   it('needs both PostHog keys before it uses PostHog', async () => {
     await configureFlags({ POSTHOG_KEY: PROJECT_KEY, ORORA_FLAGS: 'ask-orora=on' })
     assert.equal(flagStatus().source, 'environment')
-    assert.equal((await evaluateFlags(person(1)))['ask-orora'], true)
+    assert.equal((await evaluateFlags(makePerson(1)))['ask-orora'], true)
   })
 })
 
@@ -92,19 +92,19 @@ describe('feature flags from PostHog', () => {
   it('follows a flag switched on, or off, for everyone', async () => {
     await withPostHog(flag('ask-orora', [{ rollout_percentage: 100 }]))
     assert.deepEqual(flagStatus(), { source: 'posthog', ready: true })
-    assert.equal((await evaluateFlags(person(1)))['ask-orora'], true)
+    assert.equal((await evaluateFlags(makePerson(1)))['ask-orora'], true)
     await withPostHog(flag('ask-orora', [{ rollout_percentage: 100 }], false))
-    assert.equal((await evaluateFlags(person(1)))['ask-orora'], false)
+    assert.equal((await evaluateFlags(makePerson(1)))['ask-orora'], false)
   })
 
   it('reaches chosen people by email, and a steady share of everyone else', async () => {
     await withPostHog(flag('ask-orora', [{ properties: [emailIs('beta@example.test')], rollout_percentage: 100 }, { rollout_percentage: 25 }]))
-    assert.equal((await evaluateFlags(person(1, 'beta@example.test')))['ask-orora'], true)
-    const people = Array.from({ length: 2000 }, (_, n) => person(n))
-    const on = await Promise.all(people.map(async (p) => (await evaluateFlags(p))['ask-orora']))
+    assert.equal((await evaluateFlags(makePerson(1, 'beta@example.test')))['ask-orora'], true)
+    const people = Array.from({ length: 2000 }, (_, index) => makePerson(index))
+    const on = await Promise.all(people.map(async (person) => (await evaluateFlags(person))['ask-orora']))
     const share = on.filter(Boolean).length / people.length
     assert.ok(share > 0.21 && share < 0.29, `about a quarter, got ${share}`)
-    const again = await Promise.all(people.slice(0, 100).map(async (p) => (await evaluateFlags(p))['ask-orora']))
+    const again = await Promise.all(people.slice(0, 100).map(async (person) => (await evaluateFlags(person))['ask-orora']))
     assert.deepEqual(again, on.slice(0, 100), 'the same accounts every time')
     assert.deepEqual(await evaluateFlags(null), DEFAULT_FLAGS, 'signed out: defaults')
   })
@@ -112,8 +112,8 @@ describe('feature flags from PostHog', () => {
   it('decides on this server: PostHog only ever gets asked for the rules, never about an account', async () => {
     seen.length = 0
     await withPostHog(flag('ask-orora', [{ properties: [emailIs('beta@example.test')], rollout_percentage: 100 }]))
-    for (let n = 0; n < 20; n++) await evaluateFlags(person(n))
-    await evaluateFlags(person(99, 'beta@example.test'))
+    for (let index = 0; index < 20; index++) await evaluateFlags(makePerson(index))
+    await evaluateFlags(makePerson(99, 'beta@example.test'))
     await closeFlags()
     assert.ok(seen.length > 0)
     for (const request of seen) {
@@ -127,7 +127,7 @@ describe('feature flags from PostHog', () => {
   it('keeps every flag at its default when PostHog can’t decide or can’t be reached', async () => {
     // A flag PostHog hasn't been told about.
     await withPostHog({ flags: [], group_type_mapping: {}, cohorts: {} })
-    assert.deepEqual(await evaluateFlags(person(1)), DEFAULT_FLAGS)
+    assert.deepEqual(await evaluateFlags(makePerson(1)), DEFAULT_FLAGS)
     // A rule that only PostHog's servers can decide (a static cohort): not sent there, so off.
     await withPostHog({
       flags: [{ id: 1, key: 'ask-orora', active: true, filters: { groups: [{ properties: [{ key: 'id', type: 'cohort', value: 7 }], rollout_percentage: 100 }] } }],
@@ -135,8 +135,8 @@ describe('feature flags from PostHog', () => {
       cohorts: {},
     })
     seen.length = 0
-    assert.deepEqual(await evaluateFlags(person(1)), DEFAULT_FLAGS)
-    assert.ok(seen.every((r) => r.url.startsWith('/flags/definitions')))
+    assert.deepEqual(await evaluateFlags(makePerson(1)), DEFAULT_FLAGS)
+    assert.ok(seen.every((request) => request.url.startsWith('/flags/definitions')))
     // Nothing listening.
     const closed = createServer()
     await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve))
@@ -144,7 +144,7 @@ describe('feature flags from PostHog', () => {
     await new Promise((resolve) => closed.close(resolve))
     await configureFlags({ POSTHOG_KEY: PROJECT_KEY, POSTHOG_SECRET_KEY: SECRET_KEY, POSTHOG_HOST: `http://127.0.0.1:${port}` })
     assert.deepEqual(flagStatus(), { source: 'posthog', ready: false })
-    assert.deepEqual(await evaluateFlags(person(1)), DEFAULT_FLAGS)
+    assert.deepEqual(await evaluateFlags(makePerson(1)), DEFAULT_FLAGS)
   })
 
   it('tells a browser its account’s answers', async () => {

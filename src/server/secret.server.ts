@@ -48,9 +48,9 @@ export function secrets() {
   }
   const previous = (process.env.ORORA_VAULT_PREVIOUS_SECRETS ?? '')
     .split(',')
-    .map((s) => s.trim())
+    .map((secret) => secret.trim())
     .filter(Boolean)
-    .map((s) => validSecret(s, 'ORORA_VAULT_PREVIOUS_SECRETS'))
+    .map((secret) => validSecret(secret, 'ORORA_VAULT_PREVIOUS_SECRETS'))
   const asSecret = (value: string) => ({ id: fingerprint(value), value: Buffer.from(value, 'utf8') })
   const first = asSecret(current)
   cachedSecrets = { current: first, all: [first, ...previous.map(asSecret)] }

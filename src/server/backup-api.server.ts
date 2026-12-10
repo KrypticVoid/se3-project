@@ -45,9 +45,9 @@ function toItem(record: BackupRecord): BackupItem | null {
   }
 }
 
-async function current(s: AccountStore, userId: string) {
+async function current(accountStore: AccountStore, userId: string) {
   const items = new Map<BackedUpSetting, BackupItem>()
-  for (const record of await s.backups(userId)) {
+  for (const record of await accountStore.backups(userId)) {
     const item = toItem(record)
     if (item) items.set(item.name, item)
   }
@@ -70,8 +70,8 @@ export async function handleBackup(request: Request): Promise<Response> {
   const wait = await limiter.take(`backup|address|${clientIp(request)}`, RULES.backupAddress)
   if (wait) return tooMany(wait)
   try {
-    const s = await store()
-    const active = await currentSession(s, request)
+    const accountStore = await store()
+    const active = await currentSession(accountStore, request)
     if (!active) {
       // Say why when the session ended recently, so the device can tell the person.
       const reason = endedReason(tokenHashOf(request))
@@ -83,13 +83,13 @@ export async function handleBackup(request: Request): Promise<Response> {
 
     if (request.method === 'GET') {
       if (user.demo) {
-        return json({ enabled: false, versions: Object.fromEntries(BACKED_UP_SETTINGS.map((n) => [n, 0])), items: [] })
+        return json({ enabled: false, versions: Object.fromEntries(BACKED_UP_SETTINGS.map((name) => [name, 0])), items: [] })
       }
       const held = versionsHeld(new URL(request.url).searchParams.get('have'))
-      const items = await current(s, user.id)
-      const versions = Object.fromEntries(BACKED_UP_SETTINGS.map((n) => [n, items.get(n)?.version ?? 0]))
+      const items = await current(accountStore, user.id)
+      const versions = Object.fromEntries(BACKED_UP_SETTINGS.map((name) => [name, items.get(name)?.version ?? 0]))
       // Only what differs from this device's copies; usually nothing.
-      const differ = BACKED_UP_SETTINGS.filter((n) => (held[n] ?? 0) !== versions[n]).map((n) => items.get(n) ?? nothing(n))
+      const differ = BACKED_UP_SETTINGS.filter((name) => (held[name] ?? 0) !== versions[name]).map((name) => items.get(name) ?? nothing(name))
       return json({ enabled: true, versions, items: differ })
     }
 
@@ -108,23 +108,23 @@ export async function handleBackup(request: Request): Promise<Response> {
       if (!parsed.success) return fail(400, 'validation_error', messages.error_request_invalid())
 
       // Each setting with its envelope as the text that's stored.
-      const items = parsed.data.items.map((i) => ({ ...i, stored: JSON.stringify(i.envelope) }))
-      const incoming = items.reduce((total, i) => total + i.stored.length, 0)
-      const kept = (await s.backups(user.id)).filter((r) => !items.some((i) => i.name === r.name))
-      if (kept.reduce((total, r) => total + r.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
+      const items = parsed.data.items.map((item) => ({ ...item, stored: JSON.stringify(item.envelope) }))
+      const incoming = items.reduce((total, item) => total + item.stored.length, 0)
+      const kept = (await accountStore.backups(user.id)).filter((record) => !items.some((item) => item.name === record.name))
+      if (kept.reduce((total, record) => total + record.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
         return fail(413, 'backup_full', messages.error_backup_full())
       }
       const byteWait = await limiter.take(`backup|bytes|${clientIp(request)}`, RULES.backupAddressBytes, Date.now(), incoming)
       if (byteWait) return tooMany(byteWait)
-      const versions = await s.saveBackups(
+      const versions = await accountStore.saveBackups(
         user.id,
-        items.map((i) => ({ name: i.name, baseVersion: i.baseVersion, envelope: i.stored })),
+        items.map((item) => ({ name: item.name, baseVersion: item.baseVersion, envelope: item.stored })),
         Date.now(),
       )
       if (!versions) {
-        const now = await current(s, user.id)
+        const now = await current(accountStore, user.id)
         return fail(409, 'conflict', messages.error_backup_conflict(), {
-          current: items.map((i) => now.get(i.name) ?? nothing(i.name)),
+          current: items.map((item) => now.get(item.name) ?? nothing(item.name)),
         })
       }
       return json({ versions })

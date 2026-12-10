@@ -28,6 +28,19 @@ When a change is bigger than that, split it:
 For example, a release that mixes security hardening, UI fixes and a restructure is three PRs, and the
 restructure itself is one PR per folder it moves.
 
+## Naming
+
+Name things for what they hold, so a line reads without scrolling back to see where a name came from:
+`transactions.filter((transaction) => transaction.amount < 0)`, not `(t) => t.amount < 0`;
+`catch (error)`, not `catch (e)`; `previous`, `context`, `element`, not `prev`, `ctx`, `el`. When the
+natural name is taken in that scope, pick the role instead (`candidate`, `existing`, `row`) rather than
+shadowing it. Messages are imported as `import * as messages from '~/paraglide/messages.js'`.
+
+Short names stay where they are the convention: `i` and `j` for loop indices, `a` and `b` for a comparator
+or a symmetric pair (`sort((a, b) => …)`, `contrast(a, b)`), and `x`, `y`, `cx`, `cy` for coordinates.
+Keys in stored or sent formats keep their names (`iv`, `ct`, `v` in the encrypted envelope, `q` in the
+address), since renaming them would break saved data and links.
+
 ## Tests
 
 | Kind | Where | Run |

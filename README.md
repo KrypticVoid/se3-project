@@ -186,7 +186,7 @@ scripts/            the node:test loader and the illustration builder
   feature flags, analytics, and signing out other devices.
 - [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),
   [`src/mocks/README.md`](src/mocks/README.md): conventions and how each part works.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, tests, and writing copy.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, naming, tests, and writing copy.
 
 ## References and studies
 

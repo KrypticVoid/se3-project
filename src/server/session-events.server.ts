@@ -221,7 +221,7 @@ function busy() {
 }
 
 /** Closes without a reason after maxAgeMs, on shutdown, or when the browser goes away. */
-export function openSessionStream(s: AccountStore, active: ActiveSession, request: Request, timing: Partial<StreamTiming> = {}): Response {
+export function openSessionStream(accountStore: AccountStore, active: ActiveSession, request: Request, timing: Partial<StreamTiming> = {}): Response {
   const { heartbeatMs, recheckMs, maxAgeMs } = { ...STREAM_TIMING, ...timing }
   if (watcherCount() >= MAX_STREAMS) return busy()
   closeOnShutdown()
@@ -266,8 +266,8 @@ export function openSessionStream(s: AccountStore, active: ActiveSession, reques
       }
 
       // Timers never keep the process alive on their own (or `node --test` from exiting).
-      const every = (ms: number, fn: () => void) => {
-        const timer = setInterval(fn, ms)
+      const every = (ms: number, task: () => void) => {
+        const timer = setInterval(task, ms)
         timer.unref?.()
         timers.push(timer)
       }
@@ -286,7 +286,7 @@ export function openSessionStream(s: AccountStore, active: ActiveSession, reques
       every(heartbeatMs, () => send(': ping\n\n'))
       every(recheckMs, () => {
         // store.session, not currentSession: an idle stream mustn't keep the session alive.
-        void s.session(hash).then(
+        void accountStore.session(hash).then(
           (row) => {
             if (!row || row.expiresAt <= Date.now()) finish(endedReason(hash) ?? lapsedReason(row))
           },

@@ -91,14 +91,14 @@ async function read<T>(request: Request, schema: z.ZodType<T>): Promise<{ data: 
   return { data: parsed.data }
 }
 
-const publicUser = (u: UserRecord): User => ({
-  id: u.id,
-  name: u.name,
-  email: u.email,
-  createdAt: new Date(u.createdAt).toISOString(),
-  ...(u.demo && { demo: true }),
+const publicUser = (user: UserRecord): User => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  createdAt: new Date(user.createdAt).toISOString(),
+  ...(user.demo && { demo: true }),
   // The shared demo account is never sent through the welcome.
-  setup: { recoverySaved: u.demo || u.recoverySavedAt !== null, started: u.demo || u.startedAt !== null },
+  setup: { recoverySaved: user.demo || user.recoverySavedAt !== null, started: user.demo || user.startedAt !== null },
 })
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
@@ -116,11 +116,11 @@ let ready: Promise<AccountStore> | null = null
 /** Joins the other instances (with Postgres), and creates the demo account unless ORORA_DEMO_ACCOUNT=false. */
 export function store(): Promise<AccountStore> {
   ready ??= accountStore()
-    .then(async (s) => {
+    .then(async (accountStore) => {
       // Without it, other instances' devices still hear at their stream's next check: not worth failing for.
-      if (s.sessionBus) await connectSessionBus(s.sessionBus).catch((error: unknown) => console.error('[sessions] not listening for other instances', error))
-      if (process.env.ORORA_DEMO_ACCOUNT !== 'false') await ensureDemoAccount(s)
-      return s
+      if (accountStore.sessionBus) await connectSessionBus(accountStore.sessionBus).catch((error: unknown) => console.error('[sessions] not listening for other instances', error))
+      if (process.env.ORORA_DEMO_ACCOUNT !== 'false') await ensureDemoAccount(accountStore)
+      return accountStore
     })
     .catch((error: unknown) => {
       ready = null
@@ -130,15 +130,15 @@ export function store(): Promise<AccountStore> {
 }
 
 // Made from its public password, without a recovery code; remade if a replaced secret broke its hash.
-async function ensureDemoAccount(s: AccountStore) {
-  const existing = await s.userByEmail(DEMO_CREDENTIALS.email)
+async function ensureDemoAccount(accountStore: AccountStore) {
+  const existing = await accountStore.userByEmail(DEMO_CREDENTIALS.email)
   if (existing && knowsSecretOf(existing.authHash)) return
-  if (existing) announceEnded(await s.deleteUser(existing.id), 'expired')
+  if (existing) announceEnded(await accountStore.deleteUser(existing.id), 'expired')
   const kdf = { salt: newSalt(), iterations: PBKDF2_ITERATIONS }
   const keys = await passwordKeys(DEMO_CREDENTIALS.password, kdf)
   const recovery = await recoveryKeys(newRecoveryCode())
   const raw = newDataKey()
-  await s.insertUser({
+  await accountStore.insertUser({
     id: 'usr_demo',
     email: DEMO_CREDENTIALS.email,
     name: DEMO_CREDENTIALS.name,
@@ -156,19 +156,19 @@ async function ensureDemoAccount(s: AccountStore) {
 }
 
 let lastSweep = 0
-function sweepExpired(s: AccountStore, now: number) {
+function sweepExpired(accountStore: AccountStore, now: number) {
   if (now - lastSweep < 60 * 60 * 1000) return
   lastSweep = now
-  void s.deleteExpiredSessions(now).catch((error: unknown) => console.error('[auth] sweeping sessions failed', error))
+  void accountStore.deleteExpiredSessions(now).catch((error: unknown) => console.error('[auth] sweeping sessions failed', error))
 }
 
 /* ---------------------------------------------------------------- handlers */
 
-type Context = { request: Request; s: AccountStore; ip: string }
+type Context = { request: Request; store: AccountStore; ip: string }
 
 // Failures count per account and address, and per account from every address (a higher limit).
-const failureLimits = (ctx: Context, account: string): [string, Rule][] => [
-  [`fail|${account}|${ctx.ip}`, RULES.accountAddressFailures],
+const failureLimits = (context: Context, account: string): [string, Rule][] => [
+  [`fail|${account}|${context.ip}`, RULES.accountAddressFailures],
   [`fail|${account}`, RULES.accountFailures],
 ]
 
@@ -185,8 +185,8 @@ async function countFailure(limits: [string, Rule][]) {
 }
 
 /** Answered exactly as a wrong key would be, same time and limits, so replies reveal no emails. */
-async function noSuchAccount(ctx: Context, email: string, wrong: () => Response) {
-  const limits = failureLimits(ctx, email)
+async function noSuchAccount(context: Context, email: string, wrong: () => Response) {
+  const limits = failureLimits(context, email)
   const wait = await blockedBy(limits)
   if (wait) return tooMany(wait)
   await burn()
@@ -195,9 +195,9 @@ async function noSuchAccount(ctx: Context, email: string, wrong: () => Response)
 }
 
 /** Null when the key matches, else the response to send. Failures count against the account. */
-async function prove(ctx: Context, user: UserRecord, key: string, stored: string, wrong: () => Response) {
+async function prove(context: Context, user: UserRecord, key: string, stored: string, wrong: () => Response) {
   // The demo's password is public: nothing to guess, and a lock would shut every visitor out.
-  const limits = user.demo ? [] : failureLimits(ctx, user.id)
+  const limits = user.demo ? [] : failureLimits(context, user.id)
   const wait = await blockedBy(limits)
   if (wait) return tooMany(wait)
   const { ok, stale } = await verifyKey(key, stored)
@@ -208,16 +208,16 @@ async function prove(ctx: Context, user: UserRecord, key: string, stored: string
   // Only this address's count: clearing the account's would give spread-out guessing a fresh start.
   if (limits[0]) await limiter.clear(limits[0][0])
   // Made with a previous server secret: re-make it with the current one while we have the key.
-  if (stale) await ctx.s.updateUser(user.id, stored === user.authHash ? { authHash: await hashKey(key) } : { recoveryHash: await hashKey(key) })
+  if (stale) await context.store.updateUser(user.id, stored === user.authHash ? { authHash: await hashKey(key) } : { recoveryHash: await hashKey(key) })
   return null
 }
 
-async function signedIn(ctx: Context, user: UserRecord, status: number, extra: Record<string, unknown> = {}) {
+async function signedIn(context: Context, user: UserRecord, status: number, extra: Record<string, unknown> = {}) {
   const now = Date.now()
-  const { token, session } = await startSession(ctx.s, user.id, now)
-  sweepExpired(ctx.s, now)
+  const { token, session } = await startSession(context.store, user.id, now)
+  sweepExpired(context.store, now)
   return json({ user: publicUser(user), deviceKey: session.deviceKey, ...extra }, status, {
-    cookie: sessionCookie(ctx.request, token),
+    cookie: sessionCookie(context.request, token),
   })
 }
 
@@ -226,113 +226,113 @@ const wrongCode = () =>
   fail(400, 'wrong_code', messages.error_recovery_code_wrong(), { code: [messages.error_recovery_code_wrong_field()] })
 
 /** Sign-in and recovery attempts from one address, right or wrong. */
-const attempt = (ctx: Context) => limiter.take(`try|${ctx.ip}`, RULES.addressAttempts)
+const attempt = (context: Context) => limiter.take(`try|${context.ip}`, RULES.addressAttempts)
 
-const routes: Record<string, (ctx: Context) => Promise<Response>> = {
-  async 'POST prelogin'(ctx) {
-    const input = await read(ctx.request, preloginRequestSchema)
+const routes: Record<string, (context: Context) => Promise<Response>> = {
+  async 'POST prelogin'(context) {
+    const input = await read(context.request, preloginRequestSchema)
     if ('response' in input) return input.response
     const email = normalizeEmail(input.data.email)
-    const user = await ctx.s.userByEmail(email)
+    const user = await context.store.userByEmail(email)
     return json({ kdf: user ? { salt: user.kdfSalt, iterations: user.kdfIterations } : fakeKdf(email) })
   },
 
-  async 'POST register'(ctx) {
-    const wait = await limiter.take(`register|${ctx.ip}`, RULES.registrations)
+  async 'POST register'(context) {
+    const wait = await limiter.take(`register|${context.ip}`, RULES.registrations)
     if (wait) return tooMany(wait)
-    const input = await read(ctx.request, registerRequestSchema)
+    const input = await read(context.request, registerRequestSchema)
     if ('response' in input) return input.response
-    const d = input.data
+    const body = input.data
     const user: UserRecord = {
       id: `usr_${randomBytes(9).toString('base64url')}`,
-      email: normalizeEmail(d.email),
-      name: d.name.trim(),
+      email: normalizeEmail(body.email),
+      name: body.name.trim(),
       createdAt: Date.now(),
-      authHash: await hashKey(d.authKey),
-      kdfSalt: d.kdf.salt,
-      kdfIterations: d.kdf.iterations,
-      passwordKey: d.passwordKey,
-      recoveryHash: await hashKey(d.recoveryAuthKey),
-      recoveryKey: d.recoveryKey,
+      authHash: await hashKey(body.authKey),
+      kdfSalt: body.kdf.salt,
+      kdfIterations: body.kdf.iterations,
+      passwordKey: body.passwordKey,
+      recoveryHash: await hashKey(body.recoveryAuthKey),
+      recoveryKey: body.recoveryKey,
       demo: false,
       // Set up on the welcome page: the recovery code first, then how they'd like to start.
       recoverySavedAt: null,
       startedAt: null,
     }
-    if (!(await ctx.s.insertUser(user))) {
+    if (!(await context.store.insertUser(user))) {
       return fail(409, 'email_taken', messages.error_email_taken(), { email: [messages.error_email_taken_field()] })
     }
-    return signedIn(ctx, user, 201)
+    return signedIn(context, user, 201)
   },
 
-  async 'POST login'(ctx) {
-    const wait = await attempt(ctx)
+  async 'POST login'(context) {
+    const wait = await attempt(context)
     if (wait) return tooMany(wait)
-    const input = await read(ctx.request, loginRequestSchema)
+    const input = await read(context.request, loginRequestSchema)
     if ('response' in input) return input.response
     const email = normalizeEmail(input.data.email)
-    const user = await ctx.s.userByEmail(email)
-    if (!user) return noSuchAccount(ctx, email, invalidCredentials)
-    const refused = await prove(ctx, user, input.data.authKey, user.authHash, invalidCredentials)
+    const user = await context.store.userByEmail(email)
+    if (!user) return noSuchAccount(context, email, invalidCredentials)
+    const refused = await prove(context, user, input.data.authKey, user.authHash, invalidCredentials)
     if (refused) return refused
-    return signedIn(ctx, user, 200, { passwordKey: user.passwordKey })
+    return signedIn(context, user, 200, { passwordKey: user.passwordKey })
   },
 
-  async 'POST logout'(ctx) {
-    const active = await currentSession(ctx.s, ctx.request)
+  async 'POST logout'(context) {
+    const active = await currentSession(context.store, context.request)
     // ?ended=1 drops a dead cookie, but never ends a session another tab has since started.
-    if (new URL(ctx.request.url).searchParams.get('ended') === '1') return active ? empty() : empty(clearedCookie(ctx.request))
+    if (new URL(context.request.url).searchParams.get('ended') === '1') return active ? empty() : empty(clearedCookie(context.request))
     if (active) {
-      await ctx.s.deleteSession(active.session.tokenHash)
+      await context.store.deleteSession(active.session.tokenHash)
       // Other tabs in this browser share the session; the one holding the stream hears it here.
-      const inactive = new URL(ctx.request.url).searchParams.get('reason') === 'inactive'
+      const inactive = new URL(context.request.url).searchParams.get('reason') === 'inactive'
       announceEnded([active.session.tokenHash], inactive ? 'inactive' : 'signed_out')
     }
-    return empty(clearedCookie(ctx.request))
+    return empty(clearedCookie(context.request))
   },
 
-  async 'POST recovery/start'(ctx) {
-    const wait = await attempt(ctx)
+  async 'POST recovery/start'(context) {
+    const wait = await attempt(context)
     if (wait) return tooMany(wait)
-    const input = await read(ctx.request, recoveryStartSchema)
+    const input = await read(context.request, recoveryStartSchema)
     if ('response' in input) return input.response
     const email = normalizeEmail(input.data.email)
-    const user = await ctx.s.userByEmail(email)
-    if (!user) return noSuchAccount(ctx, email, wrongCode)
-    const refused = await prove(ctx, user, input.data.recoveryAuthKey, user.recoveryHash, wrongCode)
+    const user = await context.store.userByEmail(email)
+    if (!user) return noSuchAccount(context, email, wrongCode)
+    const refused = await prove(context, user, input.data.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
     return json({ recoveryKey: user.recoveryKey })
   },
 
-  async 'POST recovery/finish'(ctx) {
-    const wait = await attempt(ctx)
+  async 'POST recovery/finish'(context) {
+    const wait = await attempt(context)
     if (wait) return tooMany(wait)
-    const input = await read(ctx.request, recoveryFinishSchema)
+    const input = await read(context.request, recoveryFinishSchema)
     if ('response' in input) return input.response
-    const d = input.data
-    const email = normalizeEmail(d.email)
-    const user = await ctx.s.userByEmail(email)
-    if (!user) return noSuchAccount(ctx, email, wrongCode)
-    const refused = await prove(ctx, user, d.recoveryAuthKey, user.recoveryHash, wrongCode)
+    const body = input.data
+    const email = normalizeEmail(body.email)
+    const user = await context.store.userByEmail(email)
+    if (!user) return noSuchAccount(context, email, wrongCode)
+    const refused = await prove(context, user, body.recoveryAuthKey, user.recoveryHash, wrongCode)
     if (refused) return refused
     // A used recovery code is replaced, every device signs in again, and the person confirms the new code.
     const changes = {
-      authHash: await hashKey(d.authKey),
-      kdfSalt: d.kdf.salt,
-      kdfIterations: d.kdf.iterations,
-      passwordKey: d.passwordKey,
-      recoveryHash: await hashKey(d.newRecoveryAuthKey),
-      recoveryKey: d.newRecoveryKey,
+      authHash: await hashKey(body.authKey),
+      kdfSalt: body.kdf.salt,
+      kdfIterations: body.kdf.iterations,
+      passwordKey: body.passwordKey,
+      recoveryHash: await hashKey(body.newRecoveryAuthKey),
+      recoveryKey: body.newRecoveryKey,
       recoverySavedAt: null,
     }
-    await ctx.s.updateUser(user.id, changes)
+    await context.store.updateUser(user.id, changes)
     // Before the new session starts, so only the old ones hear it.
-    announceEnded(await ctx.s.deleteSessions(user.id), 'password_reset')
-    return signedIn(ctx, { ...user, ...changes }, 200)
+    announceEnded(await context.store.deleteSessions(user.id), 'password_reset')
+    return signedIn(context, { ...user, ...changes }, 200)
   },
 }
 
-const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Promise<Response>> = {
+const sessionRoutes: Record<string, (context: Context, active: ActiveSession) => Promise<Response>> = {
   async 'GET me'(_ctx, { user, session }) {
     return json({ user: publicUser(user), deviceKey: session.deviceKey })
   },
@@ -348,73 +348,73 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
   },
 
   /** The tab's quiet session-ended stream. The demo can't be signed out elsewhere, so it gets 204. */
-  async 'GET events'(ctx, active) {
+  async 'GET events'(context, active) {
     if (active.user.demo) return empty()
-    return openSessionStream(ctx.s, active, ctx.request)
+    return openSessionStream(context.store, active, context.request)
   },
 
-  async 'PATCH me'(ctx, { user }) {
+  async 'PATCH me'(context, { user }) {
     if (user.demo) return demoLocked()
-    const input = await read(ctx.request, profileUpdateSchema)
+    const input = await read(context.request, profileUpdateSchema)
     if ('response' in input) return input.response
     const changes = { name: input.data.name.trim(), email: normalizeEmail(input.data.email) }
-    if (!(await ctx.s.updateUser(user.id, changes))) {
+    if (!(await context.store.updateUser(user.id, changes))) {
       return fail(409, 'email_taken', messages.error_email_in_use(), { email: [messages.error_email_in_use_field()] })
     }
     return json({ user: publicUser({ ...user, ...changes }) })
   },
 
-  async 'DELETE me'(ctx, { user, session }) {
+  async 'DELETE me'(context, { user, session }) {
     if (user.demo) return demoLocked()
-    const input = await read(ctx.request, deleteRequestSchema)
+    const input = await read(context.request, deleteRequestSchema)
     if ('response' in input) return input.response
-    const refused = await prove(ctx, user, input.data.authKey, user.authHash, () =>
+    const refused = await prove(context, user, input.data.authKey, user.authHash, () =>
       fail(400, 'wrong_password', messages.error_password_wrong(), { password: [messages.error_password_wrong_field()] }),
     )
     if (refused) return refused
-    const ended = await ctx.s.deleteUser(user.id)
+    const ended = await context.store.deleteUser(user.id)
     // This device clears itself; every other one is told at once.
     announceEnded(
       ended.filter((hash) => hash !== session.tokenHash),
       'account_closed',
     )
-    return empty(clearedCookie(ctx.request))
+    return empty(clearedCookie(context.request))
   },
 
-  async 'POST password'(ctx, { user, session }) {
+  async 'POST password'(context, { user, session }) {
     if (user.demo) return demoLocked()
-    const input = await read(ctx.request, passwordRequestSchema)
+    const input = await read(context.request, passwordRequestSchema)
     if ('response' in input) return input.response
-    const d = input.data
-    const refused = await prove(ctx, user, d.currentAuthKey, user.authHash, () =>
+    const body = input.data
+    const refused = await prove(context, user, body.currentAuthKey, user.authHash, () =>
       fail(400, 'wrong_password', messages.error_current_password_wrong(), { currentPassword: [messages.error_current_password_wrong_field()] }),
     )
     if (refused) return refused
-    await ctx.s.updateUser(user.id, { authHash: await hashKey(d.authKey), kdfSalt: d.kdf.salt, kdfIterations: d.kdf.iterations, passwordKey: d.passwordKey })
+    await context.store.updateUser(user.id, { authHash: await hashKey(body.authKey), kdfSalt: body.kdf.salt, kdfIterations: body.kdf.iterations, passwordKey: body.passwordKey })
     // Anyone who knew the old password is signed out everywhere else, at once.
-    const ended = await ctx.s.deleteSessions(user.id, session.tokenHash)
+    const ended = await context.store.deleteSessions(user.id, session.tokenHash)
     announceEnded(ended, 'password_changed')
     return json({ ended: ended.length })
   },
 
-  async 'POST recovery/rotate'(ctx, { user }) {
+  async 'POST recovery/rotate'(context, { user }) {
     if (user.demo) return demoLocked()
-    const input = await read(ctx.request, recoveryRotateSchema)
+    const input = await read(context.request, recoveryRotateSchema)
     if ('response' in input) return input.response
-    const d = input.data
-    const refused = await prove(ctx, user, d.authKey, user.authHash, () =>
+    const body = input.data
+    const refused = await prove(context, user, body.authKey, user.authHash, () =>
       fail(400, 'wrong_password', messages.error_password_wrong(), { password: [messages.error_password_wrong_field()] }),
     )
     if (refused) return refused
     // A new code is shown once; until the person confirms they kept it, it counts as unsaved.
-    const changes = { recoveryHash: await hashKey(d.recoveryAuthKey), recoveryKey: d.recoveryKey, recoverySavedAt: null }
-    await ctx.s.updateUser(user.id, changes)
+    const changes = { recoveryHash: await hashKey(body.recoveryAuthKey), recoveryKey: body.recoveryKey, recoverySavedAt: null }
+    await context.store.updateUser(user.id, changes)
     return json({ user: publicUser({ ...user, ...changes }) })
   },
 
   /** Only account metadata changes here. The demo account is always set up, so it's answered as is. */
-  async 'POST setup'(ctx, { user }) {
-    const input = await read(ctx.request, setupRequestSchema)
+  async 'POST setup'(context, { user }) {
+    const input = await read(context.request, setupRequestSchema)
     if ('response' in input) return input.response
     if (user.demo) return json({ user: publicUser(user) })
     const now = Date.now()
@@ -425,25 +425,25 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
         return fail(409, 'recovery_replaced', messages.error_recovery_replaced())
       }
       const changes = { recoverySavedAt: user.recoverySavedAt ?? now }
-      await ctx.s.updateUser(user.id, changes)
+      await context.store.updateUser(user.id, changes)
       return json({ user: publicUser({ ...user, ...changes }) })
     }
     if (user.recoverySavedAt === null) {
       return fail(409, 'recovery_unsaved', messages.error_recovery_unsaved())
     }
     const changes = { startedAt: user.startedAt ?? now }
-    await ctx.s.updateUser(user.id, changes)
+    await context.store.updateUser(user.id, changes)
     return json({ user: publicUser({ ...user, ...changes }) })
   },
 
-  async 'GET sessions'(ctx, { user }) {
-    return json({ count: await ctx.s.countSessions(user.id, Date.now()) })
+  async 'GET sessions'(context, { user }) {
+    return json({ count: await context.store.countSessions(user.id, Date.now()) })
   },
 
-  async 'POST sessions/revoke-others'(ctx, { user, session }) {
+  async 'POST sessions/revoke-others'(context, { user, session }) {
     if (user.demo) return demoLocked()
     // Tabs in this browser share this session, so they stay signed in.
-    const ended = await ctx.s.deleteSessions(user.id, session.tokenHash)
+    const ended = await context.store.deleteSessions(user.id, session.tokenHash)
     announceEnded(ended, 'signed_out_elsewhere')
     return json({ ended: ended.length })
   },
@@ -459,14 +459,14 @@ export async function handleAuth(request: Request, path: string): Promise<Respon
   const wait = await (watching ? limiter.take(`watch|${ip}`, RULES.sessionWatch) : limiter.take(`any|${ip}`, RULES.addressRequests))
   if (wait) return tooMany(wait)
   try {
-    const ctx: Context = { request, s: await store(), ip }
+    const context: Context = { request, store: await store(), ip }
     const open = routes[key]
-    if (open) return await open(ctx)
+    if (open) return await open(context)
     const guarded = sessionRoutes[key]
     if (!guarded) return fail(404, 'not_found', messages.error_not_found())
-    const active = await currentSession(ctx.s, request, Date.now(), { extend: !watching })
+    const active = await currentSession(context.store, request, Date.now(), { extend: !watching })
     if (!active) return unauthorized(endedReason(tokenHashOf(request)))
-    return await guarded(ctx, active)
+    return await guarded(context, active)
   } catch (error) {
     console.error('[auth]', key, error)
     return fail(500, 'server_error', messages.error_server())

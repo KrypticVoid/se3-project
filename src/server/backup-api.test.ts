@@ -106,7 +106,7 @@ describe('the account backup', () => {
     // A device whose copy is newer than the backup's (the backup lost it) is told so.
     const ahead = await backup('GET', cookie, { have: 'budgets.4' })
     assert.deepEqual(
-      ahead.body.items.find((i: { name: string }) => i.name === 'budgets'),
+      ahead.body.items.find((item: { name: string }) => item.name === 'budgets'),
       { name: 'budgets', version: 0, envelope: null },
     )
   })
@@ -134,7 +134,7 @@ describe('the account backup', () => {
     })
     assert.equal(refused.status, 409)
     assert.deepEqual(
-      refused.body.current.map((i: { name: string; version: number }) => [i.name, i.version]),
+      refused.body.current.map((item: { name: string; version: number }) => [item.name, item.version]),
       [
         ['manual', 0],
         ['goals', 2],
@@ -150,7 +150,7 @@ describe('the account backup', () => {
     assert.equal(saved.status, 200)
     assert.deepEqual(saved.body.versions, { preferences: 1 })
     const pulled = await backup('GET', cookie, { have: 'preferences.0' })
-    const item = pulled.body.items.find((i: { name: string }) => i.name === 'preferences')
+    const item = pulled.body.items.find((entry: { name: string }) => entry.name === 'preferences')
     // The server holds only ciphertext: the choice doesn't appear in what it stored or sends back.
     assert.ok(!JSON.stringify(await (await store()).backups(userId)).includes('changedAt'))
     assert.deepEqual((await open(key, userId, 'setting:preferences', item.envelope, accountPreferencesSchema)).ai, ai)

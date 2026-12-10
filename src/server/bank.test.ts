@@ -51,13 +51,13 @@ async function signIn(email: string, password: string) {
 }
 
 before(async () => {
-  bankApi = createServer((req, res) => {
+  bankApi = createServer((request, response) => {
     const chunks: Buffer[] = []
-    req.on('data', (c: Buffer) => chunks.push(c))
-    req.on('end', () => {
-      seen.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body: Buffer.concat(chunks).toString() })
-      res.writeHead(req.url?.startsWith('/v1/transactions') ? 200 : 201, { 'content-type': 'application/json', 'set-cookie': 'bank=secret' })
-      res.end(JSON.stringify({ ok: true, path: req.url }))
+    request.on('data', (chunk: Buffer) => chunks.push(chunk))
+    request.on('end', () => {
+      seen.push({ method: request.method ?? '', url: request.url ?? '', headers: request.headers, body: Buffer.concat(chunks).toString() })
+      response.writeHead(request.url?.startsWith('/v1/transactions') ? 200 : 201, { 'content-type': 'application/json', 'set-cookie': 'bank=secret' })
+      response.end(JSON.stringify({ ok: true, path: request.url }))
     })
   })
   await new Promise<void>((resolve) => bankApi.listen(0, '127.0.0.1', resolve))

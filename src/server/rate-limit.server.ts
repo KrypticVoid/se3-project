@@ -52,29 +52,29 @@ export function memoryLimiter(): Limiter {
   const windows = new Map<string, Window>()
 
   function current(key: string, rule: Rule, now: number): Window {
-    let w = windows.get(key)
-    if (!w || w.resetAt <= now) {
-      w = { count: 0, resetAt: now + rule.windowMs }
-      windows.set(key, w)
+    let rateWindow = windows.get(key)
+    if (!rateWindow || rateWindow.resetAt <= now) {
+      rateWindow = { count: 0, resetAt: now + rule.windowMs }
+      windows.set(key, rateWindow)
       if (windows.size > 50_000) sweep(now)
     }
-    return w
+    return rateWindow
   }
 
   function sweep(now: number) {
-    for (const [key, w] of windows) if (w.resetAt <= now) windows.delete(key)
+    for (const [key, rateWindow] of windows) if (rateWindow.resetAt <= now) windows.delete(key)
   }
 
   return {
     async take(key, rule, now = Date.now(), cost = 1) {
-      const w = current(key, rule, now)
-      if (w.count + cost > rule.limit) return secondsUntil(w.resetAt, now)
-      w.count += cost
+      const rateWindow = current(key, rule, now)
+      if (rateWindow.count + cost > rule.limit) return secondsUntil(rateWindow.resetAt, now)
+      rateWindow.count += cost
       return null
     },
     async blocked(key, rule, now = Date.now()) {
-      const w = windows.get(key)
-      return w && w.resetAt > now && w.count >= rule.limit ? secondsUntil(w.resetAt, now) : null
+      const rateWindow = windows.get(key)
+      return rateWindow && rateWindow.resetAt > now && rateWindow.count >= rule.limit ? secondsUntil(rateWindow.resetAt, now) : null
     },
     async fail(key, rule, now = Date.now()) {
       current(key, rule, now).count += 1
@@ -115,10 +115,10 @@ async function withLimiter<T>(count: (limiter: Limiter) => Promise<T>): Promise<
 
 /** The limiter every handler uses: shared through Postgres when the accounts are there, else in memory. */
 export const limiter: Limiter = {
-  take: (key, rule, now, cost) => withLimiter((l) => l.take(key, rule, now, cost)),
-  blocked: (key, rule, now) => withLimiter((l) => l.blocked(key, rule, now)),
-  fail: (key, rule, now) => withLimiter((l) => l.fail(key, rule, now)),
-  clear: (key) => withLimiter((l) => l.clear(key)),
+  take: (key, rule, now, cost) => withLimiter((backend) => backend.take(key, rule, now, cost)),
+  blocked: (key, rule, now) => withLimiter((backend) => backend.blocked(key, rule, now)),
+  fail: (key, rule, now) => withLimiter((backend) => backend.fail(key, rule, now)),
+  clear: (key) => withLimiter((backend) => backend.clear(key)),
 }
 
 // Proxy headers are trusted only behind a proxy that sets them (Render); elsewhere they're forgeable.
@@ -126,8 +126,8 @@ const trustsProxy = () => (process.env.ORORA_TRUST_PROXY ? process.env.ORORA_TRU
 
 export function clientIp(request: Request) {
   if (trustsProxy()) {
-    const cf = request.headers.get('cf-connecting-ip')
-    if (cf) return cf.trim()
+    const cloudflareIp = request.headers.get('cf-connecting-ip')
+    if (cloudflareIp) return cloudflareIp.trim()
     const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     if (forwarded) return forwarded
   }

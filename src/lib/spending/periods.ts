@@ -8,18 +8,18 @@ import {
   type IsoDate,
   type MonthKey,
 } from '~/lib/dates'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { Period } from './schema'
 
 export type Granularity = 'day' | 'week' | 'month'
 
 // Getters, so each read gives the words in the current language.
 export const PERIOD_OPTIONS: { id: Period; label: string; short: string }[] = [
-  { id: 'this-month', get label() { return m.period_this_month() }, get short() { return m.period_this_month() } },
-  { id: 'last-month', get label() { return m.period_last_month() }, get short() { return m.period_last_month() } },
-  { id: '3m', get label() { return m.period_last_months({ count: 3 }) }, get short() { return m.period_months_short({ count: 3 }) } },
-  { id: '6m', get label() { return m.period_last_months({ count: 6 }) }, get short() { return m.period_months_short({ count: 6 }) } },
-  { id: '12m', get label() { return m.period_last_months({ count: 12 }) }, get short() { return m.period_months_short({ count: 12 }) } },
+  { id: 'this-month', get label() { return messages.period_this_month() }, get short() { return messages.period_this_month() } },
+  { id: 'last-month', get label() { return messages.period_last_month() }, get short() { return messages.period_last_month() } },
+  { id: '3m', get label() { return messages.period_last_months({ count: 3 }) }, get short() { return messages.period_months_short({ count: 3 }) } },
+  { id: '6m', get label() { return messages.period_last_months({ count: 6 }) }, get short() { return messages.period_months_short({ count: 6 }) } },
+  { id: '12m', get label() { return messages.period_last_months({ count: 12 }) }, get short() { return messages.period_months_short({ count: 12 }) } },
 ]
 
 export const DEFAULT_PERIOD: Period = 'this-month'
@@ -51,7 +51,7 @@ export function periodWindow(period: Period, asOf: IsoDate): PeriodWindow {
         chart: { from: range.from, to: endOfMonth(asOf) },
         granularity: 'day',
         label: formatRange(range),
-        previousLabel: m.period_previous_same_days(),
+        previousLabel: messages.period_previous_same_days(),
       }
     }
     case 'last-month': {

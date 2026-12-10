@@ -5,7 +5,7 @@ import { monthKey, monthsBetween, todayIso } from '~/lib/dates'
 import { vaultKey } from '~/lib/keyring'
 import { registerSignOutCleanup } from '~/lib/session-reset'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { editSettings } from './backup'
 import type { SpendingCategory } from './categories'
 import { withLink, withoutGoals, withoutLink } from './goal-links'
@@ -56,10 +56,10 @@ const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 const LIMITS = { budgets: 60, goals: 30, ownTransactions: 20_000 }
 
 const FULL = {
-  budgets: m.error_vault_full_budgets,
-  goals: m.error_vault_full_goals,
-  added: m.error_vault_full_added_transactions,
-  imported: m.error_vault_full_imported_transactions,
+  budgets: messages.error_vault_full_budgets,
+  goals: messages.error_vault_full_goals,
+  added: messages.error_vault_full_added_transactions,
+  imported: messages.error_vault_full_imported_transactions,
 }
 
 export class VaultFullError extends Error {
@@ -401,13 +401,13 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
         .join(','),
     )
   const header = [
-    m.export_csv_column_date(),
-    m.export_csv_column_merchant(),
-    m.export_csv_column_description(),
-    m.export_csv_column_category(),
-    m.export_csv_column_amount(),
-    m.export_csv_column_account(),
-    m.export_csv_column_source(),
+    messages.export_csv_column_date(),
+    messages.export_csv_column_merchant(),
+    messages.export_csv_column_description(),
+    messages.export_csv_column_category(),
+    messages.export_csv_column_amount(),
+    messages.export_csv_column_account(),
+    messages.export_csv_column_source(),
   ]
     .map(csvCell)
     .join(',')

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, spendingCategorySchema, type SpendingCategory } from './categories'
 
 // Must not import insights.ts, which imports this.
@@ -45,14 +45,14 @@ export type LineMeta = {
 type LineWords = { label: () => string; phrase: () => string; hint?: () => string; noun?: LineMeta['noun'] }
 
 const META: Record<Exclude<LineId, CategoryLine>, LineWords> = {
-  spent: { label: m.overview_line_spent_label, phrase: m.overview_line_spent_phrase, noun: 'purchase' },
-  food: { label: m.overview_line_food_label, phrase: m.overview_line_food_phrase, hint: m.overview_line_food_hint, noun: 'purchase' },
-  in: { label: m.overview_line_in_label, phrase: m.overview_line_in_phrase, noun: 'payment' },
-  left: { label: m.overview_line_left_label, phrase: m.overview_line_left_phrase, hint: m.overview_line_left_hint },
-  'paid-debt': { label: m.overview_line_paid_debt_label, phrase: m.overview_line_paid_debt_phrase },
-  'saved-in': { label: m.overview_line_saved_in_label, phrase: m.overview_line_saved_in_phrase },
-  owed: { label: m.overview_line_owed_label, phrase: m.overview_line_owed_phrase, hint: m.overview_line_owed_hint },
-  saved: { label: m.overview_line_saved_label, phrase: m.overview_line_saved_phrase, hint: m.overview_line_saved_hint },
+  spent: { label: messages.overview_line_spent_label, phrase: messages.overview_line_spent_phrase, noun: 'purchase' },
+  food: { label: messages.overview_line_food_label, phrase: messages.overview_line_food_phrase, hint: messages.overview_line_food_hint, noun: 'purchase' },
+  in: { label: messages.overview_line_in_label, phrase: messages.overview_line_in_phrase, noun: 'payment' },
+  left: { label: messages.overview_line_left_label, phrase: messages.overview_line_left_phrase, hint: messages.overview_line_left_hint },
+  'paid-debt': { label: messages.overview_line_paid_debt_label, phrase: messages.overview_line_paid_debt_phrase },
+  'saved-in': { label: messages.overview_line_saved_in_label, phrase: messages.overview_line_saved_in_phrase },
+  owed: { label: messages.overview_line_owed_label, phrase: messages.overview_line_owed_phrase, hint: messages.overview_line_owed_hint },
+  saved: { label: messages.overview_line_saved_label, phrase: messages.overview_line_saved_phrase, hint: messages.overview_line_saved_hint },
 }
 
 export function lineMeta(id: LineId): LineMeta {
@@ -75,15 +75,15 @@ export function selectionPhrase(ids: readonly LineId[]): string {
   const [only] = rest
   const second = rest.length === 1 && only ? lineMeta(only).phrase : ''
   return second && lead.length + second.length <= 24
-    ? m.overview_lines_phrase_pair({ first: lead, second })
-    : m.overview_lines_phrase_more({ first: lead, count: rest.length })
+    ? messages.overview_lines_phrase_pair({ first: lead, second })
+    : messages.overview_lines_phrase_more({ first: lead, count: rest.length })
 }
 
 /** "Food", "Food and all spending", "Food, all spending and paid towards debt". */
 export function listLabels(ids: readonly LineId[]): string {
   const names = ids.map((id, i) => (i === 0 ? lineMeta(id).label : lineMeta(id).label.toLowerCase()))
   if (names.length <= 1) return names.join('')
-  return m.overview_lines_list({ items: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' })
+  return messages.overview_lines_list({ items: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' })
 }
 
 /** Drops unknown and repeated ids, and lines of another kind than the first; at most three survive. */

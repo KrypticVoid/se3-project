@@ -1,6 +1,6 @@
 import { formatDay, formatDayYear, isWeekend } from '~/lib/dates'
 import { formatMoneyWhole, formatPercent } from '~/lib/money'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { DISCRETIONARY_CATEGORIES, type SpendingCategory } from '../categories'
 import { formatRate, monthsText, paymentToClear } from '../interest'
 import type { Transaction } from '../schema'
@@ -20,14 +20,14 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
   const heading = active.filter((r) => r.status === 'near' && r.projected > r.limit)
   // Only ever given two or more names.
   const listOf = ([first = '', second = '', ...rest]: string[]) =>
-    rest.length ? m.overview_note_list_more({ first, second, count: rest.length }) : m.overview_note_list_pair({ first, second })
+    rest.length ? messages.overview_note_list_more({ first, second, count: rest.length }) : messages.overview_note_list_pair({ first, second })
   const [worst] = over
   if (worst && over.length === 1) {
     candidates.push({
       id: `budget-over-${worst.id}`,
       tone: 'warning',
-      title: m.overview_note_budget_over_title({ name: worst.name }),
-      body: (worst.budget.period.kind === 'monthly' ? m.overview_note_budget_over_month_body : m.overview_note_budget_over_body)({
+      title: messages.overview_note_budget_over_title({ name: worst.name }),
+      body: (worst.budget.period.kind === 'monthly' ? messages.overview_note_budget_over_month_body : messages.overview_note_budget_over_body)({
         spent: formatMoneyWhole(worst.spent),
         limit: formatMoneyWhole(worst.limit),
       }),
@@ -38,9 +38,9 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: 'budget-over',
       tone: 'warning',
-      title: m.overview_note_budgets_over_title({ count: over.length }),
-      body: m.overview_note_budgets_over_body({
-        list: listOf(over.map((r) => m.overview_note_budgets_over_item({ name: r.name, amount: formatMoneyWhole(r.spent - r.limit) }))),
+      title: messages.overview_note_budgets_over_title({ count: over.length }),
+      body: messages.overview_note_budgets_over_body({
+        list: listOf(over.map((r) => messages.overview_note_budgets_over_item({ name: r.name, amount: formatMoneyWhole(r.spent - r.limit) }))),
       }),
       category: worst.category ?? undefined,
       score: 100,
@@ -53,17 +53,17 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       tone: 'warning',
       title:
         heading.length === 1
-          ? m.overview_note_budget_near_title({ name: next.name })
-          : m.overview_note_budgets_near_title({ count: heading.length }),
+          ? messages.overview_note_budget_near_title({ name: next.name })
+          : messages.overview_note_budgets_near_title({ count: heading.length }),
       body:
         heading.length === 1
-          ? m.overview_note_budget_near_body({
+          ? messages.overview_note_budget_near_body({
               projected: formatMoneyWhole(next.projected),
               date: formatDay(next.window.to),
               over: formatMoneyWhole(next.projected - next.limit),
               limit: formatMoneyWhole(next.limit),
             })
-          : m.overview_note_budgets_near_body({ list: listOf(heading.map((r) => r.name)) }),
+          : messages.overview_note_budgets_near_body({ list: listOf(heading.map((r) => r.name)) }),
       category: next.category ?? undefined,
       score: 90,
     })
@@ -76,35 +76,35 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       candidates.push({
         id: `goal-done-${goal.id}`,
         tone: 'positive',
-        title: saving ? m.overview_note_goal_reached_title({ goal: goal.name }) : m.overview_note_debt_paid_title({ goal: goal.name }),
+        title: saving ? messages.overview_note_goal_reached_title({ goal: goal.name }) : messages.overview_note_debt_paid_title({ goal: goal.name }),
         body: saving
-          ? m.overview_note_goal_reached_body({ saved: formatMoneyWhole(row.current), target: formatMoneyWhole(goal.target) })
-          : m.overview_note_debt_paid_body({ target: formatMoneyWhole(goal.target) }),
+          ? messages.overview_note_goal_reached_body({ saved: formatMoneyWhole(row.current), target: formatMoneyWhole(goal.target) })
+          : messages.overview_note_debt_paid_body({ target: formatMoneyWhole(goal.target) }),
         score: 85,
       })
     } else if (row.status === 'behind' && row.monthlyNeeded && goal.dueDate) {
       candidates.push({
         id: `goal-behind-${goal.id}`,
         tone: 'warning',
-        title: m.overview_note_goal_behind_title({ goal: goal.name }),
+        title: messages.overview_note_goal_behind_title({ goal: goal.name }),
         body: saving
-          ? m.overview_note_goal_behind_save_body({
+          ? messages.overview_note_goal_behind_save_body({
               target: formatMoneyWhole(goal.target),
               date: formatDayYear(goal.dueDate),
               amount: formatMoneyWhole(row.monthlyNeeded),
             })
-          : m.overview_note_goal_behind_debt_body({ date: formatDayYear(goal.dueDate), amount: formatMoneyWhole(row.monthlyNeeded) }),
+          : messages.overview_note_goal_behind_debt_body({ date: formatDayYear(goal.dueDate), amount: formatMoneyWhole(row.monthlyNeeded) }),
         score: 80,
       })
     } else if (row.thisMonth > 0) {
       candidates.push({
         id: `goal-progress-${goal.id}`,
         tone: 'positive',
-        title: (saving ? m.overview_note_goal_progress_save_title : m.overview_note_goal_progress_debt_title)({
+        title: (saving ? messages.overview_note_goal_progress_save_title : messages.overview_note_goal_progress_debt_title)({
           amount: formatMoneyWhole(row.thisMonth),
           goal: goal.name,
         }),
-        body: m.overview_note_goal_progress_body({ percent: formatPercent(row.progress) }),
+        body: messages.overview_note_goal_progress_body({ percent: formatPercent(row.progress) }),
         score: 50,
       })
     }
@@ -120,20 +120,20 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: `interest-${row.goal.id}`,
       tone: 'warning',
-      title: m.overview_note_interest_title({ debt: row.goal.name, amount: formatMoneyWhole(interest.perMonth) }),
+      title: messages.overview_note_interest_title({ debt: row.goal.name, amount: formatMoneyWhole(interest.perMonth) }),
       body:
         interest.suggestion && change?.monthsSooner && change.interestSaved
-          ? m.overview_note_interest_sooner_body({
+          ? messages.overview_note_interest_sooner_body({
               extra: formatMoneyWhole(interest.suggestion.extra),
               months: monthsText(change.monthsSooner),
               saved: formatMoneyWhole(change.interestSaved),
             })
           : interest.payment === null
-            ? m.overview_note_interest_unpaid_body({
+            ? messages.overview_note_interest_unpaid_body({
                 rate: formatRate(interest.rate),
                 payment: formatMoneyWhole(paymentToClear(interest.owed, interest.rate, 12)),
               })
-            : m.overview_note_interest_body({ rate: formatRate(interest.rate), owed: formatMoneyWhole(interest.owed) }),
+            : messages.overview_note_interest_body({ rate: formatRate(interest.rate), owed: formatMoneyWhole(interest.owed) }),
       score: 78,
     })
   }
@@ -143,8 +143,8 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: `credit-${untracked.id}`,
       tone: 'neutral',
-      title: m.overview_note_credit_title({ account: untracked.name, amount: formatMoneyWhole(-untracked.balance) }),
-      body: m.overview_note_credit_body(),
+      title: messages.overview_note_credit_title({ account: untracked.name, amount: formatMoneyWhole(-untracked.balance) }),
+      body: messages.overview_note_credit_body(),
       score: 35,
     })
   }
@@ -161,17 +161,17 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       candidates.push({
         id: 'safe-short',
         tone: 'warning',
-        title: account === undefined ? m.overview_note_safe_short_any_title() : m.overview_note_safe_short_title({ account }),
+        title: account === undefined ? messages.overview_note_safe_short_any_title() : messages.overview_note_safe_short_title({ account }),
         body: safe.payday
-          ? m.overview_note_safe_short_payday_body({ count, date, total, short })
-          : m.overview_note_safe_short_month_end_body({ count, total, short }),
+          ? messages.overview_note_safe_short_payday_body({ count, date, total, short })
+          : messages.overview_note_safe_short_month_end_body({ count, total, short }),
         score: 95,
       })
     } else {
       candidates.push({
         id: 'safe-to-spend',
         tone: 'neutral',
-        title: (safe.payday ? m.overview_note_safe_payday_title : m.overview_note_safe_month_end_title)({ amount: formatMoneyWhole(safe.safe) }),
+        title: (safe.payday ? messages.overview_note_safe_payday_title : messages.overview_note_safe_month_end_title)({ amount: formatMoneyWhole(safe.safe) }),
         body: safeBody(safe.payday !== null, count, { perDay: formatMoneyWhole(safe.perDay ?? 0), date, total }),
         score: 82,
       })
@@ -185,7 +185,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: 'total-change',
       tone: up ? 'warning' : 'positive',
-      title: (up ? m.overview_note_spending_up_title : m.overview_note_spending_down_title)({
+      title: (up ? messages.overview_note_spending_up_title : messages.overview_note_spending_down_title)({
         percent: formatPercent(Math.abs(total.change)),
       }),
       body: spendingBody(up, sameDays, { amount: formatMoneyWhole(difference), range }),
@@ -205,7 +205,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: `mover-${mover.category}`,
       tone: up ? 'warning' : 'positive',
-      title: (up ? m.overview_note_category_up_title : m.overview_note_category_down_title)({
+      title: (up ? messages.overview_note_category_up_title : messages.overview_note_category_down_title)({
         category: label(mover.category),
         percent: formatPercent(Math.abs(mover.change)),
       }),
@@ -220,8 +220,8 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       candidates.push({
         id: `price-${p.merchant}`,
         tone: 'warning',
-        title: m.overview_note_price_title({ merchant: p.merchant, amount: formatMoneyWhole(p.amount) }),
-        body: m.overview_note_price_body({
+        title: messages.overview_note_price_title({ merchant: p.merchant, amount: formatMoneyWhole(p.amount) }),
+        body: messages.overview_note_price_body({
           previous: formatMoneyWhole(p.previousAmount),
           yearly: formatMoneyWhole((p.amount - p.previousAmount) * 12),
         }),
@@ -238,14 +238,14 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: 'subscriptions',
       tone: 'neutral',
-      title: m.overview_note_subscriptions_title({
+      title: messages.overview_note_subscriptions_title({
         count: subscriptions.length,
         total: formatMoneyWhole(sum(subscriptions.map((p) => p.amount))),
       }),
       body:
         names.length > 3
-          ? m.overview_note_subscriptions_more_body({ names: shown, count: names.length - 3 })
-          : m.overview_note_subscriptions_body({ names: shown }),
+          ? messages.overview_note_subscriptions_more_body({ names: shown, count: names.length - 3 })
+          : messages.overview_note_subscriptions_body({ names: shown }),
       category: 'subscriptions',
       score: 40,
     })
@@ -256,8 +256,8 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: `cancelled-${cancelled.merchant}`,
       tone: 'positive',
-      title: m.overview_note_cancelled_title({ merchant: cancelled.merchant }),
-      body: m.overview_note_cancelled_body({ date: formatDay(cancelled.lastDate), amount: formatMoneyWhole(cancelled.amount) }),
+      title: messages.overview_note_cancelled_title({ merchant: cancelled.merchant }),
+      body: messages.overview_note_cancelled_body({ date: formatDay(cancelled.lastDate), amount: formatMoneyWhole(cancelled.amount) }),
       category: 'subscriptions',
       score: 45,
     })
@@ -271,8 +271,8 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       candidates.push({
         id: 'weekends',
         tone: 'neutral',
-        title: m.overview_note_weekends_title(),
-        body: m.overview_note_weekends_body({ percent: formatPercent(share) }),
+        title: messages.overview_note_weekends_title(),
+        body: messages.overview_note_weekends_body({ percent: formatPercent(share) }),
         score: 30,
       })
     }
@@ -283,8 +283,8 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     candidates.push({
       id: 'biggest',
       tone: 'neutral',
-      title: m.overview_note_biggest_title({ amount: formatMoneyWhole(spendOf(biggest)) }),
-      body: m.overview_note_biggest_body({
+      title: messages.overview_note_biggest_title({ amount: formatMoneyWhole(spendOf(biggest)) }),
+      body: messages.overview_note_biggest_body({
         merchant: biggest.merchant,
         date: formatDay(biggest.date),
         category: label(biggest.category).toLowerCase(),
@@ -303,22 +303,22 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
 type Compared = { amount: string; range: string }
 
 function spendingBody(up: boolean, sameDays: boolean, values: Compared) {
-  if (up) return sameDays ? m.overview_note_spending_more_same_days_body(values) : m.overview_note_spending_more_range_body(values)
-  return sameDays ? m.overview_note_spending_less_same_days_body(values) : m.overview_note_spending_less_range_body(values)
+  if (up) return sameDays ? messages.overview_note_spending_more_same_days_body(values) : messages.overview_note_spending_more_range_body(values)
+  return sameDays ? messages.overview_note_spending_less_same_days_body(values) : messages.overview_note_spending_less_range_body(values)
 }
 
 function categoryBody(up: boolean, sameDays: boolean, values: Compared, merchant: string | undefined) {
-  if (!up) return sameDays ? m.overview_note_category_less_same_days_body(values) : m.overview_note_category_less_range_body(values)
+  if (!up) return sameDays ? messages.overview_note_category_less_same_days_body(values) : messages.overview_note_category_less_range_body(values)
   if (merchant) {
     const at = { ...values, merchant }
-    return sameDays ? m.overview_note_category_more_same_days_at_body(at) : m.overview_note_category_more_range_at_body(at)
+    return sameDays ? messages.overview_note_category_more_same_days_at_body(at) : messages.overview_note_category_more_range_at_body(at)
   }
-  return sameDays ? m.overview_note_category_more_same_days_body(values) : m.overview_note_category_more_range_body(values)
+  return sameDays ? messages.overview_note_category_more_same_days_body(values) : messages.overview_note_category_more_range_body(values)
 }
 
 function safeBody(payday: boolean, count: number, values: { perDay: string; date: string; total: string }) {
-  if (payday) return count ? m.overview_note_safe_payday_body({ ...values, count }) : m.overview_note_safe_payday_no_bills_body(values)
-  return count ? m.overview_note_safe_month_end_body({ ...values, count }) : m.overview_note_safe_month_end_no_bills_body(values)
+  if (payday) return count ? messages.overview_note_safe_payday_body({ ...values, count }) : messages.overview_note_safe_payday_no_bills_body(values)
+  return count ? messages.overview_note_safe_month_end_body({ ...values, count }) : messages.overview_note_safe_month_end_no_bills_body(values)
 }
 
 export function topMerchant(spends: Transaction[], category: SpendingCategory) {

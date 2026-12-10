@@ -1,4 +1,4 @@
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, isSpendingCategory, type Category } from './categories'
 import type { DashboardTransaction } from './insights'
 
@@ -10,26 +10,26 @@ export const FLOWS = ['out', 'in', 'moves'] as const
 export type Flow = (typeof FLOWS)[number]
 
 export const FLOW_LABELS: Record<Flow, () => string> = {
-  out: m.transactions_flow_out,
-  in: m.transactions_flow_in,
-  moves: m.transactions_flow_moves,
+  out: messages.transactions_flow_out,
+  in: messages.transactions_flow_in,
+  moves: messages.transactions_flow_moves,
 }
 
 export const SOURCES = ['bank', 'manual', 'statement'] as const
 export type Source = (typeof SOURCES)[number]
 
 export const SOURCE_LABELS: Record<Source, () => string> = {
-  bank: m.transactions_source_filter_bank,
-  manual: m.transactions_source_filter_manual,
-  statement: m.transactions_source_filter_statement,
+  bank: messages.transactions_source_filter_bank,
+  manual: messages.transactions_source_filter_manual,
+  statement: messages.transactions_source_filter_statement,
 }
 
 export const sourceOf = (t: DashboardTransaction): Source => t.source ?? 'bank'
 
 /** The quiet word after a row's date for anything that didn't come from a bank. */
 export const SOURCE_MARKERS: Partial<Record<Source, () => string>> = {
-  manual: m.transactions_source_marker_manual,
-  statement: m.transactions_source_marker_statement,
+  manual: messages.transactions_source_marker_manual,
+  statement: messages.transactions_source_marker_statement,
 }
 
 /** As "1234.56": the last comma or point is the decimal, so "1 234,56" and "1,234.56" both match. */

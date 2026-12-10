@@ -14,6 +14,7 @@ import {
   type IsoDate,
 } from '~/lib/dates'
 import { roundCents, roundDownCents, roundUpCents } from '~/lib/money'
+import { m } from '~/paraglide/messages.js'
 import { CATEGORY_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '../categories'
 import type { Budget, Budgets, Transaction } from '../schema'
 import { R100, isSpend, spendOf, sum } from './shared'
@@ -21,7 +22,7 @@ import type { BudgetDay, BudgetRow, BudgetStatus, DashboardTransaction } from '.
 
 // Budgets: their windows, what counts towards them, and how each is doing.
 
-export const budgetName = (b: Budget) => b.name || (b.category ? CATEGORY_LABELS[b.category] : 'Budget')
+export const budgetName = (b: Budget) => b.name || (b.category ? CATEGORY_LABELS[b.category] : m.plan_budget_name_fallback())
 
 export function budgetWindow(budget: Budget, asOf: IsoDate): DateRange {
   return budget.period.kind === 'monthly'

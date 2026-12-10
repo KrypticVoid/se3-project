@@ -1,8 +1,10 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useState } from 'react'
 import { addMonths, formatMonthYearShort, monthKey, type IsoDate } from '~/lib/dates'
 import { formatMoneyWhole } from '~/lib/money'
 import { extraSteps, formatRate, monthsText, payMore, paymentToClear } from '~/lib/spending/interest'
 import type { GoalRow } from '~/lib/spending/insights'
+import { m } from '~/paraglide/messages.js'
 
 const CHIP =
   'btn btn-secondary min-h-9 px-3 text-sm max-lg:min-h-11 aria-pressed:border-accent aria-pressed:bg-accent-bg aria-pressed:text-accent-text'
@@ -21,10 +23,16 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
   if (!interest) {
     return (
       <p className="mb-5 text-sm text-foreground-muted lg:short:mb-3">
-        <button type="button" onClick={onEdit} className="inline-action font-medium text-accent-text hover:underline">
-          Add its interest rate
-        </button>{' '}
-        to see what it costs you, and how much paying it off sooner saves.
+        <ParaglideMessage
+          message={m.plan_interest_add_rate}
+          markup={{
+            action: ({ children }) => (
+              <button type="button" onClick={onEdit} className="inline-action font-medium text-accent-text hover:underline">
+                {children}
+              </button>
+            ),
+          }}
+        />
       </p>
     )
   }
@@ -33,32 +41,40 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
   const inAYear = paymentToClear(owed, rate, 12)
   let course: string
   if (payment !== null && payoff && interest.clearsOn) {
-    const from = interest.paymentFrom === 'planned' ? 'as planned' : 'at your recent pace'
-    course = `Paying ${formatMoneyWhole(payment)} a month ${from}, it’s clear by ${monthOf(interest.clearsOn)}, with about ${formatMoneyWhole(payoff.interest)} in interest on the way.`
+    const inputs = { payment: formatMoneyWhole(payment), date: monthOf(interest.clearsOn), interest: formatMoneyWhole(payoff.interest) }
+    course = interest.paymentFrom === 'planned' ? m.plan_interest_course_planned(inputs) : m.plan_interest_course_pace(inputs)
   } else if (payment !== null) {
-    course = `${formatMoneyWhole(payment)} a month doesn’t cover the interest, so it isn’t going down. About ${formatMoneyWhole(inAYear)} a month would clear it in a year.`
+    course = m.plan_interest_course_not_covered({ payment: formatMoneyWhole(payment), amount: formatMoneyWhole(inAYear) })
   } else if (interest.toClearByDue && row.goal.dueDate) {
-    course = `About ${formatMoneyWhole(interest.toClearByDue)} a month clears it by ${monthOf(row.goal.dueDate)}, interest included.`
+    course = m.plan_interest_course_by_due({ amount: formatMoneyWhole(interest.toClearByDue), date: monthOf(row.goal.dueDate) })
   } else {
-    course = `About ${formatMoneyWhole(inAYear)} a month would clear it in a year, interest included.`
+    course = m.plan_interest_course_in_a_year({ amount: formatMoneyWhole(inAYear) })
   }
 
   const change = payment !== null && extra !== null ? payMore(owed, rate, payment, { extra }) : null
   const sooner = change?.after && change.monthsSooner !== null && change.interestSaved !== null ? change : null
+  const clearBy =
+    sooner?.after && extra !== null
+      ? { date: monthOf(addMonths(asOf, sooner.after.months)), amount: formatMoneyWhole(sooner.interestSaved ?? 0) }
+      : null
 
   return (
     <section aria-labelledby="interest-title" className="mb-5 border-t border-border-light pt-4 lg:short:mb-3 lg:short:pt-3">
       <p className="text-md text-ink">
         <span id="interest-title" className="pane-title mr-2">
-          Interest
+          {m.plan_interest_title()}
         </span>
-        About <span className="num">{formatMoneyWhole(interest.perMonth)}</span> a month, at {formatRate(rate)} a year.
+        <ParaglideMessage
+          message={m.plan_interest_per_month}
+          inputs={{ amount: formatMoneyWhole(interest.perMonth), rate: formatRate(rate) }}
+          markup={{ num: ({ children }) => <span className="num">{children}</span> }}
+        />
       </p>
       <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-foreground-secondary">{course}</p>
 
       {steps.length > 0 && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div role="group" aria-label="Pay more each month" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label={m.plan_interest_extra_label()} className="flex flex-wrap gap-1.5">
             {steps.map((step, index) => (
               <button key={step} type="button" aria-pressed={extra === step} onClick={() => setPicked(extra === step ? null : index)} className={CHIP}>
                 +{formatMoneyWhole(step)}
@@ -66,14 +82,20 @@ export function InterestPlan({ row, asOf, onEdit }: { row: GoalRow; asOf: IsoDat
             ))}
           </div>
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 text-sm text-ink">
-            {sooner?.after && extra !== null ? (
-              <>
-                Clear by {monthOf(addMonths(asOf, sooner.after.months))}
-                {sooner.monthsSooner ? `, ${monthsText(sooner.monthsSooner)} sooner` : ''}, saving about{' '}
-                <span className="num">{formatMoneyWhole(sooner.interestSaved ?? 0)}</span>.
-              </>
+            {clearBy && sooner?.monthsSooner ? (
+              <ParaglideMessage
+                message={m.plan_interest_extra_result_sooner}
+                inputs={{ ...clearBy, duration: monthsText(sooner.monthsSooner) }}
+                markup={{ num: ({ children }) => <span className="num">{children}</span> }}
+              />
+            ) : clearBy ? (
+              <ParaglideMessage
+                message={m.plan_interest_extra_result}
+                inputs={clearBy}
+                markup={{ num: ({ children }) => <span className="num">{children}</span> }}
+              />
             ) : (
-              <span className="text-foreground-muted">Pick an amount to pay on top each month.</span>
+              <span className="text-foreground-muted">{m.plan_interest_extra_hint()}</span>
             )}
           </p>
         </div>

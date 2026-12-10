@@ -1,5 +1,7 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import type { ReactNode, Ref } from 'react'
 import { Icon } from '~/components/ui/Icon'
+import type { m } from '~/paraglide/messages.js'
 
 type DetailHeadProps = {
   titleId: string
@@ -8,7 +10,8 @@ type DetailHeadProps = {
   title: string
   sub: string
   onEdit: () => void
-  editLabel: string
+  /** "Edit", then the rest for screen readers: " the Groceries budget". */
+  editLabel: typeof m.plan_budget_edit
 }
 
 export function DetailHead({ titleId, headingRef, chip, title, sub, onEdit, editLabel }: DetailHeadProps) {
@@ -26,7 +29,7 @@ export function DetailHead({ titleId, headingRef, chip, title, sub, onEdit, edit
       </div>
       <button type="button" onClick={onEdit} className="btn btn-ghost -mr-2 min-h-9 shrink-0 px-2.5 text-sm">
         <Icon name="pencil" className="size-4" />
-        Edit<span className="sr-only"> {editLabel}</span>
+        <ParaglideMessage message={editLabel} inputs={{ name: title }} markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }} />
       </button>
     </div>
   )

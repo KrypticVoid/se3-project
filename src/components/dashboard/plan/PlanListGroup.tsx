@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import type { PlanGroup } from '~/lib/spending/plan-words'
+import { m } from '~/paraglide/messages.js'
 import type { PlanItem, PlanView } from './plan-items'
 import { PlanListRow } from './PlanListRow'
 
@@ -24,7 +25,7 @@ export function PlanListGroup({
   const [open, setOpen] = useState(() => !startFolded || group.rows.some((r) => r.id === selectedId))
   const foldable = startFolded
   const count = group.rows.length
-  const foldText = open ? group.label : group.id === 'track' ? `${count} more on track` : `${group.label} (${count})`
+  const foldText = open ? group.label : group.id === 'track' ? m.plan_list_fold_track({ count }) : m.plan_list_fold_count({ label: group.label, count })
 
   return (
     <section aria-labelledby={`${id}-label`}>

@@ -1,5 +1,6 @@
 import { addDays, formatDay, formatDayYear, type IsoDate } from '~/lib/dates'
 import { formatMoney, parseRandsToCents } from '~/lib/money'
+import { m } from '~/paraglide/messages.js'
 import { accountLabel } from './accounts'
 import { followingGoal, mirrors, type DashboardTransaction } from './insights'
 import { MAX_GOAL_LINKS, type Account, type Goal, type GoalLinks } from './schema'
@@ -18,9 +19,9 @@ export class GoalLinkError extends Error {
 export function withLink(links: GoalLinks, transactionId: string, goalId: string): GoalLinks {
   const current = links[transactionId]
   if (current === goalId) return links
-  if (current) throw new GoalLinkError('That transaction already counts towards another goal. Stop counting it there first.')
+  if (current) throw new GoalLinkError(m.plan_link_error_taken())
   if (Object.keys(links).length >= MAX_GOAL_LINKS) {
-    throw new GoalLinkError(`Up to ${MAX_GOAL_LINKS.toLocaleString('en-ZA')} transactions can count towards goals. Stop counting some before adding more.`)
+    throw new GoalLinkError(m.plan_link_error_full({ max: MAX_GOAL_LINKS.toLocaleString('en-ZA') }))
   }
   return { ...links, [transactionId]: goalId }
 }
@@ -79,15 +80,15 @@ export function statusLine(status: LinkStatus): string | null {
   switch (status.reason) {
     case 'linked':
     case 'own':
-      return status.goal ? `Counts towards ${status.goal.name}` : 'Counts towards a goal'
+      return status.goal ? m.plan_link_status_counts({ name: status.goal.name }) : m.plan_link_status_counts_unknown()
     case 'follows':
-      return status.goal ? `Already counted in ${status.goal.name}` : 'Already counted'
+      return status.goal ? m.plan_link_status_follows({ name: status.goal.name }) : m.plan_link_status_follows_unknown()
     case 'mirror':
-      return `Already counted as ${status.twin.merchant}`
+      return m.plan_link_status_mirror({ merchant: status.twin.merchant })
     case 'away':
-      return 'Money in, not a payment'
+      return m.plan_link_status_away()
     case 'onCard':
-      return status.goal ? `Spending on this card, which adds to ${status.goal.name}` : 'Spending on this card'
+      return status.goal ? m.plan_link_status_on_card({ name: status.goal.name }) : m.plan_link_status_on_card_unknown()
   }
 }
 
@@ -180,5 +181,5 @@ export function linkRowDetail(t: Pick<DashboardTransaction, 'date' | 'accountId'
 
 /** The toast after linking: "Counted R 1 000,00 from Transfer to savings towards New laptop". */
 export function summarizeLink(t: Pick<DashboardTransaction, 'amount' | 'merchant'>, goalName: string): string {
-  return `Counted ${formatMoney(Math.abs(t.amount))} from ${t.merchant} towards ${goalName}`
+  return m.plan_link_toast_counted({ amount: formatMoney(Math.abs(t.amount)), merchant: t.merchant, goal: goalName })
 }

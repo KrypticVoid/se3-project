@@ -6,6 +6,7 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { useToast } from '~/hooks/useToast'
 import { profileUpdateSchema, type User } from '~/lib/auth'
 import { updateProfile } from '~/lib/auth-client'
+import { m } from '~/paraglide/messages.js'
 
 export function EditProfileForm({ user, onDone }: { user: User; onDone: () => void }) {
   const { notify } = useToast()
@@ -14,17 +15,17 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
     if (values.name === user.name && values.email.toLowerCase() === user.email.toLowerCase()) return onDone()
     await updateProfile(values)
     onDone()
-    notify({ message: 'Your details are updated' })
+    notify({ message: m.profile_edit_saved() })
   })
   return (
     <form {...formProps} className="flex min-h-0 flex-1 flex-col">
       <DialogBody>
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
-          <legend className="sr-only">Your details</legend>
+          <legend className="sr-only">{m.profile_edit_legend()}</legend>
           <FormAlert message={formError} />
           <Field
             id="name"
-            label="Full name"
+            label={m.profile_edit_name_label()}
             autoComplete="name"
             defaultValue={user.name}
             maxLength={80}
@@ -34,7 +35,7 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
           />
           <Field
             id="email"
-            label="Email"
+            label={m.auth_email_label()}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -43,17 +44,17 @@ export function EditProfileForm({ user, onDone }: { user: User; onDone: () => vo
             defaultValue={user.email}
             maxLength={254}
             required
-            hint="You’ll sign in with this email."
+            hint={m.profile_edit_email_hint()}
             error={errorFor('email')}
           />
         </fieldset>
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={onDone} className="btn btn-ghost px-4">
-          Cancel
+          {m.common_cancel()}
         </button>
         <button type="submit" disabled={pending} className="btn btn-primary px-5">
-          {pending ? 'Saving…' : 'Save'}
+          {pending ? m.common_saving() : m.common_save()}
         </button>
       </DialogFooter>
     </form>

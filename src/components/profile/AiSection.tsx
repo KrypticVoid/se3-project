@@ -1,6 +1,7 @@
 import { Switch } from '~/components/ui/Switch'
 import { useAiMode } from '~/hooks/useAiMode'
 import { useSpending } from '~/hooks/useSpending'
+import { m } from '~/paraglide/messages.js'
 import { ProfileSection } from './ProfileSection'
 import { SwitchRow } from './SwitchRow'
 import { WhatLeaves } from './WhatLeaves'
@@ -14,28 +15,26 @@ export function AiSection({ className }: { className?: string }) {
   return (
     <ProfileSection
       id="ai-title"
-      title="AI mode"
+      title={m.profile_ai_title()}
       className={className}
       action={<Switch checked={ai.on} onChange={(on) => ai.setOn(on, 'profile')} labelledBy="ai-title" describedBy="ai-state" />}
     >
-      <p className="text-sm text-foreground-muted">ORORA’s AI, with Claude from Anthropic.</p>
+      <p className="text-sm text-foreground-muted">{m.profile_ai_subtitle()}</p>
       <p id="ai-state" className="mt-3 text-md leading-relaxed text-foreground-secondary">
-        {ai.on
-          ? 'Ask about your money in your own words, and get help on your overview and with statements. Nothing is sent until you use it.'
-          : 'Off. Ask, ORORA’s read and AI sorting are hidden, and nothing about your money is sent to Claude.'}
+        {ai.on ? m.profile_ai_state_on() : m.profile_ai_state_off()}
       </p>
 
       {ai.on && (
         <div className="mt-4 animate-settle border-t border-border-light pt-2">
           <SwitchRow
-            title="ORORA’s read on the overview"
-            detail="A short summary of the period you’re looking at."
+            title={m.profile_ai_read_title()}
+            detail={m.profile_ai_read_detail()}
             checked={ai.read === true}
             onChange={(yes) => ai.setRead(yes, 'profile')}
           />
           <SwitchRow
-            title="Sort new statement purchases"
-            detail="Sorted as you upload; you still check every row."
+            title={m.profile_ai_sort_title()}
+            detail={m.profile_ai_sort_detail()}
             checked={ai.sort}
             onChange={(yes) => ai.setSort(yes, 'profile')}
           />
@@ -44,7 +43,7 @@ export function AiSection({ className }: { className?: string }) {
       )}
 
       <p className="mt-4 text-xs text-foreground-muted">
-        {user.demo ? 'Saved on this device.' : 'Follows you to the other devices you sign in on.'}
+        {user.demo ? m.profile_ai_saved_here() : m.profile_ai_synced()}
       </p>
     </ProfileSection>
   )

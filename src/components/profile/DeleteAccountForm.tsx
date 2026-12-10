@@ -6,6 +6,7 @@ import { FormAlert } from '~/components/ui/FormAlert'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { deleteAccountSchema } from '~/lib/auth'
 import { deleteAccount } from '~/lib/auth-client'
+import { m } from '~/paraglide/messages.js'
 
 export function DeleteAccountForm({ onCancel }: { onCancel: () => void }) {
   const navigate = useNavigate()
@@ -19,19 +20,16 @@ export function DeleteAccountForm({ onCancel }: { onCancel: () => void }) {
       <DialogBody>
         <div className="flex flex-col gap-4">
           <FormAlert message={formError} />
-          <p className="text-sm text-foreground-secondary">
-            Your profile, bank connections, budgets, goals and the transactions you added will be deleted. Enter your password
-            to confirm.
-          </p>
-          <Field id="password" label="Password" type="password" autoComplete="current-password" required error={errorFor('password')} data-autofocus />
+          <p className="text-sm text-foreground-secondary">{m.profile_close_confirm_body()}</p>
+          <Field id="password" label={m.auth_password_label()} type="password" autoComplete="current-password" required error={errorFor('password')} data-autofocus />
         </div>
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={onCancel} className="btn btn-ghost px-4">
-          Keep my account
+          {m.profile_close_keep()}
         </button>
         <button type="submit" disabled={pending} className="btn btn-danger px-5">
-          {pending ? 'Closing…' : 'Close account'}
+          {pending ? m.profile_close_pending() : m.profile_close_submit()}
         </button>
       </DialogFooter>
     </form>

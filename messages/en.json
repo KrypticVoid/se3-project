@@ -1292,6 +1292,177 @@
       }
     }
   ],
+  "profile_ai_leaves_ask": "{#term}Asking a question:{/term} your question, and the figures ORORA looks up to answer it.",
+  "profile_ai_leaves_read": "{#term}ORORA’s read:{/term} the period’s totals, categories, top merchants, budgets and goals.",
+  "profile_ai_leaves_sort": "{#term}Sorting a statement:{/term} the names and amounts of purchases ORORA hasn’t seen before.",
+  "profile_ai_leaves_summary": "What leaves this device",
+  "profile_ai_leaves_where": "They go to Claude, from Anthropic, to write the answer. ORORA keeps no copy.",
+  "profile_ai_read_detail": "A short summary of the period you’re looking at.",
+  "profile_ai_read_title": "ORORA’s read on the overview",
+  "profile_ai_row_off": "Off · nothing is sent to Claude",
+  "profile_ai_row_on_all": "On · Ask, read and sorting",
+  "profile_ai_row_on_ask": "On · Ask about your money",
+  "profile_ai_row_on_read": "On · Ask and ORORA’s read",
+  "profile_ai_row_on_sort": "On · Ask and sorting",
+  "profile_ai_saved_here": "Saved on this device.",
+  "profile_ai_sort_detail": "Sorted as you upload; you still check every row.",
+  "profile_ai_sort_title": "Sort new statement purchases",
+  "profile_ai_state_off": "Off. Ask, ORORA’s read and AI sorting are hidden, and nothing about your money is sent to Claude.",
+  "profile_ai_state_on": "Ask about your money in your own words, and get help on your overview and with statements. Nothing is sent until you use it.",
+  "profile_ai_subtitle": "ORORA’s AI, with Claude from Anthropic.",
+  "profile_ai_synced": "Follows you to the other devices you sign in on.",
+  "profile_ai_title": "AI mode",
+  "profile_ai_unavailable": "ORORA’s AI isn’t on for your account.",
+  "profile_analytics_detail": "Count which features you use, with PostHog. Never your transactions, amounts, balances or searches.",
+  "profile_analytics_title": "Usage analytics",
+  "profile_appearance_period_label": "Open the dashboard on",
+  "profile_appearance_saved_here": "Saved on this device.",
+  "profile_appearance_shortcut_detail": "Press {#kbd}{shortcut}{/kbd} anywhere to add a transaction.",
+  "profile_appearance_shortcut_title": "Keyboard shortcut",
+  "profile_appearance_theme_label": "Theme",
+  "profile_appearance_title": "Appearance",
+  "profile_back_link": "Profile",
+  "profile_close_body": "Deletes your ORORA profile and your backup, disconnects your banks and removes everything stored on this device.",
+  "profile_close_confirm_body": "Your profile, bank connections, budgets, goals and the transactions you added will be deleted. Enter your password to confirm.",
+  "profile_close_dialog_description": "This can’t be undone.",
+  "profile_close_dialog_title": "Close your account?",
+  "profile_close_keep": "Keep my account",
+  "profile_close_open": "Close account",
+  "profile_close_pending": "Closing…",
+  "profile_close_submit": "Close account",
+  "profile_close_title": "Close your account",
+  "profile_column_data": "Your data",
+  "profile_column_preferences": "Preferences and sign-in",
+  "profile_column_you": "You",
+  "profile_data_backup_checking": "Checking the backup…",
+  "profile_data_backup_demo": "Backup is off for the demo",
+  "profile_data_backup_on": "Backup up to date",
+  "profile_data_backup_unreachable": "Backup not reachable just now",
+  "profile_data_export": "Export CSV",
+  "profile_data_export_pending": "Preparing…",
+  "profile_data_exported": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Exported {shown} transaction",
+        "countPlural=other": "Exported {shown} transactions"
+      }
+    }
+  ],
+  "profile_data_history": [
+    {
+      "declarations": ["input count", "input shown", "input date", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} bank transaction from {date}",
+        "countPlural=other": "{shown} bank transactions from {date}"
+      }
+    }
+  ],
+  "profile_data_intro_backed_up": "Encrypted on this device so the app opens fast. Your budgets, goals, changes and added transactions are also backed up to your account, sealed the same way.",
+  "profile_data_intro_demo": "Encrypted on this device so the app opens fast. The demo account isn’t backed up, so changes stay here.",
+  "profile_data_not_synced": "Not synced yet",
+  "profile_data_protection_bound": "Each record is bound to your account and slot, so it can’t be swapped or altered unnoticed",
+  "profile_data_protection_encrypted": "Encrypted in this browser with AES-256-GCM before it’s stored or backed up",
+  "profile_data_protection_summary": "How it’s protected",
+  "profile_data_protection_unlock": "Only your password or recovery code can unlock it; ORORA’s server keeps the backup but never sees them, your key or your data",
+  "profile_data_remove": "Remove from device",
+  "profile_data_remove_confirm_backed_up": "Your bank data and your backup stay with your account: both come back the next time you open ORORA here.",
+  "profile_data_remove_confirm_demo": "Bank data syncs again, but transactions you added or imported, budgets, goals and category changes can’t be recovered. Export a CSV first if you want a copy.",
+  "profile_data_remove_confirm_title": "Remove everything stored in this browser?",
+  "profile_data_remove_pending": "Removing…",
+  "profile_data_remove_submit": "Remove data",
+  "profile_data_removed_backed_up": "Removed from this device. It comes back from your bank and your backup next time.",
+  "profile_data_removed_demo": "Removed from this device. Bank data will sync again next time.",
+  "profile_data_size": "{size} KB encrypted on this device",
+  "profile_data_sync": "Sync now",
+  "profile_data_sync_checking": "Checking…",
+  "profile_data_synced": "Last synced {when}",
+  "profile_data_syncing": "Syncing…",
+  "profile_data_title": "Your data",
+  "profile_demo_note": "This is the shared demo account, so it can’t be changed. Create your own account to try this.",
+  "profile_details_customer_id": "Customer ID",
+  "profile_details_edit": "Edit details",
+  "profile_details_member_since": "Member since",
+  "profile_details_title": "Your details",
+  "profile_devices_only_this": "Only this device",
+  "profile_edit_email_hint": "You’ll sign in with this email.",
+  "profile_edit_legend": "Your details",
+  "profile_edit_name_label": "Full name",
+  "profile_edit_saved": "Your details are updated",
+  "profile_edit_title": "Edit your details",
+  "profile_home_data_backed_up": "Encrypted · backed up",
+  "profile_home_data_encrypted": "Encrypted",
+  "profile_home_data_local": "On this device",
+  "profile_home_details_sr": "Your details and account",
+  "profile_home_devices_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} device",
+        "countPlural=other": "{count} devices"
+      }
+    }
+  ],
+  "profile_password_changed": "Password changed",
+  "profile_password_changed_others": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Password changed. {count} other device was signed out.",
+        "countPlural=other": "Password changed. {count} other devices were signed out."
+      }
+    }
+  ],
+  "profile_password_confirm_label": "Retype new password",
+  "profile_password_current_label": "Current password",
+  "profile_password_legend": "Your current and new password",
+  "profile_password_new_hint": "8 or more characters. A short phrase is easiest to remember.",
+  "profile_password_new_label": "New password",
+  "profile_password_submit": "Change password",
+  "profile_password_title": "Change your password",
+  "profile_security_devices_checking": "Checking…",
+  "profile_security_devices_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} device, including this one",
+        "countPlural=other": "{count} devices, including this one"
+      }
+    }
+  ],
+  "profile_security_devices_pending": "Signing out…",
+  "profile_security_devices_sign_out": "Sign out others",
+  "profile_security_devices_title": "Signed-in devices",
+  "profile_security_no_others": "No other devices were signed in",
+  "profile_security_others_signed_out": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The other device was signed out at once",
+        "countPlural=other": "The other {count} devices were signed out at once"
+      }
+    }
+  ],
+  "profile_security_password_change": "Change",
+  "profile_security_password_detail": "Use at least 8 characters.",
+  "profile_security_password_title": "Password",
+  "profile_security_recovery_detail": "Resets your password if you forget it.",
+  "profile_security_recovery_dialog_title": "New recovery code",
+  "profile_security_recovery_make": "Make a new one",
+  "profile_security_recovery_new": "New code",
+  "profile_security_recovery_title": "Recovery code",
+  "profile_security_recovery_unsaved": "Not saved yet. Without it, a forgotten password means losing your data.",
+  "profile_security_this_device": "This device",
+  "profile_security_title": "Sign-in & security",
+  "profile_theme_dark": "Dark",
+  "profile_theme_light": "Light",
+  "profile_theme_system": "Auto",
   "quick_add_account_label_into": "Into",
   "quick_add_account_label_paid": "Paid with",
   "quick_add_account_only_into": "Into {account}",

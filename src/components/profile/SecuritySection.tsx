@@ -10,6 +10,7 @@ import { useToast } from '~/hooks/useToast'
 import type { User } from '~/lib/auth'
 import { signOutOtherSessions } from '~/lib/auth-client'
 import { errorText } from '~/lib/error-text'
+import { m } from '~/paraglide/messages.js'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { DemoNote } from './DemoNote'
 import { devicesText } from './devices-text'
@@ -35,9 +36,7 @@ export function SecuritySection({ user, className }: { user: User; className?: s
     try {
       const ended = await signOutOtherSessions()
       notify({
-        message: ended
-          ? `The other ${ended === 1 ? 'device was' : `${ended} devices were`} signed out at once`
-          : 'No other devices were signed in',
+        message: ended ? m.profile_security_others_signed_out({ count: ended }) : m.profile_security_no_others(),
       })
     } catch (e) {
       setError(errorText(e))
@@ -49,16 +48,19 @@ export function SecuritySection({ user, className }: { user: User; className?: s
   }
 
   return (
-    <ProfileSection id="security-title" title="Sign-in & security" className={className}>
+    <ProfileSection id="security-title" title={m.profile_security_title()} className={className}>
       <ul className="mt-2 divide-y divide-border-light text-sm">
-        <SecurityRow title="Password" detail="Use at least 8 characters.">
+        <SecurityRow title={m.profile_security_password_title()} detail={m.profile_security_password_detail()}>
           <button type="button" onClick={() => setChanging(true)} disabled={user.demo} className="btn btn-secondary shrink-0 px-3 text-sm">
             <Icon name="key" className="size-4" />
-            Change
+            {m.profile_security_password_change()}
           </button>
         </SecurityRow>
         {/* A code shown but never confirmed may be nowhere: say so, and offer a new one. */}
-        <SecurityRow title="Recovery code" detail={unsaved ? 'Not saved yet. Without it, a forgotten password means losing your data.' : 'Resets your password if you forget it.'}>
+        <SecurityRow
+          title={m.profile_security_recovery_title()}
+          detail={unsaved ? m.profile_security_recovery_unsaved() : m.profile_security_recovery_detail()}
+        >
           <button
             type="button"
             onClick={() => setRenewing(true)}
@@ -66,36 +68,36 @@ export function SecuritySection({ user, className }: { user: User; className?: s
             className="btn btn-secondary shrink-0 px-3 text-sm"
           >
             <Icon name="refresh" className="size-4" />
-            {unsaved ? 'Make a new one' : 'New code'}
+            {unsaved ? m.profile_security_recovery_make() : m.profile_security_recovery_new()}
           </button>
         </SecurityRow>
-        <SecurityRow title="Signed-in devices" detail={devicesText(devices)}>
+        <SecurityRow title={m.profile_security_devices_title()} detail={devicesText(devices)}>
           <button
             type="button"
             onClick={() => void signOutOthers()}
             disabled={busy || devices === 1 || user.demo}
             className="btn btn-secondary shrink-0 px-3 text-sm"
           >
-            {busy ? 'Signing out…' : 'Sign out others'}
+            {busy ? m.profile_security_devices_pending() : m.profile_security_devices_sign_out()}
           </button>
         </SecurityRow>
-        <SecurityRow title="This device">
+        <SecurityRow title={m.profile_security_this_device()}>
           <button
             type="button"
             onClick={() => void auth.logout().then(() => navigate({ to: '/', replace: true }))}
             className="btn btn-ghost shrink-0 px-3 text-sm"
           >
             <Icon name="logout" className="size-4" />
-            Sign out
+            {m.common_sign_out()}
           </button>
         </SecurityRow>
       </ul>
       {user.demo && <DemoNote />}
       {error && <p className="mt-2 text-sm text-danger-text">{error}</p>}
-      <Dialog open={changing} onClose={() => setChanging(false)} title="Change your password">
+      <Dialog open={changing} onClose={() => setChanging(false)} title={m.profile_password_title()}>
         {changing && <ChangePasswordForm user={user} onDone={() => setChanging(false)} />}
       </Dialog>
-      <Dialog open={renewing} onClose={() => setRenewing(false)} title="New recovery code">
+      <Dialog open={renewing} onClose={() => setRenewing(false)} title={m.profile_security_recovery_dialog_title()}>
         {renewing && <NewRecoveryCodeForm inDialog onDone={() => setRenewing(false)} onCancel={() => setRenewing(false)} />}
       </Dialog>
     </ProfileSection>

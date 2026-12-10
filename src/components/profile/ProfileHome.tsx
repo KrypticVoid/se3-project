@@ -9,6 +9,7 @@ import { useThemePreference } from '~/hooks/useThemePreference'
 import type { User } from '~/lib/auth'
 import { usePreferences } from '~/hooks/usePreferences'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
+import { m } from '~/paraglide/messages.js'
 import { AiModeRow } from './AiModeRow'
 import { VIEW_ROW } from './profile-classes'
 import type { ProfileViewName } from './profile-views'
@@ -40,20 +41,25 @@ export function ProfileHome({ user, returnFrom }: { user: User; returnFrom?: Pro
           <span className="block truncate text-sm text-foreground-secondary">{user.email}</span>
         </span>
         <Icon name="chevron-right" className="size-4 shrink-0 text-foreground-muted" />
-        <span className="sr-only">Your details and account</span>
+        <span className="sr-only">{m.profile_home_details_sr()}</span>
       </ProfileViewLink>
 
       <AiModeRow />
 
       <ul className="divide-y divide-border-light">
-        <ProfileViewRow view="appearance" icon="sun" label="Appearance" value={`${THEME_LABELS[theme]} · ${period}`} />
+        <ProfileViewRow view="appearance" icon="sun" label={m.profile_appearance_title()} value={`${THEME_LABELS[theme]()} · ${period}`} />
         <ProfileViewRow
           view="security"
           icon="key"
-          label="Sign-in & security"
-          value={devices === null ? '' : devices === 1 ? 'Only this device' : `${devices} devices`}
+          label={m.profile_security_title()}
+          value={devices === null ? '' : devices === 1 ? m.profile_devices_only_this() : m.profile_home_devices_count({ count: devices })}
         />
-        <ProfileViewRow view="data" icon="lock" label="Your data" value={user.demo ? 'On this device' : backup === 'on' ? 'Encrypted · backed up' : 'Encrypted'} />
+        <ProfileViewRow
+          view="data"
+          icon="lock"
+          label={m.profile_data_title()}
+          value={user.demo ? m.profile_home_data_local() : backup === 'on' ? m.profile_home_data_backed_up() : m.profile_home_data_encrypted()}
+        />
       </ul>
 
       <button
@@ -62,7 +68,7 @@ export function ProfileHome({ user, returnFrom }: { user: User; returnFrom?: Pro
         className="btn btn-ghost -ml-3 self-start px-3 text-md"
       >
         <Icon name="logout" className="size-5" />
-        Sign out
+        {m.common_sign_out()}
       </button>
     </div>
   )

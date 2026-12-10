@@ -1,7 +1,8 @@
-import { LineKey } from '~/components/charts/LineKey'
 import type { Slot } from '~/lib/spending/chart-lines'
+import { LineKey } from './LineKey'
 
-export type LegendItem = { key: string; text: string; slot?: Slot; previous?: boolean }
+/** `dashed`: a line's projection; `previous`: the grey dotted line it's measured against. */
+export type LegendItem = { key: string; text: string; slot?: Slot; previous?: boolean; dashed?: boolean }
 
 export function PaceLegend({ items, className = '' }: { items: LegendItem[]; className?: string }) {
   return (
@@ -12,7 +13,7 @@ export function PaceLegend({ items, className = '' }: { items: LegendItem[]; cla
     >
       {items.map((item) => (
         <li key={item.key} className="flex min-w-0 items-center gap-1.5">
-          {item.previous ? <LineKey tone="previous" /> : <LineKey slot={item.slot} />}
+          {item.previous ? <LineKey tone="previous" /> : <LineKey slot={item.slot} dashed={item.dashed} />}
           <span className={`truncate ${items.length === 1 ? 'max-w-72' : 'max-w-36'}`}>{item.text}</span>
         </li>
       ))}

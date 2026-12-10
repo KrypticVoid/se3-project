@@ -93,7 +93,7 @@ export function SecuritySection({ user, className }: { user: User; className?: s
       {user.demo && <DemoNote />}
       {error && <p className="mt-2 text-sm text-danger-text">{error}</p>}
       <Dialog open={changing} onClose={() => setChanging(false)} title="Change your password">
-        {changing && <ChangePasswordForm onDone={() => setChanging(false)} />}
+        {changing && <ChangePasswordForm user={user} onDone={() => setChanging(false)} />}
       </Dialog>
       <Dialog open={renewing} onClose={() => setRenewing(false)} title="New recovery code">
         {renewing && <NewRecoveryCodeForm inDialog onDone={() => setRenewing(false)} onCancel={() => setRenewing(false)} />}

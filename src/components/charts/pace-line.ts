@@ -29,15 +29,18 @@ export type PlotLine = {
   steps?: number[] | null
   counts?: number[] | null
   /** What one transaction on the line is; without it the per-step note is left out. */
-  noun?: 'purchase' | 'payment' | null
+  noun?: 'purchase' | 'payment' | 'deposit' | null
   /** Where something joined the line part-way (a goal set up mid-period). */
   joins?: { index: number; name: string }[]
   /** Values from the last actual point to the end of the window, drawn dashed at half strength. */
   projection?: { values: (number | null)[]; name?: string } | null
 }
 
-/** A grey dashed line to measure against, drawn only beside a single running total. */
+/** A grey dotted line to measure against, drawn only beside a single running total. */
 export type Comparison = { name: string; values: (number | null)[]; start?: number }
+
+/** A level the running total climbs towards (a goal's whole amount), labelled where it starts. */
+export type Target = { value: number; label: string }
 
 export function bucketLabel(bucket: Pick<SeriesBucket, 'from' | 'to'>, granularity: Granularity) {
   if (granularity === 'day') return formatDayYear(bucket.from)

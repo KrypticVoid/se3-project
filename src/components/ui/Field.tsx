@@ -67,9 +67,10 @@ export function Field({
         </>
       ) : (
         hint && (
-          <p id={hintId} className="mt-1.5 text-xs text-foreground-muted">
+          // A div, so a hint can hold more than a line of text (the password meter).
+          <div id={hintId} className="mt-1.5 text-xs text-foreground-muted">
             {hint}
-          </p>
+          </div>
         )
       )}
     </div>

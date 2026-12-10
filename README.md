@@ -36,6 +36,7 @@ accounts.
 - [Configuration](#configuration)
 - [Project layout](#project-layout)
 - [Further reading](#further-reading)
+- [References and studies](#references-and-studies)
 
 ## Quick start
 
@@ -183,6 +184,69 @@ scripts/            the node:test loader and the illustration builder
 - [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),
   [`src/mocks/README.md`](src/mocks/README.md): conventions and how each part works.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, and tests.
+
+## References and studies
+
+The research behind design choices, and the standards the code checks itself against.
+
+### Goal and budget charts
+
+Goals were drawn as a timeline at first. Weighing a donut or ring instead, we found the research doesn't
+favour one shape for a single share of a whole, and that a goal's real question is about time (will I make
+the date at this pace?), which a running line answers and a ring can't. So goals use the same running line
+as budgets, with an even pace to the due date, a projection and a table view.
+
+- Hill, A. (2024). [Are pie charts evil? An assessment of the value of pie and donut charts compared to bar
+  charts](https://journals.sagepub.com/doi/10.1177/14738716241259432). *Information Visualization*. Bars rank
+  parts more precisely; pies, donuts and bars are about as accurate for a part of a whole, with little
+  difference in effort.
+- Skau, D. & Kosara, R. (2016). [Arcs, Angles, or Areas: Individual Data Encodings in Pie and Donut
+  Charts](https://tableau.com/sites/default/files/2023-01/Skau-EuroVis-2016.pdf). *EuroVis 2016*. People read
+  pies from arc length and area more than angle, and a donut is as accurate as a pie.
+- Cai, X., Efstathiou, K., Xie, X., Wu, Y., Shi, Y. & Yu, L. (2018). [A Study of the Effect of Doughnut Chart
+  Parameters on Proportion Estimation Accuracy](https://core.ac.uk/download/518741103.pdf). *Computer Graphics
+  Forum* 37(6). The hole's size barely matters, except for the thinnest rings.
+- Observable. [The truth about pie charts](https://observablehq.com/blog/truth-about-pie-charts). Much of the
+  criticism of pie charts is opinion rather than research.
+- Office for National Statistics (2017). [The humble pie chart: part
+  2](https://digitalblog.ons.gov.uk/2017/02/28/the-humble-pie-chart-part2). When a pie or donut fits, and
+  putting the key number in its middle.
+
+### Savings goals in other money apps
+
+- 11:FS. [Nationwide vs Monzo: tracking savings
+  goals](https://11fs.com/blog/nationwide-vs-monzo-tracking-savings-goals/). How two banks show progress
+  towards a goal.
+- UX Collective. [What Monzo can teach us about designing for money
+  habits](https://uxdesign.cc/what-monzo-can-teach-us-about-designing-for-money-habits-72e6cc30654d). A
+  savings pot's progress bar leans on the pull to finish what's started.
+- Emma community. [Ideas for savings tab](https://community.emma-app.com/t/ideas-for-savings-tab/5501). A user
+  asks for progress shown as more than a percentage.
+- Advanced Hindsight. [Learning from the lab: building better spending
+  visuals](https://case-studies.advanced-hindsight.com/case-studies/SUoXS5Ob/learning-from-the-lab-building-better-spending-vi).
+  A field test of a progress bar, a gauge and a stacked bar for spending limits, with mixed results.
+- YNAB. [Progress bars: a guide](https://support.ynab.com/en_us/progress-bars-a-guide-SkDEhot09.md), and
+  r/ynab, ["Goals doesn't make any sense to me"](https://www.reddit.com/r/ynab/comments/1ife0af/). Coloured
+  progress bars need a guide of their own to say what "on track" means.
+
+### Colour and accessibility
+
+[`src/styles/palette.test.ts`](src/styles/palette.test.ts) checks both themes against these on every test
+run, using [`src/lib/color-vision.ts`](src/lib/color-vision.ts).
+
+- W3C (2023). [Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/). Contrast for
+  text (1.4.3) and for chart marks and controls (1.4.11), and never colour alone (1.4.1).
+- Machado, G. M., Oliveira, M. M. & Fernandes, L. A. F. (2009). [A Physiologically-based Model for Simulation
+  of Color Vision Deficiency](https://doi.org/10.1109/TVCG.2009.113). *IEEE Transactions on Visualization and
+  Computer Graphics* 15(6). How the palette looks with red-green and blue-yellow colour blindness.
+- Ottosson, B. (2020). [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/).
+  OKLab, for how far apart two colours look.
+
+### Security
+
+- OWASP. [Password Storage Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). The key-derivation
+  and hash-cost figures weighed in [ADR 0004](docs/adr/0004-key-derivation-and-server-hash-cost.md).
 
 ## License
 

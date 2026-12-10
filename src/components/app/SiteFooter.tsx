@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { OroraMark } from '~/components/brand/OroraMark'
+import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
 
 /** The quiet line at the foot of every page, with the two promises about the customer's data. */
@@ -19,8 +19,7 @@ export function SiteFooter({
       <div className={`mx-auto w-full ${frame}`}>
         <div className="flex h-12 items-center justify-between gap-6 border-t border-border-light text-xs text-foreground-muted">
           <p className="flex shrink-0 items-center gap-2">
-            <OroraMark className="h-3.5 w-auto shrink-0 opacity-80" />
-            <span className="font-medium text-foreground-secondary">ORORA</span>
+            <OroraLogo className="h-[1.25em] w-auto shrink-0 opacity-80" />
             <span aria-hidden="true">·</span>
             <span>© {year}</span>
           </p>

@@ -4,7 +4,7 @@ import { ToastContext, type ToastInput } from './toast-context'
 
 type Toast = ToastInput & { id: number }
 
-const DURATION_MS = 10_000
+const DURATION_MS = 8_000
 let lastId = 0
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -22,8 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast || paused) return
-    const full = toast.tone === 'error' ? DURATION_MS * 1.5 : DURATION_MS
-    const ms = remaining.current.id === toast.id ? remaining.current.ms : full
+    const ms = remaining.current.id === toast.id ? remaining.current.ms : DURATION_MS
     const started = Date.now()
     const timer = setTimeout(dismiss, ms)
     return () => {

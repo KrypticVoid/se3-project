@@ -1,4 +1,5 @@
 import { CategoryIcon } from '~/components/ui/CategoryIcon'
+import { m } from '~/paraglide/messages.js'
 import { MerchantField } from './MerchantField'
 import { categoryFor, pickFromHistory, typeMerchant } from './quick-add-flow'
 import { Question } from './Question'
@@ -15,7 +16,7 @@ export function WhereStep({ draft, ctx, errors, update, ids, question, questionI
       </Question>
       <MerchantField
         id={id}
-        placeholder={spent ? 'e.g. Woolworths, Uber, Netflix' : 'e.g. Salary, refund, gift'}
+        placeholder={spent ? m.quick_add_where_placeholder_spent() : m.quick_add_where_placeholder_received()}
         value={draft.merchant}
         onChange={(value) => update(typeMerchant(value, draft))}
         merchants={spent ? ctx.merchantIndex : []}
@@ -31,7 +32,7 @@ export function WhereStep({ draft, ctx, errors, update, ids, question, questionI
               <span className="min-w-0">{guess.reason}</span>
             </>
           ) : draft.merchant.trim().length >= 2 ? (
-            <span className="text-foreground-muted">You’ll choose a category next.</span>
+            <span className="text-foreground-muted">{m.quick_add_where_category_next()}</span>
           ) : null}
         </p>
       )}

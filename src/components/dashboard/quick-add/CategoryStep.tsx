@@ -1,6 +1,7 @@
 import { FieldError } from '~/components/ui/FieldError'
 import { CategoryIcon } from '~/components/ui/CategoryIcon'
 import { CATEGORY_LABELS, CATEGORY_SHORT_LABELS, SPENDING_CATEGORIES, type SpendingCategory } from '~/lib/spending/categories'
+import { m } from '~/paraglide/messages.js'
 import { ChoiceRow } from './ChoiceRow'
 import { categoryFor } from './quick-add-flow'
 import { Question } from './Question'
@@ -43,7 +44,7 @@ export function CategoryStep({
       )}
       {likely.length > 0 && (
         <p id={`${ids}-others`} className="mt-5 text-sm text-foreground-secondary">
-          Or something else
+          {m.quick_add_category_others_label()}
         </p>
       )}
       <div

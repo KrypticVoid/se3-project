@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { clientIp, limiter, RULES } from './rate-limit.server'
 
 // POSTHOG_KEY is PostHog's public project key (phc_…), meant to be seen by browsers.
@@ -25,7 +25,7 @@ export async function handleAnalytics(request: Request): Promise<Response> {
   const wait = await limiter.take(`analytics|${clientIp(request)}`, RULES.addressRequests)
   if (wait) {
     headers.set('Retry-After', String(wait))
-    return Response.json({ error: { code: 'rate_limited', message: m.error_rate_limited_requests() } }, { status: 429, headers })
+    return Response.json({ error: { code: 'rate_limited', message: messages.error_rate_limited_requests() } }, { status: 429, headers })
   }
   return Response.json({ analytics: analyticsSetup() }, { headers })
 }

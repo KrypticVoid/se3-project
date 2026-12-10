@@ -1,6 +1,6 @@
 import { Icon } from '~/components/ui/Icon'
 import { useAskOrora } from '~/hooks/useAskOrora'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** Opens the small panel from the corner of any page on large screens; phones use the masthead icon. */
 export function AskLauncher() {
@@ -14,8 +14,8 @@ export function AskLauncher() {
       onPointerEnter={preload}
       onFocus={preload}
       aria-haspopup="dialog"
-      aria-label={m.ai_opener_label()}
-      title={m.ai_launcher_tooltip()}
+      aria-label={messages.ai_opener_label()}
+      title={messages.ai_launcher_tooltip()}
       className="absolute right-3 bottom-3 z-20 hidden size-11 items-center justify-center rounded-full border border-border-light bg-card text-accent-text shadow-[var(--shadow-pop)] transition-transform hover:-translate-y-px active:translate-y-0 lg:flex"
     >
       <Icon name="sparkle" className="size-5" />

@@ -20,7 +20,7 @@ dashboard alone shows hundreds of strings.
 where the words are used and what they are (`landing_title`, `quick_add_amount_label`), not the words
 themselves, so the wording can change without touching code.
 
-**Paraglide JS compiles the file into one typed function per message** (`m.landing_title()`), generated into
+**Paraglide JS compiles the file into one typed function per message** (`messages.landing_title()`), generated into
 `src/paraglide/` by the Vite plugin in dev, build and component tests, and by `pnpm i18n` before the
 typecheck and unit tests. The output isn't committed.
 
@@ -33,7 +33,7 @@ typecheck and unit tests. The output isn't committed.
   build never fetches code.
 
 **A test keeps the file honest** (`src/lib/messages.test.ts`): keys are snake_case and sorted the way the
-inlang tools write them, and every message is used somewhere in `src`. ESLint refuses `m[key]`, which would
+inlang tools write them, and every message is used somewhere in `src`. ESLint refuses `messages[key]`, which would
 keep every message in the bundle.
 
 **What isn't copy** stays in code: bank data (account and merchant names, from a real bank or the simulated
@@ -46,7 +46,7 @@ tests.
   a `cookie` or `preferredLanguage` strategy in `project.inlang/paraglide.config.ts`, with
   `paraglideMiddleware` in the server entry so each request renders in its own language. Money and dates are
   already formatted with `Intl`.
-- A message used in a module-level constant is stored as the function (`title: m.landing_title`) and called
+- A message used in a module-level constant is stored as the function (`title: messages.landing_title`) and called
   when rendering, so it's read in the current locale.
 - Each message is a small function, so the bundle grows by a few bytes a message compared to inline strings.
 - Fresh clones need `pnpm i18n` (or any of `pnpm dev`, `pnpm build`, `pnpm check`) before the editor finds

@@ -6,7 +6,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 // Text in JSX, in the attributes that carry words, and in literals rendered as children.
-const COPY_MESSAGE = 'Words go in messages/en.json; render them with m.key() (CONTRIBUTING.md, "Writing copy").'
+const COPY_MESSAGE = 'Words go in messages/en.json; render them with messages.key() (CONTRIBUTING.md, "Writing copy").'
 const COPY_ATTRIBUTE = 'JSXAttribute[name.name=/^(aria-label|aria-description|aria-valuetext|aria-roledescription|alt|title|placeholder|label|hint|description|intro|heading|cancelLabel|confirmLabel)$/]'
 const INLINE_COPY = [
   'JSXText[value=/[A-Za-z]/]',
@@ -33,7 +33,7 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
-      // m[key] keeps every message in the bundle; pick from an explicit map of messages instead.
+      // messages[key] keeps every message in the bundle; pick from an explicit map of messages instead.
       'paraglide/no-dynamic-message-access': 'error',
       // Say what happens when a value is missing (a guard, ?. or ??) instead of asserting it's there.
       '@typescript-eslint/no-non-null-assertion': 'error',

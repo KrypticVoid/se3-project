@@ -1,6 +1,6 @@
 import { Icon } from '~/components/ui/Icon'
 import { useAskOrora } from '~/hooks/useAskOrora'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** The way in on phones, where the page links live in the bottom bar: opens the small panel over the page. */
 export function AskIconButton() {
@@ -15,7 +15,7 @@ export function AskIconButton() {
       onFocus={preload}
       aria-expanded={panelOpen}
       aria-haspopup="dialog"
-      aria-label={m.ai_opener_label()}
+      aria-label={messages.ai_opener_label()}
       className="btn btn-ghost size-10 rounded-full p-0 text-accent-text aria-expanded:bg-accent-bg lg:hidden"
     >
       <Icon name="sparkle" className="size-5" />

@@ -57,10 +57,10 @@ placeholders, toasts, and the errors the server sends to people. Components call
 (ADR 0007):
 
 ```tsx
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
-<h1>{m.landing_title()}</h1>
-<p>{m.overview_note_category_less_same_days_body({ amount: formatMoney(less) })}</p>
+<h1>{messages.landing_title()}</h1>
+<p>{messages.overview_note_category_less_same_days_body({ amount: formatMoney(less) })}</p>
 ```
 
 - **Keys** are snake_case, start with the area (`landing_`, `quick_add_`, `profile_`) and say what the text
@@ -78,14 +78,14 @@ import { m } from '~/paraglide/messages.js'
   }]
   ```
 
-- **Constants hold the function**, not its result (`title: m.landing_feature_sorted_title`), and call it when
-  rendering. To choose a message by value, map values to messages (`{ groceries: m.category_groceries }`); `m[key]`
+- **Constants hold the function**, not its result (`title: messages.landing_feature_sorted_title`), and call it when
+  rendering. To choose a message by value, map values to messages (`{ groceries: messages.category_groceries }`); `messages[key]`
   keeps every message in the bundle, so ESLint refuses it.
 - **Not copy:** bank data (account and merchant names), what's sent to the AI model, logs, errors meant for
   developers, and tests.
 
 `pnpm test` fails on a message nothing uses, and on keys out of order. `pnpm lint` fails on words written
-straight into JSX, and on `m[key]`. The dev server recompiles messages
+straight into JSX, and on `messages[key]`. The dev server recompiles messages
 as you save; outside it, `pnpm i18n` does.
 
 ## AI-assisted changes

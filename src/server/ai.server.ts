@@ -1,7 +1,7 @@
 import '@tanstack/react-start/server-only'
 import type { AnyTextAdapter } from '@tanstack/ai'
 import type { SignOutReason } from '~/lib/auth'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
 import { readBody, saysJson } from './body.server'
@@ -66,7 +66,7 @@ export type Refusal = {
   reason?: SignOutReason
 }
 
-const off = (): Refusal => ({ status: 503, code: 'ai_unavailable', message: m.error_ai_server_off() })
+const off = (): Refusal => ({ status: 503, code: 'ai_unavailable', message: messages.error_ai_server_off() })
 
 /** Model configured, signed in, ask-orora on, body small enough: the user and body, or why not. */
 export async function admit(
@@ -77,14 +77,14 @@ export async function admit(
   const active = await currentSession(await store(), request)
   if (!active) {
     const reason = endedReason(tokenHashOf(request))
-    return { status: 401, code: 'unauthorized', message: m.error_ai_sign_in(), ...(reason && { reason }) }
+    return { status: 401, code: 'unauthorized', message: messages.error_ai_sign_in(), ...(reason && { reason }) }
   }
   if (!(await flagOn('ask-orora', active.user))) {
-    return { status: 403, code: 'feature_off', message: m.error_ai_account_off() }
+    return { status: 403, code: 'feature_off', message: messages.error_ai_account_off() }
   }
-  if (!saysJson(request)) return { status: 415, code: 'unsupported_type', message: m.error_request_invalid() }
+  if (!saysJson(request)) return { status: 415, code: 'unsupported_type', message: messages.error_request_invalid() }
   const text = await readBody(request, maxBodyBytes)
-  if (text === null) return { status: 413, code: 'too_long', message: m.error_ai_too_long() }
+  if (text === null) return { status: 413, code: 'too_long', message: messages.error_ai_too_long() }
   return { user: active.user, text }
 }
 
@@ -97,7 +97,7 @@ export async function charge(request: Request, user: User): Promise<Refusal | nu
     (await limiter.take(`chat|address|${clientIp(request)}`, RULES.chatAddress)) ??
     (user.demo ? null : await limiter.take(`chat|account|${user.id}`, RULES.chatAccount)) ??
     (await limiter.take('chat|server', serverRule()))
-  return wait === null ? null : { status: 429, code: 'rate_limited', message: m.error_ai_rate_limited(), retryAfter: wait }
+  return wait === null ? null : { status: 429, code: 'rate_limited', message: messages.error_ai_rate_limited(), retryAfter: wait }
 }
 
 /** A JSON response that's never cached. */

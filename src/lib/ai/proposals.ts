@@ -6,7 +6,7 @@ import { formatRate } from '~/lib/spending/interest'
 import { budgetName, type Dashboard, type DashboardTransaction } from '~/lib/spending/insights'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import type { Budget, Goal } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { AppSettings } from './answers'
 import {
   budgetToDelete,
@@ -58,7 +58,7 @@ const proposal = (title: string, lines: string[], confirm: string, extra: Partia
 /** "R 2 500 a month", or "R 6 000, 1 Dec – 15 Dec 2026". */
 const budgetLimit = (b: Budget) =>
   b.period.kind === 'monthly'
-    ? m.ai_proposal_budget_monthly({ amount: money(b.limit) })
+    ? messages.ai_proposal_budget_monthly({ amount: money(b.limit) })
     : `${money(b.limit)}, ${formatDay(b.period.from)} – ${formatDayYear(b.period.to)}`
 
 export const budgetLine = (b: Budget) => `${budgetName(b)} · ${budgetLimit(b)}`
@@ -69,14 +69,14 @@ function goalLines(g: Goal, d: Pick<Dashboard, 'accounts'>, amount = g.target): 
   const total = money(amount)
   const date = g.dueDate ? formatDayYear(g.dueDate) : null
   let target: string
-  if (date) target = debt ? m.ai_proposal_goal_owed_by({ amount: total, date }) : m.ai_proposal_goal_by({ amount: total, date })
-  else target = debt ? m.ai_proposal_goal_owed({ amount: total }) : total
+  if (date) target = debt ? messages.ai_proposal_goal_owed_by({ amount: total, date }) : messages.ai_proposal_goal_by({ amount: total, date })
+  else target = debt ? messages.ai_proposal_goal_owed({ amount: total }) : total
   const lines = [`${g.name} · ${target}`]
   if (debt) {
     const terms = [
-      g.interestRate !== undefined ? m.ai_proposal_goal_rate({ rate: formatRate(g.interestRate) }) : null,
-      g.repayment ? m.ai_proposal_goal_repayment({ amount: money(g.repayment) }) : null,
-      g.accountId ? m.ai_proposal_goal_follows({ account: accountLabel(g.accountId, d.accounts) }) : null,
+      g.interestRate !== undefined ? messages.ai_proposal_goal_rate({ rate: formatRate(g.interestRate) }) : null,
+      g.repayment ? messages.ai_proposal_goal_repayment({ amount: money(g.repayment) }) : null,
+      g.accountId ? messages.ai_proposal_goal_follows({ account: accountLabel(g.accountId, d.accounts) }) : null,
     ].filter(Boolean)
     if (terms.length) lines.push(terms.join(' · '))
   }
@@ -87,12 +87,12 @@ const transactionLine = (t: Pick<DashboardTransaction, 'merchant' | 'date' | 'am
 
 function transactionLines(rows: DashboardTransaction[]) {
   const lines = rows.slice(0, SHOWN_TRANSACTIONS).map(transactionLine)
-  if (rows.length > SHOWN_TRANSACTIONS) lines.push(m.ai_proposal_more({ count: rows.length - SHOWN_TRANSACTIONS }))
+  if (rows.length > SHOWN_TRANSACTIONS) lines.push(messages.ai_proposal_more({ count: rows.length - SHOWN_TRANSACTIONS }))
   return lines
 }
 
-const THEME_WORDS = { light: m.ai_setting_theme_light, dark: m.ai_setting_theme_dark, system: m.ai_setting_theme_system }
-const onOff = (on: boolean | null) => (on === null ? m.ai_setting_not_chosen() : on ? m.ai_setting_on() : m.ai_setting_off())
+const THEME_WORDS = { light: messages.ai_setting_theme_light, dark: messages.ai_setting_theme_dark, system: messages.ai_setting_theme_system }
+const onOff = (on: boolean | null) => (on === null ? messages.ai_setting_not_chosen() : on ? messages.ai_setting_on() : messages.ai_setting_off())
 const periodWords = (id: string) => PERIOD_OPTIONS.find((p) => p.id === id)?.label.toLowerCase() ?? id
 
 export type SettingChange = { label: string; next: string; now: string }
@@ -102,11 +102,11 @@ export function settingChanges(input: ChangeSettingsInput, now: AppSettings): Se
   const add = (label: string, next: string, current: string) => {
     if (next !== current) changes.push({ label, next, now: current })
   }
-  if (input.theme) add(m.ai_setting_theme(), THEME_WORDS[input.theme](), THEME_WORDS[now.theme]())
-  if (input.defaultPeriod) add(m.ai_setting_default_period(), periodWords(input.defaultPeriod), periodWords(now.defaultPeriod))
-  if (input.overviewRead !== undefined) add(m.ai_setting_overview_read(), onOff(input.overviewRead), onOff(now.overviewRead))
-  if (input.sortStatementsWithAi !== undefined) add(m.ai_setting_sort_statements(), onOff(input.sortStatementsWithAi), onOff(now.sortStatementsWithAi))
-  if (input.addShortcut !== undefined) add(m.ai_setting_add_shortcut(), onOff(input.addShortcut), onOff(now.addShortcut))
+  if (input.theme) add(messages.ai_setting_theme(), THEME_WORDS[input.theme](), THEME_WORDS[now.theme]())
+  if (input.defaultPeriod) add(messages.ai_setting_default_period(), periodWords(input.defaultPeriod), periodWords(now.defaultPeriod))
+  if (input.overviewRead !== undefined) add(messages.ai_setting_overview_read(), onOff(input.overviewRead), onOff(now.overviewRead))
+  if (input.sortStatementsWithAi !== undefined) add(messages.ai_setting_sort_statements(), onOff(input.sortStatementsWithAi), onOff(now.sortStatementsWithAi))
+  if (input.addShortcut !== undefined) add(messages.ai_setting_add_shortcut(), onOff(input.addShortcut), onOff(now.addShortcut))
   return changes
 }
 
@@ -116,40 +116,40 @@ export function proposalFor(toolName: string, args: unknown, d: Dashboard, setti
     switch (toolName) {
       case 'save_budget': {
         const { budget, before } = budgetToSave(args as SaveBudgetInput, d)
-        const note = before && before.limit !== budget.limit ? m.ai_proposal_budget_now({ limit: budgetLimit(before) }) : null
+        const note = before && before.limit !== budget.limit ? messages.ai_proposal_budget_now({ limit: budgetLimit(before) }) : null
         return before
-          ? proposal(m.ai_proposal_budget_change_title(), [budgetLine(budget)], m.ai_proposal_budget_change_confirm(), { note })
-          : proposal(m.ai_proposal_budget_set_title(), [budgetLine(budget)], m.ai_proposal_budget_set_confirm(), { note })
+          ? proposal(messages.ai_proposal_budget_change_title(), [budgetLine(budget)], messages.ai_proposal_budget_change_confirm(), { note })
+          : proposal(messages.ai_proposal_budget_set_title(), [budgetLine(budget)], messages.ai_proposal_budget_set_confirm(), { note })
       }
       case 'delete_budget': {
         const budget = budgetToDelete((args as { budgetId: string }).budgetId, d)
-        return proposal(m.ai_proposal_budget_delete_title(), [budgetLine(budget)], m.ai_proposal_budget_delete_confirm(), {
-          note: m.ai_proposal_budget_delete_note(),
+        return proposal(messages.ai_proposal_budget_delete_title(), [budgetLine(budget)], messages.ai_proposal_budget_delete_confirm(), {
+          note: messages.ai_proposal_budget_delete_note(),
           removes: true,
         })
       }
       case 'save_goal': {
         const { goal, before, amount } = goalToSave(args as SaveGoalInput, d)
-        const note = goal.kind === 'save' && goal.startAmount ? m.ai_proposal_goal_already_saved({ amount: money(goal.startAmount) }) : null
+        const note = goal.kind === 'save' && goal.startAmount ? messages.ai_proposal_goal_already_saved({ amount: money(goal.startAmount) }) : null
         const lines = goalLines(goal, d, amount)
-        if (before) return proposal(m.ai_proposal_goal_change_title(), lines, m.ai_proposal_goal_change_confirm(), { note })
+        if (before) return proposal(messages.ai_proposal_goal_change_title(), lines, messages.ai_proposal_goal_change_confirm(), { note })
         return goal.kind === 'save'
-          ? proposal(m.ai_proposal_goal_start_title(), lines, m.ai_proposal_goal_start_confirm(), { note })
-          : proposal(m.ai_proposal_debt_track_title(), lines, m.ai_proposal_debt_track_confirm(), { note })
+          ? proposal(messages.ai_proposal_goal_start_title(), lines, messages.ai_proposal_goal_start_confirm(), { note })
+          : proposal(messages.ai_proposal_debt_track_title(), lines, messages.ai_proposal_debt_track_confirm(), { note })
       }
       case 'delete_goal': {
         const goal = goalToDelete((args as { goalId: string }).goalId, d)
-        return proposal(m.ai_proposal_goal_delete_title(), goalLines(goal, d).slice(0, 1), m.ai_proposal_goal_delete_confirm(), {
-          note: m.ai_proposal_goal_delete_note(),
+        return proposal(messages.ai_proposal_goal_delete_title(), goalLines(goal, d).slice(0, 1), messages.ai_proposal_goal_delete_confirm(), {
+          note: messages.ai_proposal_goal_delete_note(),
           removes: true,
         })
       }
       case 'add_transaction': {
         const t = transactionToAdd(args as AddTransactionInput, d)
         const goal = t.goalId ? d.goals.find((g) => g.goal.id === t.goalId)?.goal : undefined
-        const what = goal ? m.ai_proposal_towards_goal({ goal: goal.name }) : CATEGORY_LABELS[t.category]
+        const what = goal ? messages.ai_proposal_towards_goal({ goal: goal.name }) : CATEGORY_LABELS[t.category]
         const lines = [`${t.merchant} · ${formatSignedMoney(t.amount)}`, `${what} · ${formatDayYear(t.date)} · ${accountLabel(t.accountId, d.accounts)}`]
-        return proposal(m.ai_proposal_add_title(), lines, m.ai_proposal_add_confirm(), {
+        return proposal(messages.ai_proposal_add_title(), lines, messages.ai_proposal_add_confirm(), {
           note: t.description && !goal ? t.description : null,
         })
       }
@@ -159,47 +159,47 @@ export function proposalFor(toolName: string, args: unknown, d: Dashboard, setti
         let title: string
         if (category) {
           const to = CATEGORY_LABELS[category]
-          title = count === 1 ? m.ai_proposal_move_title_one({ category: to }) : m.ai_proposal_move_title({ count, category: to })
-        } else title = count === 1 ? m.ai_proposal_move_bank_title_one() : m.ai_proposal_move_bank_title({ count })
-        return proposal(title, transactionLines(rows), m.ai_proposal_move_confirm(), {
-          note: skipped ? m.ai_proposal_move_skipped({ count: skipped }) : null,
+          title = count === 1 ? messages.ai_proposal_move_title_one({ category: to }) : messages.ai_proposal_move_title({ count, category: to })
+        } else title = count === 1 ? messages.ai_proposal_move_bank_title_one() : messages.ai_proposal_move_bank_title({ count })
+        return proposal(title, transactionLines(rows), messages.ai_proposal_move_confirm(), {
+          note: skipped ? messages.ai_proposal_move_skipped({ count: skipped }) : null,
         })
       }
       case 'remove_transactions': {
         const { own, bank } = transactionsToRemove((args as { transactionIds: string[] }).transactionIds, d)
         const rows = [...own, ...bank]
-        const title = rows.length === 1 ? m.ai_proposal_remove_title_one() : m.ai_proposal_remove_title({ count: rows.length })
+        const title = rows.length === 1 ? messages.ai_proposal_remove_title_one() : messages.ai_proposal_remove_title({ count: rows.length })
         let note: string | null = null
-        if (bank.length && bank.length < rows.length) note = m.ai_proposal_remove_note_bank_some({ count: bank.length })
-        else if (bank.length) note = rows.length === 1 ? m.ai_proposal_remove_note_bank_one() : m.ai_proposal_remove_note_bank_all()
-        return proposal(title, transactionLines(rows), m.ai_proposal_remove_confirm(), { note, removes: true })
+        if (bank.length && bank.length < rows.length) note = messages.ai_proposal_remove_note_bank_some({ count: bank.length })
+        else if (bank.length) note = rows.length === 1 ? messages.ai_proposal_remove_note_bank_one() : messages.ai_proposal_remove_note_bank_all()
+        return proposal(title, transactionLines(rows), messages.ai_proposal_remove_confirm(), { note, removes: true })
       }
       case 'count_towards_goal': {
         const { t, goal, before } = transactionToCount(args as CountTowardsGoalInput, d)
-        if (goal) return proposal(m.ai_proposal_count_title({ goal: goal.name }), [transactionLine(t)], m.ai_proposal_count_confirm(), { note: m.ai_proposal_count_note() })
-        const title = before ? m.ai_proposal_uncount_title({ goal: before.name }) : m.ai_proposal_uncount_title_unnamed()
-        return proposal(title, [transactionLine(t)], m.ai_proposal_uncount_confirm())
+        if (goal) return proposal(messages.ai_proposal_count_title({ goal: goal.name }), [transactionLine(t)], messages.ai_proposal_count_confirm(), { note: messages.ai_proposal_count_note() })
+        const title = before ? messages.ai_proposal_uncount_title({ goal: before.name }) : messages.ai_proposal_uncount_title_unnamed()
+        return proposal(title, [transactionLine(t)], messages.ai_proposal_uncount_confirm())
       }
       case 'remove_statement': {
         const statement = statementToRemove((args as { statementId: string }).statementId, d)
         const line = `${statement.fileName} · ${formatDay(statement.from)} – ${formatDayYear(statement.to)}`
-        return proposal(m.ai_proposal_statement_title(), [line], m.ai_proposal_statement_confirm(), {
-          note: statement.imported === 1 ? m.ai_proposal_statement_note_one() : m.ai_proposal_statement_note({ count: statement.imported }),
+        return proposal(messages.ai_proposal_statement_title(), [line], messages.ai_proposal_statement_confirm(), {
+          note: statement.imported === 1 ? messages.ai_proposal_statement_note_one() : messages.ai_proposal_statement_note({ count: statement.imported }),
           removes: true,
         })
       }
       case 'change_settings': {
         const changes = settingChanges(args as ChangeSettingsInput, settings)
-        if (!changes.length) throw new ToolProblem(m.ai_problem_settings_unchanged())
-        const lines = changes.map((c) => m.ai_proposal_setting_line({ setting: c.label, next: c.next, now: c.now }))
-        const title = changes.length === 1 ? m.ai_proposal_settings_title_one() : m.ai_proposal_settings_title()
-        return proposal(title, lines, m.ai_proposal_settings_confirm())
+        if (!changes.length) throw new ToolProblem(messages.ai_problem_settings_unchanged())
+        const lines = changes.map((c) => messages.ai_proposal_setting_line({ setting: c.label, next: c.next, now: c.now }))
+        const title = changes.length === 1 ? messages.ai_proposal_settings_title_one() : messages.ai_proposal_settings_title()
+        return proposal(title, lines, messages.ai_proposal_settings_confirm())
       }
       default:
-        return proposal(m.ai_proposal_default_title(), [], m.ai_proposal_default_confirm())
+        return proposal(messages.ai_proposal_default_title(), [], messages.ai_proposal_default_confirm())
     }
   } catch (error) {
     if (!(error instanceof ToolProblem)) throw error
-    return proposal(m.ai_proposal_problem_title(), [], m.common_dismiss(), { problem: error.message })
+    return proposal(messages.ai_proposal_problem_title(), [], messages.common_dismiss(), { problem: error.message })
   }
 }

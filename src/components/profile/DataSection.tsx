@@ -9,14 +9,15 @@ import { errorText } from '~/lib/error-text'
 import { formatCount } from '~/lib/money'
 import { exportCsv } from '~/lib/spending/client'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
+import { m } from '~/paraglide/messages.js'
 import { AnalyticsRow } from './AnalyticsRow'
 import { ProfileSection } from './ProfileSection'
 
-const PROTECTION = [
-  'Encrypted in this browser with AES-256-GCM before it’s stored or backed up',
-  'Only your password or recovery code can unlock it; ORORA’s server keeps the backup but never sees them, your key or your data',
-  'Each record is bound to your account and slot, so it can’t be swapped or altered unnoticed',
-]
+const PROTECTION = {
+  encrypted: m.profile_data_protection_encrypted,
+  unlock: m.profile_data_protection_unlock,
+  bound: m.profile_data_protection_bound,
+}
 
 /** What's stored, how it's protected, and ways to sync, export or remove it. */
 export function DataSection({ className }: { className?: string }) {
@@ -55,7 +56,7 @@ export function DataSection({ className }: { className?: string }) {
       link.click()
       track('data_exported')
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      notify({ message: `Exported ${formatCount(count)} transactions` })
+      notify({ message: m.profile_data_exported({ count, shown: formatCount(count) }) })
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -71,9 +72,7 @@ export function DataSection({ className }: { className?: string }) {
       setConfirming(false)
       await refresh()
       notify({
-        message: backedUp
-          ? 'Removed from this device. It comes back from your bank and your backup next time.'
-          : 'Removed from this device. Bank data will sync again next time.',
+        message: backedUp ? m.profile_data_removed_backed_up() : m.profile_data_removed_demo(),
       })
     } catch (e) {
       setError(errorText(e))
@@ -83,18 +82,22 @@ export function DataSection({ className }: { className?: string }) {
   }
 
   const meta = state?.meta
-  const backupText = !backedUp ? 'Backup is off for the demo' : backup === 'on' ? 'Backup up to date' : backup === 'unreachable' ? 'Backup not reachable just now' : 'Checking the backup…'
+  const backupText = !backedUp
+    ? m.profile_data_backup_demo()
+    : backup === 'on'
+      ? m.profile_data_backup_on()
+      : backup === 'unreachable'
+        ? m.profile_data_backup_unreachable()
+        : m.profile_data_backup_checking()
   return (
-    <ProfileSection id="data-title" title="Your data" className={className} action={<Illustration name="padlock" className="-my-2 w-12 shrink-0" />}>
+    <ProfileSection id="data-title" title={m.profile_data_title()} className={className} action={<Illustration name="padlock" className="-my-2 w-12 shrink-0" />}>
       <p className="mt-1 text-md leading-relaxed text-foreground-secondary">
-        {backedUp
-          ? 'Encrypted on this device so the app opens fast. Your budgets, goals, changes and added transactions are also backed up to your account, sealed the same way.'
-          : 'Encrypted on this device so the app opens fast. The demo account isn’t backed up, so changes stay here.'}
+        {backedUp ? m.profile_data_intro_backed_up() : m.profile_data_intro_demo()}
       </p>
       <ul className="mt-3 flex flex-col gap-1 text-sm text-foreground-muted">
         <li className="flex items-center gap-2">
           <Icon name="refresh" className="size-3.5 shrink-0" />
-          {meta ? `Last synced ${formatRelativeTime(meta.syncedAt)}` : state ? 'Not synced yet' : 'Checking…'}
+          {meta ? m.profile_data_synced({ when: formatRelativeTime(meta.syncedAt) }) : state ? m.profile_data_not_synced() : m.profile_data_sync_checking()}
         </li>
         <li className="flex items-center gap-2">
           <Icon name="lock" className="size-3.5 shrink-0 text-success" />
@@ -105,20 +108,20 @@ export function DataSection({ className }: { className?: string }) {
       <details className="group mt-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-foreground-secondary hover:text-ink [&::-webkit-details-marker]:hidden">
           <Icon name="chevron-right" className="size-4 transition-transform group-open:rotate-90" />
-          How it’s protected
+          {m.profile_data_protection_summary()}
         </summary>
         <ul className="flex flex-col gap-1.5 pb-1 pl-5.5 text-sm text-foreground-secondary">
-          {PROTECTION.map((point) => (
-            <li key={point} className="flex gap-2">
+          {Object.entries(PROTECTION).map(([key, point]) => (
+            <li key={key} className="flex gap-2">
               <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-success-text" />
-              {point}
+              {point()}
             </li>
           ))}
         </ul>
         {state && (
           <p className="mt-2 pl-5.5 text-xs text-foreground-muted">
-            {meta ? `${formatCount(meta.transactions)} bank transactions from ${formatDayYear(meta.historyFrom)} · ` : ''}
-            {formatCount(Math.ceil(state.bytes / 1024))} KB encrypted on this device
+            {meta ? `${m.profile_data_history({ count: meta.transactions, shown: formatCount(meta.transactions), date: formatDayYear(meta.historyFrom) })} · ` : ''}
+            {m.profile_data_size({ size: formatCount(Math.ceil(state.bytes / 1024)) })}
           </p>
         )}
       </details>
@@ -130,33 +133,31 @@ export function DataSection({ className }: { className?: string }) {
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={sync} disabled={activity !== null} className="btn btn-secondary px-3 text-sm">
             <Icon name="refresh" className={`size-4 ${activity === 'syncing' ? 'animate-spin' : ''}`} />
-            {activity === 'syncing' ? 'Syncing…' : 'Sync now'}
+            {activity === 'syncing' ? m.profile_data_syncing() : m.profile_data_sync()}
           </button>
           <button type="button" onClick={() => void download()} disabled={busy !== null} className="btn btn-secondary px-3 text-sm">
             <Icon name="download" className="size-4" />
-            {busy === 'export' ? 'Preparing…' : 'Export CSV'}
+            {busy === 'export' ? m.profile_data_export_pending() : m.profile_data_export()}
           </button>
           {!confirming && (
             <button type="button" onClick={() => setConfirming(true)} disabled={busy !== null} className="btn btn-ghost px-3 text-sm">
               <Icon name="trash" className="size-4" />
-              Remove from device
+              {m.profile_data_remove()}
             </button>
           )}
         </div>
         {confirming && (
           <div className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger-text">
-            <p className="font-medium">Remove everything stored in this browser?</p>
+            <p className="font-medium">{m.profile_data_remove_confirm_title()}</p>
             <p className="mt-1">
-              {backedUp
-                ? 'Your bank data and your backup stay with your account: both come back the next time you open ORORA here.'
-                : 'Bank data syncs again, but transactions you added or imported, budgets, goals and category changes can’t be recovered. Export a CSV first if you want a copy.'}
+              {backedUp ? m.profile_data_remove_confirm_backed_up() : m.profile_data_remove_confirm_demo()}
             </p>
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={() => void clear()} disabled={busy !== null} className="btn btn-danger px-3 text-sm">
-                {busy === 'clear' ? 'Removing…' : 'Remove data'}
+                {busy === 'clear' ? m.profile_data_remove_pending() : m.profile_data_remove_submit()}
               </button>
               <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost px-3 text-sm">
-                Cancel
+                {m.common_cancel()}
               </button>
             </div>
           </div>

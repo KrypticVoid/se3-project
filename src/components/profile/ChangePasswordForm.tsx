@@ -7,6 +7,7 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { useToast } from '~/hooks/useToast'
 import { passwordChangeFormSchema, type User } from '~/lib/auth'
 import { changePassword } from '~/lib/auth-client'
+import { m } from '~/paraglide/messages.js'
 
 export function ChangePasswordForm({ user, onDone }: { user: User; onDone: () => void }) {
   const { notify } = useToast()
@@ -16,9 +17,7 @@ export function ChangePasswordForm({ user, onDone }: { user: User; onDone: () =>
       const ended = await changePassword({ currentPassword, newPassword })
       onDone()
       notify({
-        message: ended
-          ? `Password changed. ${ended} other ${ended === 1 ? 'device was' : 'devices were'} signed out.`
-          : 'Password changed',
+        message: ended ? m.profile_password_changed_others({ count: ended }) : m.profile_password_changed(),
       })
     },
     { linked: { newPassword: ['confirmPassword'] } },
@@ -29,10 +28,10 @@ export function ChangePasswordForm({ user, onDone }: { user: User; onDone: () =>
         <div className="flex flex-col gap-4">
           <FormAlert message={formError} />
           <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
-            <legend className="sr-only">Your current and new password</legend>
+            <legend className="sr-only">{m.profile_password_legend()}</legend>
             <Field
               id="currentPassword"
-              label="Current password"
+              label={m.profile_password_current_label()}
               type="password"
               autoComplete="current-password"
               required
@@ -41,21 +40,21 @@ export function ChangePasswordForm({ user, onDone }: { user: User; onDone: () =>
             />
             <NewPasswordField
               id="newPassword"
-              label="New password"
-              hint="8 or more characters. A short phrase is easiest to remember."
+              label={m.profile_password_new_label()}
+              hint={m.profile_password_new_hint()}
               error={errorFor('newPassword')}
               personal={[user.name, user.email]}
             />
-            <Field id="confirmPassword" label="Retype new password" type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
+            <Field id="confirmPassword" label={m.profile_password_confirm_label()} type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
           </fieldset>
         </div>
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={onDone} className="btn btn-ghost px-4">
-          Cancel
+          {m.common_cancel()}
         </button>
         <button type="submit" aria-disabled={pending} className="btn btn-primary px-5">
-          {pending ? 'Saving…' : 'Change password'}
+          {pending ? m.common_saving() : m.profile_password_submit()}
         </button>
       </DialogFooter>
     </form>

@@ -7,7 +7,7 @@ import { usePreferences } from '~/hooks/usePreferences'
 import { setPreferences } from '~/lib/preferences'
 import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import { setThemePreference } from '~/lib/theme'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { ProfileSection } from './ProfileSection'
 import { SwitchRow } from './SwitchRow'
 import { THEME_LABELS } from './theme-labels'
@@ -19,11 +19,11 @@ export function AppearanceSection({ className }: { className?: string }) {
   // "Auto" on a device already showing that theme changes nothing the store sees: re-render anyway.
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   return (
-    <ProfileSection id="appearance-title" title={m.profile_appearance_title()} className={className}>
-      <p className="text-sm text-foreground-muted">{m.profile_appearance_saved_here()}</p>
+    <ProfileSection id="appearance-title" title={messages.profile_appearance_title()} className={className}>
+      <p className="text-sm text-foreground-muted">{messages.profile_appearance_saved_here()}</p>
       <div className="mt-4">
         <Segmented
-          label={m.profile_appearance_theme_label()}
+          label={messages.profile_appearance_theme_label()}
           value={theme}
           onChange={(v) => {
             setThemePreference(v)
@@ -34,7 +34,7 @@ export function AppearanceSection({ className }: { className?: string }) {
       </div>
       <SelectField
         id="default-period"
-        label={m.profile_appearance_period_label()}
+        label={messages.profile_appearance_period_label()}
         value={defaultPeriod}
         onChange={(v) => setPreferences({ defaultPeriod: v })}
         options={PERIOD_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
@@ -42,10 +42,10 @@ export function AppearanceSection({ className }: { className?: string }) {
       {/* Touch screens have no keyboard to press it on. */}
       <SwitchRow
         className="mt-3 pointer-coarse:hidden"
-        title={m.profile_appearance_shortcut_title()}
+        title={messages.profile_appearance_shortcut_title()}
         detail={
           <ParaglideMessage
-            message={m.profile_appearance_shortcut_detail}
+            message={messages.profile_appearance_shortcut_detail}
             inputs={{ shortcut: 'N' }}
             markup={{ kbd: ({ children }) => <kbd className="rounded border border-border px-1 font-mono text-xs">{children}</kbd> }}
           />

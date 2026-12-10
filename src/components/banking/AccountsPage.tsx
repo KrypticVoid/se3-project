@@ -16,7 +16,7 @@ import { errorText } from '~/lib/error-text'
 import { formatCount } from '~/lib/money'
 import type { RemovedStatement } from '~/lib/spending/removal'
 import type { Statement } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { ConnectionItem } from './accounts/ConnectionItem'
 import { StatementItem } from './accounts/StatementItem'
 import { ChooseAccountsDialog } from './ChooseAccountsDialog'
@@ -95,25 +95,25 @@ export function AccountsPage() {
   async function removeBank(c: Connection) {
     await removeConnection(c.id)
     await forgetRemovals(c.available.map((a) => a.id))
-    await afterChange(m.banking_toast_bank_removed({ bank: c.institutionName }))
+    await afterChange(messages.banking_toast_bank_removed({ bank: c.institutionName }))
   }
 
   async function bringBack(ids: string[]) {
-    const ok = await safely(() => unhideTransactions(ids), m.banking_bring_back_error())
-    if (ok) notify({ message: m.banking_toast_brought_back({ count: ids.length, shown: formatCount(ids.length) }) })
+    const ok = await safely(() => unhideTransactions(ids), messages.banking_bring_back_error())
+    if (ok) notify({ message: messages.banking_toast_brought_back({ count: ids.length, shown: formatCount(ids.length) }) })
   }
 
   async function removeWholeStatement(s: Statement) {
     let removed: RemovedStatement | null = null
     const ok = await safely(async () => {
       removed = await removeStatement(s.id)
-    }, m.banking_statement_remove_error({ fileName: s.fileName }))
+    }, messages.banking_statement_remove_error({ fileName: s.fileName }))
     if (!ok) return
     const undo = removed as RemovedStatement | null
     const count = undo?.rows.length ?? s.imported
     notify({
-      message: m.banking_toast_statement_removed({ count, shown: formatCount(count), fileName: s.fileName }),
-      action: undo ? { label: m.common_undo(), onClick: () => void safely(() => importStatement(undo.statement, undo.rows)) } : undefined,
+      message: messages.banking_toast_statement_removed({ count, shown: formatCount(count), fileName: s.fileName }),
+      action: undo ? { label: messages.common_undo(), onClick: () => void safely(() => importStatement(undo.statement, undo.rows)) } : undefined,
     })
   }
 
@@ -126,13 +126,13 @@ export function AccountsPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <TabList
         idPrefix="accounts"
-        label={m.banking_tabs_label()}
+        label={messages.banking_tabs_label()}
         className="mx-5 mb-3 shrink-0 sm:mx-7 lg:hidden"
         value={panel}
         onChange={setPanel}
         tabs={[
-          { id: 'banks', label: m.banking_banks_tab() },
-          { id: 'statements', label: d.statements.length ? m.banking_statements_tab_count({ count: d.statements.length }) : m.banking_statements_tab() },
+          { id: 'banks', label: messages.banking_banks_tab() },
+          { id: 'statements', label: d.statements.length ? messages.banking_statements_tab_count({ count: d.statements.length }) : messages.banking_statements_tab() },
         ]}
       />
 
@@ -146,14 +146,14 @@ export function AccountsPage() {
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-2 sm:px-7 lg:items-start lg:px-10 lg:pt-7">
             <div>
               <h2 id="banks-title" className="font-display text-xl font-medium text-ink max-lg:sr-only">
-                {m.banking_banks_title()}
+                {messages.banking_banks_title()}
               </h2>
-              <p className="text-sm text-foreground-secondary">{m.banking_banks_subtitle()}</p>
+              <p className="text-sm text-foreground-secondary">{messages.banking_banks_subtitle()}</p>
             </div>
             {!noBanks && (
               <button type="button" onClick={() => setConnect({})} className="btn btn-primary px-3 text-sm">
                 <Icon name="link" className="size-4" />
-                {m.banking_connect_button()}
+                {messages.banking_connect_button()}
               </button>
             )}
           </header>
@@ -162,11 +162,11 @@ export function AccountsPage() {
               <p className="py-4 text-sm text-danger-text">
                 {loadError}{' '}
                 <button type="button" onClick={() => void refresh()} className="inline-action font-medium underline">
-                  {m.common_try_again()}
+                  {messages.common_try_again()}
                 </button>
               </p>
             )}
-            {connections === null && !loadError && <p className="py-4 text-sm text-foreground-secondary">{m.banking_banks_loading()}</p>}
+            {connections === null && !loadError && <p className="py-4 text-sm text-foreground-secondary">{messages.banking_banks_loading()}</p>}
 
             {active.length > 0 && (
               <ul className="divide-y divide-border-light">
@@ -179,7 +179,7 @@ export function AccountsPage() {
                     onResume={() => setConnect({ resume: c })}
                     onRenew={async () => {
                       await renewConnection(c.id)
-                      await afterChange(m.banking_toast_bank_renewed({ bank: c.institutionName }))
+                      await afterChange(messages.banking_toast_bank_renewed({ bank: c.institutionName }))
                     }}
                     onChoose={() => setChoosing({ connection: c })}
                     onRemove={() => removeBank(c)}
@@ -191,15 +191,15 @@ export function AccountsPage() {
             {noBanks && (
               <EmptyState
                 illustration="key"
-                title={m.banking_banks_empty_title()}
+                title={messages.banking_banks_empty_title()}
                 action={
                   <button type="button" onClick={() => setConnect({})} className="btn btn-primary px-4 text-sm">
                     <Icon name="link" className="size-4" />
-                    {m.banking_connect_button()}
+                    {messages.banking_connect_button()}
                   </button>
                 }
               >
-                {m.banking_banks_empty_body()}
+                {messages.banking_banks_empty_body()}
               </EmptyState>
             )}
           </div>
@@ -213,14 +213,14 @@ export function AccountsPage() {
           <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-2 sm:px-7 lg:items-start lg:px-10 lg:pt-7">
             <div>
               <h2 id="statements-title" className="font-display text-xl font-medium text-ink max-lg:sr-only">
-                {m.banking_statements_title()}
+                {messages.banking_statements_title()}
               </h2>
-              <p className="text-sm text-foreground-secondary">{m.banking_statements_subtitle()}</p>
+              <p className="text-sm text-foreground-secondary">{messages.banking_statements_subtitle()}</p>
             </div>
             {d.statements.length > 0 && (
               <button type="button" onClick={() => setUploading(true)} className="btn btn-primary px-3 text-sm">
                 <Icon name="upload" className="size-4" />
-                {m.banking_statement_upload_button()}
+                {messages.banking_statement_upload_button()}
               </button>
             )}
           </header>
@@ -228,15 +228,15 @@ export function AccountsPage() {
             {d.statements.length === 0 ? (
               <EmptyState
                 illustration="receipt"
-                title={m.banking_statements_empty_title()}
+                title={messages.banking_statements_empty_title()}
                 action={
                   <button type="button" onClick={() => setUploading(true)} className="btn btn-secondary px-4 text-sm">
                     <Icon name="upload" className="size-4" />
-                    {m.banking_statement_upload_button()}
+                    {messages.banking_statement_upload_button()}
                   </button>
                 }
               >
-                {m.banking_statements_empty_body()}
+                {messages.banking_statements_empty_body()}
               </EmptyState>
             ) : (
               <ul className="divide-y divide-border-light">
@@ -257,7 +257,7 @@ export function AccountsPage() {
           void refresh()
         }}
         onConnected={(c) => {
-          void afterChange(m.banking_toast_bank_connected({ bank: c.institutionName }))
+          void afterChange(messages.banking_toast_bank_connected({ bank: c.institutionName }))
         }}
       />
       <ChooseAccountsDialog
@@ -270,7 +270,7 @@ export function AccountsPage() {
           void (async () => {
             await forgetRemovals(turnedOff)
             const synced = { count: updated.linkedAccountIds.length, bank: updated.institutionName }
-            await afterChange(turnedOff.length ? m.banking_toast_accounts_synced_others_leaving(synced) : m.banking_toast_accounts_synced(synced))
+            await afterChange(turnedOff.length ? messages.banking_toast_accounts_synced_others_leaving(synced) : messages.banking_toast_accounts_synced(synced))
           })()
         }}
         onRemoveBank={async () => {

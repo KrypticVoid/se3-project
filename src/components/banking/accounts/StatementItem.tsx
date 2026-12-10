@@ -3,7 +3,7 @@ import { Icon } from '~/components/ui/Icon'
 import { formatRange, formatRelativeTime } from '~/lib/dates'
 import { formatCount } from '~/lib/money'
 import type { Statement } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export function StatementItem({ statement: s, onRemove }: { statement: Statement; onRemove: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
@@ -22,7 +22,7 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
             {s.account.name} ·· {s.account.mask} · {formatRange({ from: s.from, to: s.to })}
           </p>
           <p className="text-xs text-foreground-secondary">
-            {m.banking_statement_item_detail({ ...transactions, format: s.format.toUpperCase(), when: formatRelativeTime(s.uploadedAt) })}
+            {messages.banking_statement_item_detail({ ...transactions, format: s.format.toUpperCase(), when: formatRelativeTime(s.uploadedAt) })}
           </p>
         </div>
         {!confirming && (
@@ -30,7 +30,7 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
             type="button"
             onClick={() => setConfirming(true)}
             className="btn btn-ghost size-8 min-h-8 p-0"
-            aria-label={m.banking_statement_remove_label({ fileName: s.fileName })}
+            aria-label={messages.banking_statement_remove_label({ fileName: s.fileName })}
           >
             <Icon name="trash" className="size-4" />
           </button>
@@ -39,7 +39,7 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
       {confirming && (
         <div role="group" aria-labelledby={messageId} className="mt-2 rounded-control bg-surface px-4 py-3">
           <p id={messageId} className="text-sm text-ink">
-            {m.banking_statement_remove_confirm(transactions)}
+            {messages.banking_statement_remove_confirm(transactions)}
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             <button
@@ -51,10 +51,10 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
               }}
               className="btn btn-danger min-h-8 px-3 text-xs"
             >
-              {busy ? m.common_removing() : m.common_remove()}
+              {busy ? messages.common_removing() : messages.common_remove()}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost min-h-8 px-3 text-xs" autoFocus>
-              {m.common_keep()}
+              {messages.common_keep()}
             </button>
           </div>
         </div>

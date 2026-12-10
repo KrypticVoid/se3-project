@@ -1,7 +1,7 @@
 import { Switch } from '~/components/ui/Switch'
 import { useAiMode } from '~/hooks/useAiMode'
 import { useSpending } from '~/hooks/useSpending'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { ProfileSection } from './ProfileSection'
 import { SwitchRow } from './SwitchRow'
 import { WhatLeaves } from './WhatLeaves'
@@ -15,26 +15,26 @@ export function AiSection({ className }: { className?: string }) {
   return (
     <ProfileSection
       id="ai-title"
-      title={m.profile_ai_title()}
+      title={messages.profile_ai_title()}
       className={className}
       action={<Switch checked={ai.on} onChange={(on) => ai.setOn(on, 'profile')} labelledBy="ai-title" describedBy="ai-state" />}
     >
-      <p className="text-sm text-foreground-muted">{m.profile_ai_subtitle()}</p>
+      <p className="text-sm text-foreground-muted">{messages.profile_ai_subtitle()}</p>
       <p id="ai-state" className="mt-3 text-md leading-relaxed text-foreground-secondary">
-        {ai.on ? m.profile_ai_state_on() : m.profile_ai_state_off()}
+        {ai.on ? messages.profile_ai_state_on() : messages.profile_ai_state_off()}
       </p>
 
       {ai.on && (
         <div className="mt-4 animate-settle border-t border-border-light pt-2">
           <SwitchRow
-            title={m.profile_ai_read_title()}
-            detail={m.profile_ai_read_detail()}
+            title={messages.profile_ai_read_title()}
+            detail={messages.profile_ai_read_detail()}
             checked={ai.read === true}
             onChange={(yes) => ai.setRead(yes, 'profile')}
           />
           <SwitchRow
-            title={m.profile_ai_sort_title()}
-            detail={m.profile_ai_sort_detail()}
+            title={messages.profile_ai_sort_title()}
+            detail={messages.profile_ai_sort_detail()}
             checked={ai.sort}
             onChange={(yes) => ai.setSort(yes, 'profile')}
           />
@@ -43,7 +43,7 @@ export function AiSection({ className }: { className?: string }) {
       )}
 
       <p className="mt-4 text-xs text-foreground-muted">
-        {user.demo ? m.profile_ai_saved_here() : m.profile_ai_synced()}
+        {user.demo ? messages.profile_ai_saved_here() : messages.profile_ai_synced()}
       </p>
     </ProfileSection>
   )

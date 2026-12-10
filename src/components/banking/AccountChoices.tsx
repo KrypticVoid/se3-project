@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { formatMoney } from '~/lib/money'
 import type { Account } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
-const KIND_LABELS = { cheque: m.banking_account_kind_cheque, credit: m.banking_account_kind_credit, savings: m.banking_account_kind_savings }
+const KIND_LABELS = { cheque: messages.banking_account_kind_cheque, credit: messages.banking_account_kind_credit, savings: messages.banking_account_kind_savings }
 
 /** A bank's accounts as checkboxes: which ones ORORA syncs. */
 export function AccountChoices({

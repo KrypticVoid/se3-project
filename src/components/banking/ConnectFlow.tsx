@@ -9,18 +9,18 @@ import { track } from '~/lib/analytics'
 import { approveConnection, linkAccounts, listInstitutions, startConnection } from '~/lib/banking/client'
 import { CONSENT_DAYS, CONSENT_SCOPES, ORORA_INSTITUTION, type Connection, type Institution } from '~/lib/banking/schema'
 import { errorText } from '~/lib/error-text'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { AccountChoices } from './AccountChoices'
 import { BankBadge } from './BankBadge'
 
 type Step = 'choose' | 'consent' | 'approve' | 'accounts' | 'done'
 const STEPS: { id: Step; label: () => string }[] = [
-  { id: 'choose', label: m.banking_connect_step_bank },
-  { id: 'consent', label: m.banking_connect_step_consent },
-  { id: 'approve', label: m.banking_connect_step_approve },
-  { id: 'accounts', label: m.banking_connect_step_accounts },
+  { id: 'choose', label: messages.banking_connect_step_bank },
+  { id: 'consent', label: messages.banking_connect_step_consent },
+  { id: 'approve', label: messages.banking_connect_step_approve },
+  { id: 'accounts', label: messages.banking_connect_step_accounts },
 ]
-const CANT = [m.banking_connect_cant_move_money, m.banking_connect_cant_see_password]
+const CANT = [messages.banking_connect_cant_move_money, messages.banking_connect_cant_see_password]
 
 /** Pick a bank, agree to read-only access, approve it "at the bank" (simulated), then choose accounts. */
 export function ConnectFlow({
@@ -91,7 +91,7 @@ export function ConnectFlow({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {step !== 'done' && (
-        <ol className="flex shrink-0 gap-1 border-b border-border-light px-5 py-2.5 text-xs" aria-label={m.banking_connect_steps_label()}>
+        <ol className="flex shrink-0 gap-1 border-b border-border-light px-5 py-2.5 text-xs" aria-label={messages.banking_connect_steps_label()}>
           {STEPS.map((s, i) => (
             <li
               key={s.id}
@@ -118,7 +118,7 @@ export function ConnectFlow({
         {step === 'choose' && (
           <div>
             <label className="relative block">
-              <span className="sr-only">{m.banking_connect_search_label()}</span>
+              <span className="sr-only">{messages.banking_connect_search_label()}</span>
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-muted" />
               <input
                 data-autofocus
@@ -127,13 +127,13 @@ export function ConnectFlow({
                 autoComplete="off"
                 maxLength={60}
                 className="field-input pl-9"
-                placeholder={m.banking_connect_search_placeholder()}
+                placeholder={messages.banking_connect_search_placeholder()}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
             {!institutions && !error ? (
-              <p className="mt-4 text-sm text-foreground-secondary">{m.banking_connect_banks_loading()}</p>
+              <p className="mt-4 text-sm text-foreground-secondary">{messages.banking_connect_banks_loading()}</p>
             ) : (
               <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filtered.map((i) => (
@@ -152,7 +152,7 @@ export function ConnectFlow({
                   </li>
                 ))}
                 {institutions && filtered.length === 0 && (
-                  <li className="col-span-full text-sm text-foreground-secondary">{m.banking_connect_no_match({ query })}</li>
+                  <li className="col-span-full text-sm text-foreground-secondary">{messages.banking_connect_no_match({ query })}</li>
                 )}
               </ul>
             )}
@@ -164,11 +164,11 @@ export function ConnectFlow({
             <div className="flex items-center gap-3">
               <BankBadge initials={institution.initials} />
               <div>
-                <p className="font-display text-lg font-bold text-ink">{m.banking_connect_consent_title({ bank: institution.name })}</p>
-                <p className="text-sm text-foreground-secondary">{m.banking_connect_consent_subtitle()}</p>
+                <p className="font-display text-lg font-bold text-ink">{messages.banking_connect_consent_title({ bank: institution.name })}</p>
+                <p className="text-sm text-foreground-secondary">{messages.banking_connect_consent_subtitle()}</p>
               </div>
             </div>
-            <h3 className="mt-4 text-sm font-semibold text-ink">{m.banking_connect_share_heading()}</h3>
+            <h3 className="mt-4 text-sm font-semibold text-ink">{messages.banking_connect_share_heading()}</h3>
             <ul className="mt-1.5 flex flex-col gap-1.5 text-sm text-foreground-secondary">
               {CONSENT_SCOPES.map((scope, i) => (
                 <li key={i} className="flex gap-2">
@@ -177,7 +177,7 @@ export function ConnectFlow({
                 </li>
               ))}
             </ul>
-            <h3 className="mt-4 text-sm font-semibold text-ink">{m.banking_connect_cant_heading()}</h3>
+            <h3 className="mt-4 text-sm font-semibold text-ink">{messages.banking_connect_cant_heading()}</h3>
             <ul className="mt-1.5 flex flex-col gap-1.5 text-sm text-foreground-secondary">
               {CANT.map((x, i) => (
                 <li key={i} className="flex gap-2">
@@ -187,8 +187,8 @@ export function ConnectFlow({
               ))}
             </ul>
             <p className="mt-4 rounded-control bg-surface p-3 text-xs text-foreground-secondary">
-              {institution.id === ORORA_INSTITUTION.id ? m.banking_connect_access_own() : m.banking_connect_access_days({ days: CONSENT_DAYS })}{' '}
-              {m.banking_connect_access_note()}
+              {institution.id === ORORA_INSTITUTION.id ? messages.banking_connect_access_own() : messages.banking_connect_access_days({ days: CONSENT_DAYS })}{' '}
+              {messages.banking_connect_access_note()}
             </p>
             <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm text-ink">
               <input
@@ -203,11 +203,11 @@ export function ConnectFlow({
                 aria-describedby={needs === 'agree' ? agreeId : undefined}
                 className="mt-0.5 size-4 accent-[var(--color-accent)]"
               />
-              {m.banking_connect_agree_label()}
+              {messages.banking_connect_agree_label()}
             </label>
             {needs === 'agree' && (
               <p id={agreeId} className="mt-1.5 pl-6.5 text-sm font-medium text-danger-text">
-                {m.banking_connect_agree_error({ bank: institution.name })}
+                {messages.banking_connect_agree_error({ bank: institution.name })}
               </p>
             )}
           </div>
@@ -219,22 +219,22 @@ export function ConnectFlow({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <BankBadge initials={institution.initials} className="size-9 text-xs" />
-                  <p className="font-semibold text-ink">{m.banking_connect_approve_title({ bank: institution.name })}</p>
+                  <p className="font-semibold text-ink">{messages.banking_connect_approve_title({ bank: institution.name })}</p>
                 </div>
-                <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning-text">{m.banking_connect_simulation_badge()}</span>
+                <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning-text">{messages.banking_connect_simulation_badge()}</span>
               </div>
               <p className="mt-3 text-sm text-foreground-secondary">
-                {m.banking_connect_approve_body({ bank: institution.name })}
+                {messages.banking_connect_approve_body({ bank: institution.name })}
               </p>
               <p className="mt-3 text-sm text-ink">
                 {institution.id === ORORA_INSTITUTION.id ? (
                   <ParaglideMessage
-                    message={m.banking_connect_approve_request_own}
+                    message={messages.banking_connect_approve_request_own}
                     markup={{ brand: ({ children }) => <span className="font-semibold">{children}</span> }}
                   />
                 ) : (
                   <ParaglideMessage
-                    message={m.banking_connect_approve_request_days}
+                    message={messages.banking_connect_approve_request_days}
                     inputs={{ days: CONSENT_DAYS }}
                     markup={{ brand: ({ children }) => <span className="font-semibold">{children}</span> }}
                   />
@@ -252,18 +252,18 @@ export function ConnectFlow({
               setSelected(next)
               if (next.size) setNeeds(null)
             }}
-            error={needs === 'accounts' ? m.banking_connect_accounts_required() : undefined}
+            error={needs === 'accounts' ? messages.banking_connect_accounts_required() : undefined}
           >
-            {m.banking_connect_accounts_legend({ bank: connection.institutionName })}
+            {messages.banking_connect_accounts_legend({ bank: connection.institutionName })}
           </AccountChoices>
         )}
 
         {step === 'done' && connection && (
           <div className="flex flex-col items-center py-4 text-center">
             <Illustration name="padlock" className="w-24" />
-            <p className="mt-2 font-display text-lg font-bold text-ink">{m.banking_connect_done_title({ bank: connection.institutionName })}</p>
+            <p className="mt-2 font-display text-lg font-bold text-ink">{messages.banking_connect_done_title({ bank: connection.institutionName })}</p>
             <p className="mt-1 max-w-sm text-sm text-foreground-secondary">
-              {m.banking_connect_done_body()}
+              {messages.banking_connect_done_body()}
             </p>
           </div>
         )}
@@ -272,7 +272,7 @@ export function ConnectFlow({
       <DialogFooter>
         {step === 'choose' && (
           <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-            {m.common_cancel()}
+            {messages.common_cancel()}
           </button>
         )}
         {step === 'consent' && (
@@ -285,7 +285,7 @@ export function ConnectFlow({
               }}
               className="btn btn-ghost px-4"
             >
-              {m.common_back()}
+              {messages.common_back()}
             </button>
             <button
               type="button"
@@ -305,14 +305,14 @@ export function ConnectFlow({
               }}
               className="btn btn-primary px-5"
             >
-              {busy ? m.banking_connect_contacting() : institution ? m.banking_connect_continue({ bank: institution.name }) : m.banking_connect_continue_fallback()}
+              {busy ? messages.banking_connect_contacting() : institution ? messages.banking_connect_continue({ bank: institution.name }) : messages.banking_connect_continue_fallback()}
             </button>
           </>
         )}
         {step === 'approve' && (
           <>
             <button type="button" onClick={onClose} disabled={busy} className="btn btn-ghost px-4">
-              {m.banking_connect_decline()}
+              {messages.banking_connect_decline()}
             </button>
             <button
               type="button"
@@ -328,7 +328,7 @@ export function ConnectFlow({
               }
               className="btn btn-primary px-5"
             >
-              {busy ? m.banking_connect_waiting() : m.banking_connect_approve_button()}
+              {busy ? messages.banking_connect_waiting() : messages.banking_connect_approve_button()}
             </button>
           </>
         )}
@@ -349,12 +349,12 @@ export function ConnectFlow({
             }}
             className="btn btn-primary px-5"
           >
-            {busy ? m.banking_connect_linking() : selected.size === 0 ? m.banking_connect_link_accounts() : m.banking_connect_link_count({ count: selected.size })}
+            {busy ? messages.banking_connect_linking() : selected.size === 0 ? messages.banking_connect_link_accounts() : messages.banking_connect_link_count({ count: selected.size })}
           </button>
         )}
         {step === 'done' && (
           <button type="button" onClick={onClose} className="btn btn-primary px-5">
-            {m.common_done()}
+            {messages.common_done()}
           </button>
         )}
       </DialogFooter>

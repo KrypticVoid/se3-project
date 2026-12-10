@@ -1,7 +1,7 @@
 import { Dialog } from '~/components/ui/Dialog'
 import type { Connection } from '~/lib/banking/schema'
 import type { Goal } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { ChooseAccountsForm } from './ChooseAccountsForm'
 
 /** Which of a bank's accounts ORORA syncs; unticking every account offers removing the bank instead. */
@@ -28,8 +28,8 @@ export function ChooseAccountsDialog({
     <Dialog
       open={open && connection !== null}
       onClose={onClose}
-      title={connection ? m.banking_choose_accounts_title({ bank: connection.institutionName }) : m.banking_choose_accounts_title_fallback()}
-      description={m.banking_choose_accounts_description()}
+      title={connection ? messages.banking_choose_accounts_title({ bank: connection.institutionName }) : messages.banking_choose_accounts_title_fallback()}
+      description={messages.banking_choose_accounts_description()}
     >
       {open && connection && (
         <ChooseAccountsForm

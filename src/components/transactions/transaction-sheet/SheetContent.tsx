@@ -13,7 +13,7 @@ import { accountLabel } from '~/lib/spending/accounts'
 import { CATEGORY_LABELS, isSpendingCategory } from '~/lib/spending/categories'
 import type { DashboardTransaction } from '~/lib/spending/insights'
 import { describeSource, type RemovedOwn } from '~/lib/spending/removal'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { CategoryPicker } from '../CategoryPicker'
 import { showDescription } from '../show-description'
 import { GoalLine } from './GoalLine'
@@ -47,15 +47,15 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     let removed: RemovedOwn | null = null
     const ok = await safely(async () => {
       removed = await actions.removeOwnTransactions([t.id])
-    }, m.transactions_remove_error({ merchant: t.merchant }))
+    }, messages.transactions_remove_error({ merchant: t.merchant }))
     setBusy(false)
     if (!ok || !removed) return
     const undo: RemovedOwn = removed
     track('transaction_deleted', { source: source.kind })
     finish()
     notify({
-      message: m.transactions_toast_removed({ merchant: t.merchant, amount: formatSignedMoney(t.amount) }),
-      action: { label: m.common_undo(), onClick: () => void safely(() => actions.restoreOwnTransactions(undo)) },
+      message: messages.transactions_toast_removed({ merchant: t.merchant, amount: formatSignedMoney(t.amount) }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => actions.restoreOwnTransactions(undo)) },
     })
   }
 
@@ -63,7 +63,7 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     setBusy(true)
     const ok = await safely(
       () => actions.hideTransactions([{ id: t.id, accountId: t.accountId, date: t.date }]),
-      m.transactions_remove_error({ merchant: t.merchant }),
+      messages.transactions_remove_error({ merchant: t.merchant }),
     )
     setBusy(false)
     if (!ok) return
@@ -72,9 +72,9 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     notify({
       message:
         bank === null
-          ? m.transactions_toast_hidden_unknown_bank({ merchant: t.merchant })
-          : m.transactions_toast_hidden({ merchant: t.merchant, bank }),
-      action: { label: m.common_undo(), onClick: () => void safely(() => actions.unhideTransactions([t.id])) },
+          ? messages.transactions_toast_hidden_unknown_bank({ merchant: t.merchant })
+          : messages.transactions_toast_hidden({ merchant: t.merchant, bank }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => actions.unhideTransactions([t.id])) },
     })
   }
 
@@ -83,16 +83,16 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
     let removed: Awaited<ReturnType<typeof actions.removeStatement>> = null
     const ok = await safely(async () => {
       removed = await actions.removeStatement(statementId)
-    }, m.transactions_statement_remove_error({ fileName }))
+    }, messages.transactions_statement_remove_error({ fileName }))
     setBusy(false)
     if (!ok) return
     finish()
     const undo = removed as Awaited<ReturnType<typeof actions.removeStatement>>
     notify({
       message: undo
-        ? m.transactions_toast_statement_removed({ count: undo.rows.length, shown: formatCount(undo.rows.length), fileName })
-        : m.transactions_toast_statement_removed_no_rows({ fileName }),
-      action: undo ? { label: m.common_undo(), onClick: () => void safely(() => actions.importStatement(undo.statement, undo.rows)) } : undefined,
+        ? messages.transactions_toast_statement_removed({ count: undo.rows.length, shown: formatCount(undo.rows.length), fileName })
+        : messages.transactions_toast_statement_removed_no_rows({ fileName }),
+      action: undo ? { label: messages.common_undo(), onClick: () => void safely(() => actions.importStatement(undo.statement, undo.rows)) } : undefined,
     })
   }
 
@@ -113,7 +113,7 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
           {t.amount < 0 && isSpendingCategory(t.category) ? (
             <div>
               <label htmlFor={categoryId} className="text-sm text-foreground-secondary">
-                {m.transactions_sheet_category_label()}
+                {messages.transactions_sheet_category_label()}
               </label>
               <div className="mt-1.5">
                 <CategoryPicker transaction={t} variant="field" id={categoryId} />
@@ -122,14 +122,14 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
           ) : (
             // Money in, and moves between savings and debt, aren't purchases: their category isn't a choice.
             <p className="text-sm text-foreground-secondary">
-              {m.transactions_sheet_category_label()} <span className="ml-1 text-ink">{CATEGORY_LABELS[t.category]}</span>
+              {messages.transactions_sheet_category_label()} <span className="ml-1 text-ink">{CATEGORY_LABELS[t.category]}</span>
             </p>
           )}
           <GoalLine t={t} goal={goal} />
           {budget && (
             <p className="text-sm text-foreground-secondary">
               <ParaglideMessage
-                message={m.transactions_sheet_budget}
+                message={messages.transactions_sheet_budget}
                 inputs={{ name: budget.name }}
                 markup={{ budget: ({ children }) => <span className="text-ink">{children}</span> }}
               />
@@ -160,10 +160,10 @@ export function SheetContent({ t, onClose, onRemoved }: { t: DashboardTransactio
         ) : (
           <>
             <button ref={removeRef} type="button" onClick={() => setConfirming('one')} className="btn btn-ghost mr-auto -ml-2 px-3">
-              {m.common_remove()}
+              {messages.common_remove()}
             </button>
             <button type="button" onClick={onClose} className="btn btn-primary px-6">
-              {m.common_done()}
+              {messages.common_done()}
             </button>
           </>
         )}

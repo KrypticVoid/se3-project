@@ -4,6 +4,7 @@ import { Illustration } from '~/components/ui/Illustration'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { recoverFormSchema, type User } from '~/lib/auth'
 import { recoverAccount } from '~/lib/auth-client'
+import { NewPasswordField } from './NewPasswordField'
 
 type RecoverProps = {
   onSuccess: (user: User) => void
@@ -57,13 +58,9 @@ export function Recover({ onSuccess, onBack }: RecoverProps) {
             required
             error={errorFor('code')}
           />
-          <Field
+          <NewPasswordField
             id="newPassword"
             label="New password"
-            type="password"
-            autoComplete="new-password"
-            revealable
-            required
             hint="8 or more characters. Other devices will be signed out."
             error={errorFor('newPassword')}
           />

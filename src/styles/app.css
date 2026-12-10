@@ -768,7 +768,7 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* The signed-in app sits under a slowly drifting aurora that fades out by mid-screen. */
+    /* A still aurora that fades out by mid-screen. Moving, it redrew itself and re-blurred every frosted panel each frame. */
     .aurora {
         position: relative;
         isolation: isolate;
@@ -785,24 +785,6 @@
             radial-gradient(38% 46% at 18% 22%, var(--color-aurora-1), transparent 70%),
             radial-gradient(42% 50% at 55% 8%, var(--color-aurora-2), transparent 72%),
             radial-gradient(36% 44% at 86% 26%, var(--color-aurora-3), transparent 70%);
-        filter: blur(24px);
-        animation: aurora-drift 48s ease-in-out infinite alternate;
-    }
-
-    @keyframes aurora-drift {
-        from {
-            transform: translate3d(-2%, 0, 0) scale(1);
-        }
-
-        to {
-            transform: translate3d(2%, 3%, 0) scale(1.06);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .aurora::before {
-            animation: none;
-        }
     }
 
     /* Section label: plain sentence case, quiet, with space doing the separating. */

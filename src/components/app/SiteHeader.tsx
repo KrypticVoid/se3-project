@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { Avatar } from '~/components/auth/Avatar'
-import { OroraMark } from '~/components/brand/OroraMark'
+import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import { useAuth } from '~/hooks/useAuth'
@@ -22,13 +22,9 @@ export function SiteHeader() {
   return (
     <header className="z-30 h-14 sm:h-16">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
-        {/* The mark sizes itself in em, so the font size scales mark, gap and wordmark together. */}
-        <Link
-          to={signedIn ? '/dashboard' : '/'}
-          className="inline-flex items-center gap-[0.3em] rounded-control text-xl leading-none font-bold text-ink sm:text-2xl"
-        >
-          <OroraMark className="h-[1.15em] w-auto shrink-0" />
-          <span>ORORA</span>
+        {/* The logo sizes itself in em, so the font size sets its height. */}
+        <Link to={signedIn ? '/dashboard' : '/'} className="inline-flex items-center rounded-control text-xl leading-none sm:text-2xl">
+          <OroraLogo className="h-[1.25em] w-auto shrink-0" />
           <span className="sr-only"> Bank, home</span>
         </Link>
 

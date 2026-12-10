@@ -40,10 +40,6 @@ export function LandingPage() {
         <div className="mx-auto grid min-h-full w-full max-w-6xl grid-cols-1 content-center items-center gap-6 px-4 py-6 sm:max-w-2xl sm:gap-8 sm:px-6 short:py-4 lg:max-w-6xl lg:grid-cols-[1.15fr_1fr] lg:gap-x-16 lg:gap-y-10">
           {/* Phones give the longer forms the screen; screen readers keep the pitch. */}
           <section className={`animate-fade-up sm:text-center lg:col-start-1 lg:row-start-1 lg:self-end lg:text-left ${signin ? '' : 'max-sm:sr-only'}`}>
-            <p className="mb-4 flex items-center gap-2 text-sm text-accent-text sm:justify-center lg:justify-start">
-              <span className="size-2 rounded-full bg-accent-text" aria-hidden="true" />
-              Spending insights
-            </p>
             <h1 className="font-display text-4xl leading-[1.05] font-normal tracking-tight text-ink sm:text-5xl lg:text-6xl">
               See where your money <span className="text-accent-text">really goes</span>
             </h1>

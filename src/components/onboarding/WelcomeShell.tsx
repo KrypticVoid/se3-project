@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { AccountMenu } from '~/components/app/AccountMenu'
-import { OroraMark } from '~/components/brand/OroraMark'
+import { OroraLogo } from '~/components/brand/OroraLogo'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import type { User } from '~/lib/auth'
 
@@ -14,9 +14,8 @@ export function WelcomeShell({ user, children }: { user: User; children: ReactNo
       <header className="shrink-0">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:px-10">
           {/* Not a link: until the welcome is done, there's nowhere else to go. */}
-          <p className="flex items-center gap-2 text-lg leading-none font-semibold tracking-tight text-ink lg:text-xl">
-            <OroraMark className="h-[1.15em] w-auto shrink-0" />
-            ORORA
+          <p className="flex items-center text-lg leading-none lg:text-xl">
+            <OroraLogo className="h-[1.25em] w-auto shrink-0" />
           </p>
           <div className="flex items-center gap-1 sm:gap-2">
             <ThemeToggle />

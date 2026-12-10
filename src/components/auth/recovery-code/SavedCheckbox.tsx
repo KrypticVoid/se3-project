@@ -1,3 +1,5 @@
+import { m } from '~/paraglide/messages.js'
+
 export function SavedCheckbox({ checked, onChange, disabled }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-md text-ink">
@@ -8,7 +10,7 @@ export function SavedCheckbox({ checked, onChange, disabled }: { checked: boolea
         onChange={(e) => onChange(e.target.checked)}
         className="size-5 shrink-0 accent-[var(--color-accent)]"
       />
-      I’ve saved it somewhere safe
+      {m.recovery_code_saved()}
     </label>
   )
 }

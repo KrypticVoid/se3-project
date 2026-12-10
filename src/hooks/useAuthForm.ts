@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 're
 import { z } from 'zod'
 import { ApiError } from '~/lib/api'
 import type { FieldErrors } from '~/lib/auth'
+import { errorText } from '~/lib/error-text'
+import { m } from '~/paraglide/messages.js'
 
 type Options = {
   /** Fields re-checked when another changes, once filled in: `{ password: ['confirmPassword'] }`. */
@@ -135,9 +137,9 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
         focusFirst(form, errors)
       } else if (error instanceof ApiError && error.code === 'validation_error') {
         // The server disliked something the form doesn't show: nothing for the person to fix.
-        setFormError('Something didn’t go through as expected. Please try again.')
+        setFormError(m.auth_error_form_unexpected())
       } else {
-        setFormError(error instanceof Error && error.message ? error.message : 'Something went wrong. Please try again.')
+        setFormError(errorText(error))
       }
     } finally {
       inFlight.current = false

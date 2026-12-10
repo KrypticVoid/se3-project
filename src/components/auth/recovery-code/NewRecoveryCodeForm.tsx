@@ -5,14 +5,15 @@ import { FormAlert } from '~/components/ui/FormAlert'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { deleteAccountSchema } from '~/lib/auth'
 import { makeRecoveryCode } from '~/lib/auth-client'
+import { m } from '~/paraglide/messages.js'
 
 /** Makes a new recovery code from the password; `inDialog` lays it out in a Dialog's body and footer. */
 export function NewRecoveryCodeForm({
   inDialog = false,
   onDone,
   onCancel,
-  intro = 'Your old recovery code will stop working. Enter your password to make a new one.',
-  cancelLabel = 'Cancel',
+  intro = m.recovery_code_new_intro(),
+  cancelLabel = m.common_cancel(),
 }: {
   inDialog?: boolean
   onDone?: () => void
@@ -29,10 +30,10 @@ export function NewRecoveryCodeForm({
       <FormAlert message={formError} />
       {intro && <p className="text-sm text-foreground-secondary">{intro}</p>}
       <fieldset disabled={pending} className="min-w-0">
-        <legend className="sr-only">Your password</legend>
+        <legend className="sr-only">{m.recovery_code_new_legend()}</legend>
         <Field
           id="password"
-          label="Password"
+          label={m.auth_password_label()}
           type="password"
           autoComplete="current-password"
           revealable
@@ -51,7 +52,7 @@ export function NewRecoveryCodeForm({
         </button>
       )}
       <button type="submit" aria-disabled={pending} className={`btn btn-primary px-5 ${inDialog ? '' : 'w-full py-3'}`}>
-        {pending ? 'Making a new code…' : 'Make a new code'}
+        {pending ? m.recovery_code_new_pending() : m.recovery_code_new_submit()}
       </button>
     </>
   )

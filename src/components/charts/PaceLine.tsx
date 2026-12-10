@@ -5,7 +5,7 @@ import type { LineKind, Slot } from '~/lib/spending/chart-lines'
 import type { Granularity } from '~/lib/spending/periods'
 import { ChartTooltip } from './ChartTooltip'
 import { LineKey } from './LineKey'
-import { bucketLabel, CONTEXT_COLOR, SLOT_COLORS, type ChartStep, type Comparison, type PlotLine } from './pace-line'
+import { bucketLabel, CONTEXT_COLOR, SLOT_COLORS, type ChartStep, type Comparison, type PlotLine, type Target } from './pace-line'
 import { balanceScale, niceScale } from './scale'
 
 const MARGIN = { top: 24, right: 6, bottom: 24, left: 50 }
@@ -24,6 +24,9 @@ type PaceLineProps = {
   kind?: LineKind
   lines: PlotLine[]
   comparison?: Comparison | null
+  target?: Target | null
+  /** The least gap between x-axis labels, for labels longer than the usual ("Mar ’27"). */
+  labelSpacing?: number
   /** Accessible name, e.g. "Spending so far, 1 – 27 Nov 2026". */
   label: string
 }
@@ -37,7 +40,7 @@ const lastIndex = (values: (number | null)[]) => {
 }
 
 /** Up to three running totals or balances on one axis, read with a crosshair on hover or arrow keys. */
-export function PaceLine({ buckets, granularity, kind = 'total', lines, comparison = null, label }: PaceLineProps) {
+export function PaceLine({ buckets, granularity, kind = 'total', lines, comparison = null, target = null, labelSpacing, label }: PaceLineProps) {
   const [ref, { width, height: measured }] = useElementSize<HTMLDivElement>()
   const height = Math.max(120, measured || 180)
   const [active, setActive] = useState<number | null>(null)
@@ -54,6 +57,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const all = [
     ...lines.flatMap((l) => [l.start, ...l.values, ...(l.projection?.values ?? [])]),
     ...(compare ? [compare.start ?? 0, ...compare.values] : []),
+    ...(target ? [target.value] : []),
   ].filter((v): v is number => v !== null && v !== undefined)
   const low = Math.min(...all, Infinity)
   const high = Math.max(...all, -Infinity)
@@ -82,11 +86,14 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
 
   const drawn = lines.map((line) => {
     const last = lastIndex(line.values)
+    const found = runs(line.values, line.start)
     return {
       line,
       last,
       color: SLOT_COLORS[line.slot],
-      path: runs(line.values, line.start).map(pathOf).join(''),
+      path: found.map(pathOf).join(''),
+      // Where the line begins, so the wash under it closes along the baseline.
+      left: found[0]?.[0]?.x ?? MARGIN.left,
       projection: line.projection ? runs(line.projection.values, null).map(pathOf).join('') : '',
     }
   })
@@ -120,7 +127,11 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
     return { id: d.line.id, box: { left: cx - 7, right: cx + 7, top: cy - 7, bottom: cy + 7 } }
   })
   const ends: Label[] = []
-  const taken: Box[] = []
+  // The target's own label sits at the start of its line, and the others keep clear of it.
+  const targetLabel: Label | null = target
+    ? { key: 'target', x: MARGIN.left + 4, y: y(target.value) - 6, text: target.label, anchor: 'start', tone: 'context' }
+    : null
+  const taken: Box[] = targetLabel ? [box(targetLabel)] : []
   // Lowest first; each label moves up until it's clear of the ones already placed.
   for (const d of [...live].sort((a, b) => a.value - b.value)) {
     const labelled = endLabel(d.line.id, d.last, d.value, 'line')
@@ -146,6 +157,8 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   const compared = compare?.values[comparisonLast]
   if (compared !== null && compared !== undefined) secondary.push(endLabel('comparison', comparisonLast, compared, 'context'))
   for (const l of secondary) {
+    // One ending on the target says what its label already does.
+    if (target && l.text === formatMoneyWhole(target.value)) continue
     const own = box(l)
     if (own.top >= 0 && !placed.some((b) => clash(own, b))) {
       ends.push(l)
@@ -154,7 +167,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
   }
 
   const slot = plotWidth / Math.max(n, 1)
-  const labelEvery = Math.max(1, Math.ceil(LABEL_SPACING[granularity] / Math.max(slot, 1)))
+  const labelEvery = Math.max(1, Math.ceil((labelSpacing ?? LABEL_SPACING[granularity]) / Math.max(slot, 1)))
   // Days read like a calendar (1, 8, 15, 22, 29); weeks and months as often as they fit, always the last.
   const showLabel = (i: number) =>
     granularity === 'day'
@@ -305,7 +318,19 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
               ) : null,
             )}
 
-            {washed && lone?.path && <path d={`${lone.path}L${x(lone.last)} ${y(0)}Z`} fill={`url(#${washId})`} />}
+            {washed && lone?.path && <path d={`${lone.path}L${x(lone.last)} ${y(0)}L${lone.left} ${y(0)}Z`} fill={`url(#${washId})`} />}
+            {target && (
+              <line
+                x1={MARGIN.left}
+                x2={width - MARGIN.right}
+                y1={y(target.value)}
+                y2={y(target.value)}
+                stroke={CONTEXT_COLOR}
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+                className="chart-context"
+              />
+            )}
             {comparisonPath && (
               <path
                 d={comparisonPath}
@@ -386,6 +411,19 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
               <circle key={p.key} cx={x(p.at)} cy={y(p.value)} r={4} fill={p.color} stroke="var(--color-page)" strokeWidth={2} />
             ))}
 
+            {targetLabel && (
+              <text
+                x={targetLabel.x}
+                y={targetLabel.y}
+                className="num fill-foreground-secondary text-xs"
+                paintOrder="stroke"
+                stroke="var(--color-page)"
+                strokeWidth={4}
+                strokeLinejoin="round"
+              >
+                {targetLabel.text}
+              </text>
+            )}
             {active === null &&
               ends.map((end) => (
                 <text

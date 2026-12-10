@@ -131,6 +131,9 @@ export type BudgetDay = { spent: number; count: number; fixed: number }
 
 export type GoalStatus = 'done' | 'on-track' | 'behind' | 'open'
 
+/** Where a goal stood after a day's moves. `level`: savings in the pot, or the part of a debt paid off. */
+export type GoalPoint = { date: IsoDate; level: number; moves: number }
+
 export type GoalRow = {
   goal: Goal
   /** Savings: in the pot now. Debt: still owed. */
@@ -155,6 +158,8 @@ export type GoalRow = {
   reachedOn: IsoDate | null
   /** Debts with an interest rate: what it costs and how soon it clears. */
   interest: DebtInterest | null
+  /** Each day something moved it, oldest first. */
+  history: GoalPoint[]
 }
 
 export type InsightTone = 'positive' | 'warning' | 'neutral'

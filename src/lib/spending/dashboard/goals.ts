@@ -4,7 +4,7 @@ import { isSpendingCategory } from '../categories'
 import { debtInterest } from '../interest'
 import type { Goal, GoalLinks, Goals, Transaction } from '../schema'
 import { isIncome, isSpend, sum } from './shared'
-import type { DashboardTransaction, GoalRow, GoalStatus } from './types'
+import type { DashboardTransaction, GoalPoint, GoalRow, GoalStatus } from './types'
 
 // Goals: what moves them, their pace and when they'll be reached.
 
@@ -138,6 +138,22 @@ export function goalPace(goal: Goal, moves: { date: IsoDate; effect: number }[],
   return { since, pace, projectedDate, reachedOn }
 }
 
+/** The goal's level after each day's moves: never below nothing, and a debt never paid off past its total. */
+export function goalHistory(goal: Goal, moves: { date: IsoDate; effect: number }[]): GoalPoint[] {
+  const level = (moved: number) => (goal.kind === 'save' ? Math.max(0, goal.startAmount + moved) : Math.max(0, Math.min(goal.target, moved)))
+  const history: GoalPoint[] = []
+  let moved = 0
+  for (const m of [...moves].sort((a, b) => a.date.localeCompare(b.date))) {
+    moved += m.effect
+    const last = history.at(-1)
+    if (last?.date === m.date) {
+      last.level = level(moved)
+      last.moves += 1
+    } else history.push({ date: m.date, level: level(moved), moves: 1 })
+  }
+  return history
+}
+
 export function buildGoals(transactions: DashboardTransaction[], goals: Goals, asOf: IsoDate): GoalRow[] {
   const month = monthKey(asOf)
   return goals.map((goal) => {
@@ -175,6 +191,6 @@ export function buildGoals(transactions: DashboardTransaction[], goals: Goals, a
     const interest = debtInterest(goal, remaining, paced.pace, asOf)
     // With interest, clearing by the date takes more than the balance split evenly.
     if (interest?.toClearByDue) monthlyNeeded = interest.toClearByDue
-    return { goal, current, progress, remaining, thisMonth, monthlyNeeded, status, lastActivity, ...paced, interest }
+    return { goal, current, progress, remaining, thisMonth, monthlyNeeded, status, lastActivity, ...paced, interest, history: goalHistory(goal, moves) }
   })
 }

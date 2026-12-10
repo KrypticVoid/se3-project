@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { PlanPage } from '~/components/dashboard/plan/PlanPage'
+import { m } from '~/paraglide/messages.js'
 
 export const Route = createFileRoute('/dashboard/budgets')({
-  head: () => ({ meta: [{ title: 'Budgets & goals · ORORA' }] }),
+  head: () => ({ meta: [{ title: m.shell_meta_plan_title() }] }),
   validateSearch: z.object({
     // Opens the matching form (the add dialog's "Create a savings goal", the chart's "start a goal").
     create: z.enum(['budget', 'save', 'debt']).optional().catch(undefined),

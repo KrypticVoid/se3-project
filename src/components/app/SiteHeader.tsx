@@ -1,9 +1,11 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { Avatar } from '~/components/auth/Avatar'
 import { OroraLogo } from '~/components/brand/OroraLogo'
 import { Icon } from '~/components/ui/Icon'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import { useAuth } from '~/hooks/useAuth'
+import { m } from '~/paraglide/messages.js'
 
 const NAV_LINK =
   'min-h-10 items-center gap-2 rounded-control px-3 text-sm font-semibold text-foreground-secondary hover:bg-surface hover:text-ink aria-[current=page]:text-accent-text'
@@ -25,20 +27,26 @@ export function SiteHeader() {
         {/* The logo sizes itself in em, so the font size sets its height. */}
         <Link to={signedIn ? '/dashboard' : '/'} className="inline-flex items-center rounded-control text-xl leading-none sm:text-2xl">
           <OroraLogo className="h-[1.25em] w-auto shrink-0" />
-          <span className="sr-only"> Bank, home</span>
+          <span className="sr-only"> {m.shell_header_logo_link_hint()}</span>
         </Link>
 
-        <nav aria-label="Primary" className="flex items-center gap-1">
+        <nav aria-label={m.shell_header_nav_label()} className="flex items-center gap-1">
           {signedIn && (
             <>
               <Link to="/dashboard" className={`${NAV_LINK} hidden sm:inline-flex`} activeOptions={{ includeSearch: false }}>
                 <Icon name="chart" className="size-4" />
-                Dashboard
+                {m.shell_header_dashboard_link()}
               </Link>
               <Link to="/dashboard/profile" className={`${NAV_LINK} inline-flex`}>
                 <Avatar name={auth.user.name} className="size-7 text-xs" />
-                <span className="sr-only md:not-sr-only">{auth.user.name.split(' ')[0]}</span>
-                <span className="sr-only">, your account</span>
+                <ParaglideMessage
+                  message={m.shell_header_profile_link}
+                  inputs={{ firstName: auth.user.name.split(' ')[0] ?? auth.user.name }}
+                  markup={{
+                    name: ({ children }) => <span className="sr-only md:not-sr-only">{children}</span>,
+                    hint: ({ children }) => <span className="sr-only">{children}</span>,
+                  }}
+                />
               </Link>
             </>
           )}
@@ -50,8 +58,8 @@ export function SiteHeader() {
               type="button"
               onClick={() => void handleSignOut()}
               className="btn btn-ghost size-10 p-0"
-              aria-label="Sign out"
-              title="Sign out"
+              aria-label={m.common_sign_out()}
+              title={m.common_sign_out()}
             >
               <Icon name="logout" className="size-5" />
             </button>
@@ -60,7 +68,7 @@ export function SiteHeader() {
           {/* On the landing page the sign-in form is already the main thing on screen. */}
           {auth.status === 'unauthenticated' && pathname !== '/' && (
             <Link to="/" className="btn btn-primary ml-1 px-4 py-2 text-sm">
-              Sign in
+              {m.shell_header_sign_in()}
             </Link>
           )}
         </nav>

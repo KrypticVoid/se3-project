@@ -1,3 +1,5 @@
+import { m } from '~/paraglide/messages.js'
+
 export type PageMeta = {
   title: string
   /** A shorter title for phones, where the long one would be cut off. */
@@ -14,17 +16,20 @@ export type PageMeta = {
 
 function greeting(name: string) {
   const hour = new Date().getHours()
-  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  return `${part}, ${name.split(' ')[0]}`
+  const first = name.split(' ')[0] ?? name
+  const message = hour < 12 ? m.shell_greeting_morning : hour < 18 ? m.shell_greeting_afternoon : m.shell_greeting_evening
+  return message({ name: first })
 }
 
 export function pageFor(pathname: string, name: string): PageMeta {
-  if (pathname.startsWith('/dashboard/transactions')) return { title: 'Transactions', period: true, needsData: true, fixedOnPhone: true }
-  if (pathname.startsWith('/dashboard/budgets')) return { title: 'Budgets & goals', needsData: true, headerStaysOnPhone: true }
-  if (pathname.startsWith('/dashboard/accounts')) {
-    return { title: 'Accounts & statements', short: 'Accounts', needsData: true, headerStaysOnPhone: true }
+  if (pathname.startsWith('/dashboard/transactions')) {
+    return { title: m.shell_page_transactions_title(), period: true, needsData: true, fixedOnPhone: true }
   }
-  if (pathname.startsWith('/dashboard/profile')) return { title: 'Profile', needsData: false }
-  if (pathname.startsWith('/dashboard/ask')) return { title: 'Ask ORORA', needsData: true, fixedOnPhone: true }
+  if (pathname.startsWith('/dashboard/budgets')) return { title: m.shell_page_plan_title(), needsData: true, headerStaysOnPhone: true }
+  if (pathname.startsWith('/dashboard/accounts')) {
+    return { title: m.shell_page_accounts_title(), short: m.shell_page_accounts_short_title(), needsData: true, headerStaysOnPhone: true }
+  }
+  if (pathname.startsWith('/dashboard/profile')) return { title: m.shell_page_profile_title(), needsData: false }
+  if (pathname.startsWith('/dashboard/ask')) return { title: m.shell_page_ask_title(), needsData: true, fixedOnPhone: true }
   return { title: greeting(name), period: true, needsData: true, ownPeriod: true, headerStaysOnPhone: true }
 }

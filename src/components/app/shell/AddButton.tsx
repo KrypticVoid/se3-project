@@ -1,6 +1,8 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Icon } from '~/components/ui/Icon'
 import { useQuickAdd } from '~/hooks/useQuickAdd'
 import { usePreferences } from '~/hooks/usePreferences'
+import { m } from '~/paraglide/messages.js'
 
 /** Add is an action, so it sits after the nav landmark rather than in it. */
 export function AddButton() {
@@ -18,7 +20,7 @@ export function AddButton() {
       </span>
       {/* The key hint is for eyes only; aria-keyshortcuts carries it. */}
       <span>
-        Add<span className="sr-only"> a transaction</span>
+        <ParaglideMessage message={m.shell_add_button} markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }} />
       </span>
       {shortcuts && (
         <kbd className="key hidden text-foreground-muted xl:inline-flex" aria-hidden="true">

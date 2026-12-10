@@ -2,8 +2,7 @@ import { useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useAnalyticsState } from '~/hooks/useAnalyticsState'
 import { chooseAnalytics, startAnalytics, trackPageview } from '~/lib/analytics'
-
-const PROMISE = 'Never your transactions, amounts, balances or searches.'
+import { m } from '~/paraglide/messages.js'
 
 /** Starts analytics and asks once whether ORORA may count feature use; nothing is sent until they answer. */
 export function AnalyticsConsent() {
@@ -30,19 +29,18 @@ export function AnalyticsConsent() {
     >
       <div className="min-w-0 lg:flex-1">
         <h2 id="analytics-consent-title" className="font-semibold text-ink lg:text-sm">
-          Help us improve ORORA?
+          {m.shell_analytics_title()}
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary lg:mt-0">
-          With your OK, we count which features get used, like adding a budget, with PostHog. {PROMISE} You can change your mind
-          in Profile.
+          {m.shell_analytics_body()}
         </p>
       </div>
       <div className="mt-4 flex shrink-0 justify-end gap-2 lg:mt-0">
         <button type="button" className="btn btn-secondary px-4 text-sm" onClick={() => chooseAnalytics('declined')}>
-          No thanks
+          {m.shell_analytics_decline()}
         </button>
         <button type="button" className="btn btn-secondary px-4 text-sm" onClick={() => chooseAnalytics('allowed')}>
-          Allow
+          {m.shell_analytics_allow()}
         </button>
       </div>
     </section>

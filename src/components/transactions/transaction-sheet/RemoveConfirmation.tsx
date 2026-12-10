@@ -4,7 +4,7 @@ import { formatDay } from '~/lib/dates'
 import { formatCount, formatSignedMoney } from '~/lib/money'
 import type { DashboardTransaction } from '~/lib/spending/insights'
 import type { TransactionSource } from '~/lib/spending/removal'
-import { transactionsWord } from '../transactions-word'
+import { m } from '~/paraglide/messages.js'
 
 /** What removing it means, in place of the footer; focus starts on Keep, the safe choice. */
 export function RemoveConfirmation({
@@ -29,38 +29,40 @@ export function RemoveConfirmation({
   const keepRef = useRef<HTMLButtonElement>(null)
   useEffect(() => keepRef.current?.focus(), [whole])
 
-  const one = `${t.merchant}, ${formatSignedMoney(t.amount)} on ${formatDay(t.date)}`
   let message: string
   let more: ReactNode = null
-  let confirmLabel = 'Remove'
+  let confirmLabel = m.common_remove()
 
   if (source.kind === 'bank') {
-    const account = source.account?.name ?? 'that account'
-    message = `This came from ${source.bank}. Removing it hides it here, but ${source.bank} still has it, so it can come back if you reconnect the bank.`
+    const { bank, account } = source
+    message = bank === null ? m.transactions_remove_unknown_bank_message() : m.transactions_remove_bank_message({ bank })
     more = (
       <p className="mt-1.5 text-sm text-foreground-secondary">
-        To keep everything from {account} out of ORORA, stop syncing that account or remove {source.bank}.{' '}
-        {source.account && (
+        {bank === null || !account
+          ? m.transactions_remove_unknown_bank_keep_out()
+          : m.transactions_remove_bank_keep_out({ account: account.name, bank })}{' '}
+        {bank !== null && account && (
           <Link to="/dashboard/accounts" search={{ account: t.accountId }} className="font-medium text-accent-text underline-offset-2 hover:underline">
-            Manage {source.bank} accounts
+            {m.transactions_remove_bank_manage_link({ bank })}
           </Link>
         )}
       </p>
     )
-    confirmLabel = 'Remove anyway'
+    confirmLabel = m.transactions_remove_anyway_button()
   } else if (source.kind === 'statement' && whole && source.statement) {
-    message = `Remove ${source.statement.fileName} and its ${transactionsWord(source.statement.imported)}? Your budgets and goals will update.`
-    confirmLabel = `Remove all ${formatCount(source.statement.imported)}`
+    const { fileName, imported } = source.statement
+    message = m.transactions_remove_statement_message({ count: imported, shown: formatCount(imported), fileName })
+    confirmLabel = m.transactions_remove_statement_button({ count: formatCount(imported) })
   } else {
-    message = `Remove ${one}? Your budgets and goals will update.`
+    message = m.transactions_remove_one_message({ merchant: t.merchant, amount: formatSignedMoney(t.amount), date: formatDay(t.date) })
     if (source.kind === 'statement' && source.statement) {
       const statement = source.statement
       more = (
         <p className="mt-1.5 text-sm text-foreground-secondary">
-          It came from {statement.fileName}.{' '}
+          {m.transactions_remove_statement_origin({ fileName: statement.fileName })}{' '}
           {statement.imported > 1 && (
             <button type="button" onClick={onWhole} className="font-medium text-accent-text underline-offset-2 hover:underline">
-              Remove the whole statement ({formatCount(statement.imported)}) instead
+              {m.transactions_remove_whole_statement_button({ count: formatCount(statement.imported) })}
             </button>
           )}
         </p>
@@ -76,10 +78,10 @@ export function RemoveConfirmation({
       {more}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <button type="button" disabled={busy} onClick={onConfirm} className="btn btn-danger px-4">
-          {busy ? 'Removing…' : confirmLabel}
+          {busy ? m.common_removing() : confirmLabel}
         </button>
         <button ref={keepRef} type="button" onClick={onKeep} className="btn btn-ghost px-4">
-          Keep
+          {m.common_keep()}
         </button>
       </div>
     </div>

@@ -1549,6 +1549,63 @@
   "shell_sync_on_device": "Encrypted on this device",
   "shell_sync_synced_ago": "synced {when}",
   "shell_sync_syncing": "Gathering and encrypting your transactions…",
+  "transactions_goal_choices_label": "Count it towards",
+  "transactions_goal_count_button": "Count towards a goal",
+  "transactions_goal_counts_towards": "Counts towards {#goal}{name}{/goal}",
+  "transactions_goal_explain_in": "Money put towards a goal counts once, as {amount} towards it.",
+  "transactions_goal_explain_out": "Money moved into savings or paid off a debt counts once, as {amount} towards it, and no longer as spending.",
+  "transactions_goal_followed": "Already counted in {#goal}{name}{/goal}, which follows this account",
+  "transactions_goal_link_error": "Couldn’t count {merchant} towards {goal}. Please try again.",
+  "transactions_goal_mirror": "Already counted towards {#goal}{name}{/goal}, as {merchant} on {date} from {account}",
+  "transactions_goal_mirror_unnamed": "Already counted towards {#goal}a goal{/goal}, as {merchant} on {date} from {account}",
+  "transactions_goal_moves": "Moves your goal {#goal}{name}{/goal}",
+  "transactions_goal_stop_button": "Stop counting",
+  "transactions_goal_unlink_error": "Couldn’t stop counting {merchant}. Please try again.",
+  "transactions_remove_anyway_button": "Remove anyway",
+  "transactions_remove_bank_keep_out": "To keep everything from {account} out of ORORA, stop syncing that account or remove {bank}.",
+  "transactions_remove_bank_manage_link": "Manage {bank} accounts",
+  "transactions_remove_bank_message": "This came from {bank}. Removing it hides it here, but {bank} still has it, so it can come back if you reconnect the bank.",
+  "transactions_remove_error": "Couldn’t remove {merchant}. Please try again.",
+  "transactions_remove_one_message": "Remove {merchant}, {amount} on {date}? Your budgets and goals will update.",
+  "transactions_remove_statement_button": "Remove all {count}",
+  "transactions_remove_statement_message": [
+    {
+      "declarations": ["input count", "input shown", "input fileName", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Remove {fileName} and its {shown} transaction? Your budgets and goals will update.",
+        "countPlural=other": "Remove {fileName} and its {shown} transactions? Your budgets and goals will update."
+      }
+    }
+  ],
+  "transactions_remove_statement_origin": "It came from {fileName}.",
+  "transactions_remove_unknown_bank_keep_out": "To keep everything from that account out of ORORA, stop syncing that account or remove your bank.",
+  "transactions_remove_unknown_bank_message": "This came from your bank. Removing it hides it here, but your bank still has it, so it can come back if you reconnect the bank.",
+  "transactions_remove_whole_statement_button": "Remove the whole statement ({count}) instead",
+  "transactions_sheet_budget": "Also counts toward {#budget}{name}{/budget}",
+  "transactions_sheet_category_label": "Category",
+  "transactions_sheet_title_fallback": "Transaction",
+  "transactions_source_bank": "From {bank} · {account}",
+  "transactions_source_bank_unknown": "From your bank",
+  "transactions_source_manual": "Added by you",
+  "transactions_source_statement": "Imported from {fileName}",
+  "transactions_source_statement_unknown": "Imported from a statement",
+  "transactions_statement_remove_error": "Couldn’t remove {fileName}. Please try again.",
+  "transactions_toast_goal_unlinked": "{merchant} no longer counts towards {goal}",
+  "transactions_toast_hidden": "Removed {merchant} from ORORA. {bank} still has it.",
+  "transactions_toast_hidden_unknown_bank": "Removed {merchant} from ORORA. Your bank still has it.",
+  "transactions_toast_removed": "Removed {merchant} ({amount})",
+  "transactions_toast_statement_removed": [
+    {
+      "declarations": ["input count", "input shown", "input fileName", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Removed {fileName} and its {shown} transaction",
+        "countPlural=other": "Removed {fileName} and its {shown} transactions"
+      }
+    }
+  ],
+  "transactions_toast_statement_removed_no_rows": "Removed {fileName}",
   "ui_dialog_discard": "Discard",
   "ui_dialog_discard_prompt": "Discard what you’ve entered?",
   "ui_dialog_keep_editing": "Keep editing",

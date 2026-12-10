@@ -10,6 +10,7 @@ import { MAX_INTEREST_RATE } from '~/lib/spending/interest'
 import { historyStart } from '~/lib/spending/periods'
 import { BUDGET_MAX_DAYS, budgetDateBounds, latestGoalDate, newId, sameName } from '~/lib/spending/plan-rules'
 import { budgetSchema, goalSchema, transactionSchema, type Budget, type Goal, type Statement, type Transaction } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import type { AddTransactionInput, CountTowardsGoalInput, RecategorizeTransactionsInput, SaveBudgetInput, SaveGoalInput } from './tools'
 
 // Each change Ask ORORA proposes, worked out once for both the approval card and the save.
@@ -27,7 +28,7 @@ const ASK_AGAIN = {
 
 function valid<T>(parsed: { success: true; data: T } | { success: false; error: { issues: { message: string }[] } }): T {
   if (parsed.success) return parsed.data
-  throw new ToolProblem(parsed.error.issues[0]?.message ?? 'That change isn’t valid.')
+  throw new ToolProblem(parsed.error.issues[0]?.message ?? m.ai_problem_invalid())
 }
 
 export function budgetToSave(input: SaveBudgetInput, d: Pick<Dashboard, 'budgets' | 'asOf'>) {
@@ -43,23 +44,23 @@ export function budgetToSave(input: SaveBudgetInput, d: Pick<Dashboard, 'budgets
   const category = input.category ?? before?.category ?? null
   const name = (input.name ?? before?.name ?? '').trim()
   const limit = input.limit !== undefined ? randsToCents(input.limit) : before?.limit
-  if (!limit) throw new ToolProblem('Say what the limit should be.')
+  if (!limit) throw new ToolProblem(m.ai_problem_budget_limit())
 
   let period: Budget['period'] = before?.period ?? { kind: 'monthly' }
   if (input.from || input.to) {
     const from = input.from ?? (before?.period.kind === 'dates' ? before.period.from : d.asOf)
     const to = input.to ?? (before?.period.kind === 'dates' ? before.period.to : undefined)
     const { earliest, latest } = budgetDateBounds(d.asOf)
-    if (!to) throw new ToolProblem('Say when the budget ends.')
-    if (from > to) throw new ToolProblem('The end date must be on or after the start date.')
-    if (from < earliest) throw new ToolProblem(`A budget can start from ${formatDayYear(earliest)} at the earliest.`)
-    if (to > latest) throw new ToolProblem(`A budget can end by ${formatDayYear(latest)} at the latest.`)
-    if (daysBetween(from, to) > BUDGET_MAX_DAYS) throw new ToolProblem('Keep it to a year or less. For longer, a monthly budget fits better.')
+    if (!to) throw new ToolProblem(m.ai_problem_budget_end())
+    if (from > to) throw new ToolProblem(m.ai_problem_budget_order())
+    if (from < earliest) throw new ToolProblem(m.ai_problem_budget_earliest({ date: formatDayYear(earliest) }))
+    if (to > latest) throw new ToolProblem(m.ai_problem_budget_latest({ date: formatDayYear(latest) }))
+    if (daysBetween(from, to) > BUDGET_MAX_DAYS) throw new ToolProblem(m.ai_problem_budget_too_long())
     period = { kind: 'dates', from, to }
   }
   if (period.kind === 'monthly' && category) {
     const taken = rows.find((r) => r.category === category && r.budget.period.kind === 'monthly' && r.id !== before?.id)
-    if (taken) throw new ToolProblem(`${CATEGORY_LABELS[category]} already has a monthly budget (id ${taken.id}). Change that one instead.`)
+    if (taken) throw new ToolProblem(m.ai_problem_budget_taken({ category: CATEGORY_LABELS[category], id: taken.id }))
   }
   const budget = valid(budgetSchema.safeParse({ id: before?.id ?? newId('bud'), name, category, limit, period }))
   return { budget, before }
@@ -77,30 +78,30 @@ export function goalToSave(input: SaveGoalInput, d: Pick<Dashboard, 'goals' | 'a
   if (input.goalId && !before) throw new ToolProblem(ASK_AGAIN.goal)
 
   const kind = input.kind ?? before?.kind
-  if (!kind) throw new ToolProblem('Say whether it’s saving up or paying off a debt.')
-  if (before && kind !== before.kind) throw new ToolProblem('A goal can’t switch between saving and debt. Start a new one instead.')
+  if (!kind) throw new ToolProblem(m.ai_problem_goal_kind())
+  if (before && kind !== before.kind) throw new ToolProblem(m.ai_problem_goal_switch())
   const name = (input.name ?? before?.name ?? '').trim()
-  if (!name) throw new ToolProblem('Give the goal a short name.')
-  if (goals.some((g) => g.id !== before?.id && sameName(g.name, name))) throw new ToolProblem(`There’s already a goal called “${name}”.`)
+  if (!name) throw new ToolProblem(m.ai_problem_goal_name())
+  if (goals.some((g) => g.id !== before?.id && sameName(g.name, name))) throw new ToolProblem(m.ai_problem_goal_name_taken({ name }))
   // A debt's target is what was owed when tracking began, less what's counted since; the customer says what's owed now.
   const row = before ? d.goals.find((g) => g.goal.id === before.id) : undefined
   const counted = kind === 'debt' && before && row ? before.target - row.remaining : 0
   const target = input.target !== undefined ? randsToCents(input.target) + counted : before?.target
-  if (!target) throw new ToolProblem(kind === 'save' ? 'Say how much to save.' : 'Say how much is owed right now.')
+  if (!target) throw new ToolProblem(kind === 'save' ? m.ai_problem_goal_target() : m.ai_problem_debt_owed())
 
   const startAmount = kind === 'save' ? (input.alreadySaved !== undefined ? randsToCents(input.alreadySaved) : (before?.startAmount ?? 0)) : 0
-  if (startAmount > target) throw new ToolProblem('What’s already saved can’t be more than the goal.')
+  if (startAmount > target) throw new ToolProblem(m.ai_problem_goal_saved_over())
 
   const dueDate = input.removeDueDate ? undefined : (input.dueDate ?? before?.dueDate)
   if (input.dueDate && !input.removeDueDate) {
     const latest = latestGoalDate(d.asOf)
-    if (input.dueDate <= d.asOf) throw new ToolProblem('Pick a date after today.')
-    if (input.dueDate > latest) throw new ToolProblem(`Pick a date by ${formatDayYear(latest)}.`)
+    if (input.dueDate <= d.asOf) throw new ToolProblem(m.ai_problem_goal_date_past())
+    if (input.dueDate > latest) throw new ToolProblem(m.ai_problem_goal_date_latest({ date: formatDayYear(latest) }))
   }
 
   const debt = kind === 'debt'
   const interestRate = debt ? (input.interestRate ?? before?.interestRate) : undefined
-  if (interestRate !== undefined && (interestRate < 0 || interestRate > MAX_INTEREST_RATE)) throw new ToolProblem(`Rates go up to ${MAX_INTEREST_RATE}% a year.`)
+  if (interestRate !== undefined && (interestRate < 0 || interestRate > MAX_INTEREST_RATE)) throw new ToolProblem(m.ai_problem_rate_max({ max: MAX_INTEREST_RATE }))
   const repayment = debt ? (input.monthlyRepayment !== undefined ? randsToCents(input.monthlyRepayment) : before?.repayment) : undefined
   const accountId = debt ? (input.cardAccountId ?? before?.accountId) : undefined
   if (input.cardAccountId && !d.accounts.some((a) => a.id === input.cardAccountId && a.kind === 'credit')) {
@@ -135,8 +136,8 @@ export function goalToDelete(goalId: string, d: Pick<Dashboard, 'goals'>): Goal 
 export function transactionToAdd(input: AddTransactionInput, d: Pick<Dashboard, 'accounts' | 'goals' | 'merchantIndex' | 'asOf'>): Transaction {
   const date = input.date ?? d.asOf
   const from = historyStart(d.asOf)
-  if (date > d.asOf) throw new ToolProblem('The date can’t be in the future.')
-  if (date < from) throw new ToolProblem(`Pick a date from ${formatDayYear(from)} on.`)
+  if (date > d.asOf) throw new ToolProblem(m.ai_problem_date_future())
+  if (date < from) throw new ToolProblem(m.ai_problem_date_earliest({ date: formatDayYear(from) }))
 
   // Statements aren't accounts money moves through; with none connected, it goes to the manual one.
   const payableAccounts = d.accounts.filter((a) => a.origin !== 'statement')
@@ -160,16 +161,16 @@ export function transactionToAdd(input: AddTransactionInput, d: Pick<Dashboard, 
       break
     }
     case 'received': {
-      if (goal && goal.kind !== 'save') throw new ToolProblem('Money received can only go towards a savings goal.')
-      const description = note || (goal ? `Towards ${goal.name}` : '')
-      transaction = { ...base, merchant: merchant || 'Money in', description, category: 'income', amount, ...(goal ? { goalId: goal.id } : {}) }
+      if (goal && goal.kind !== 'save') throw new ToolProblem(m.ai_problem_received_goal())
+      const description = note || (goal ? m.ai_added_towards_goal({ goal: goal.name }) : '')
+      transaction = { ...base, merchant: merchant || m.ai_added_money_in(), description, category: 'income', amount, ...(goal ? { goalId: goal.id } : {}) }
       break
     }
     case 'saved':
     case 'paid_debt': {
       const kind = input.type === 'saved' ? 'save' : 'debt'
-      if (!goal || goal.kind !== kind) throw new ToolProblem(kind === 'save' ? 'Say which savings goal it went into.' : 'Say which debt it paid.')
-      const description = note || (kind === 'save' ? 'Put money in' : 'Paid some off')
+      if (!goal || goal.kind !== kind) throw new ToolProblem(kind === 'save' ? m.ai_problem_saved_goal() : m.ai_problem_paid_debt())
+      const description = note || (kind === 'save' ? m.ai_added_saved() : m.ai_added_paid_debt())
       transaction = { ...base, merchant: goal.name, description, category: kind === 'save' ? 'savings' : 'debt', amount: -amount, goalId: goal.id }
       break
     }
@@ -187,7 +188,7 @@ function transactionsById(ids: readonly string[], d: Pick<Dashboard, 'allTransac
 /** A null category puts them back in the bank's own; `skipped` counts what can't take one. */
 export function transactionsToRecategorize(input: RecategorizeTransactionsInput, d: Pick<Dashboard, 'allTransactions'>) {
   const rows = transactionsById(input.transactionIds, d).filter((t) => t.amount < 0 && isSpendingCategory(t.category))
-  if (!rows.length) throw new ToolProblem('Only purchases (money out) can move between spending categories.')
+  if (!rows.length) throw new ToolProblem(m.ai_problem_purchases_only())
   const category = input.category === 'bank' ? null : input.category
   return { rows, category, skipped: new Set(input.transactionIds).size - rows.length }
 }
@@ -208,13 +209,13 @@ export function transactionToCount(input: CountTowardsGoalInput, d: Pick<Dashboa
   const goals = d.goals.map((g) => g.goal)
   const before = t.goalLinked ? (goals.find((g) => g.id === t.goalId) ?? null) : null
   if (input.goalId === null) {
-    if (!before) throw new ToolProblem('That transaction doesn’t count towards a goal by a link, so there’s nothing to stop.')
+    if (!before) throw new ToolProblem(m.ai_problem_not_linked())
     return { t, goal: null, before }
   }
   const goal = goals.find((g) => g.id === input.goalId)
   if (!goal) throw new ToolProblem(ASK_AGAIN.goal)
   const status = linkStatus(t, goal, goals, d.allTransactions)
-  if (!status.ok) throw new ToolProblem(`It can’t count towards ${goal.name}. ${statusLine(status) ?? 'Already counted'}.`)
+  if (!status.ok) throw new ToolProblem(m.ai_problem_cannot_count({ goal: goal.name, reason: statusLine(status) ?? m.ai_problem_already_counted() }))
   return { t, goal, before }
 }
 

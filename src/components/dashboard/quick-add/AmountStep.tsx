@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { MONEY_TYPING_NOTE } from '~/components/ui/money-typing-note'
 import { MoneyInput } from '~/components/ui/MoneyInput'
+import { m } from '~/paraglide/messages.js'
 import { Question } from './Question'
 import { ANSWERS } from './step-classes'
 import { FOCUS_HERE } from './step-focus'
@@ -9,7 +9,7 @@ import type { StepProps } from './step-props'
 export function AmountStep({ draft, errors, update, ids, question, questionId }: StepProps) {
   const id = `${ids}-amount`
   const [filtered, setFiltered] = useState(false)
-  const message = errors.amount ?? (filtered ? MONEY_TYPING_NOTE : undefined)
+  const message = errors.amount ?? (filtered ? m.ui_money_typing_note() : undefined)
   return (
     <>
       <Question id={questionId} htmlFor={id}>

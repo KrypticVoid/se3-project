@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   useCallback,
@@ -25,6 +26,7 @@ import { usePreferences } from '~/hooks/usePreferences'
 import { newManualId } from '~/lib/spending/client'
 import { summarizeLink } from '~/lib/spending/goal-links'
 import type { Dashboard, DashboardTransaction } from '~/lib/spending/insights'
+import { m } from '~/paraglide/messages.js'
 import { AmountStep } from './AmountStep'
 import { CategoryStep } from './CategoryStep'
 import { DetailsStep } from './DetailsStep'
@@ -205,10 +207,10 @@ export function QuickAddFlow({
       onDone()
       notify({
         message: summarizeLink(t, goal.name),
-        action: { label: 'Undo', onClick: () => void safely(() => unlinkFromGoal(t.id)) },
+        action: { label: m.common_undo(), onClick: () => void safely(() => unlinkFromGoal(t.id)) },
       })
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'That didn’t save. Please try again.')
+      setFormError(error instanceof Error ? error.message : m.quick_add_error_save_failed())
       setSaving(false)
     }
   }
@@ -224,7 +226,7 @@ export function QuickAddFlow({
     // The stored list is checked as a whole when it's read back, so one bad entry would hide them all.
     const wrong = invalidStepOf(transaction)
     if (wrong) {
-      setFormError('Something here can’t be saved as it is. Please check it.')
+      setFormError(m.quick_add_error_check_answers())
       return show(wrong, { returnTo: 'review' })
     }
     setSaving(true)
@@ -236,10 +238,10 @@ export function QuickAddFlow({
       const goalName = [...ctx.savingsGoals, ...ctx.debtGoals].find((g) => g.id === transaction.goalId)?.name
       notify({
         message: summarize(transaction, goalName),
-        action: { label: 'Undo', onClick: () => void safely(() => removeTransaction(transaction.id)) },
+        action: { label: m.common_undo(), onClick: () => void safely(() => removeTransaction(transaction.id)) },
       })
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'That didn’t save. Please try again.')
+      setFormError(error instanceof Error ? error.message : m.quick_add_error_save_failed())
       setSaving(false)
     }
   }
@@ -279,7 +281,8 @@ export function QuickAddFlow({
   const stepProps = { draft, ctx, errors, update, ids, question, questionId }
   const position = path.indexOf(step)
   const typed = step === 'amount' || step === 'where'
-  const announcement = `${position >= 0 ? `Step ${position + 1} of ${path.length}. ` : ''}${typed ? '' : question}`
+  const at = { step: position + 1, total: path.length }
+  const announcement = position < 0 ? (typed ? '' : question) : typed ? m.quick_add_announcement_position(at) : m.quick_add_announcement({ ...at, question })
 
   const link = step === 'review' ? buildLink(draft, ctx) : null
   const noGoals = step === 'goal' && goalsFor(draft.kind, ctx).length === 0
@@ -329,17 +332,20 @@ export function QuickAddFlow({
         <div className="flex shrink-0 items-center gap-3 px-5 pt-2 pb-[max(1rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))] sm:px-6 sm:pb-5">
           <button type="button" onMouseDown={keepFocus} onClick={back} className="btn btn-ghost mr-auto -ml-2.5 gap-1 pr-3.5 pl-2.5 font-normal">
             {stepBefore(step, path, draft.kind) === null ? (
-              'Cancel'
+              m.common_cancel()
             ) : (
               <>
                 <Icon name="chevron-left" className="size-4" />
-                Back
+                {m.common_back()}
               </>
             )}
           </button>
           {readyToAdd && (
             <span className="hidden text-xs text-foreground-muted pointer-fine:sm:inline">
-              <kbd className="key">{isMac() ? '⌘' : 'Ctrl'}</kbd> <kbd className="key">Enter</kbd> adds it now
+              <ParaglideMessage
+                message={isMac() ? m.quick_add_shortcut_hint_mac : m.quick_add_shortcut_hint_other}
+                markup={{ kbd: ({ children }) => <kbd className="key">{children}</kbd> }}
+              />
             </span>
           )}
           {step === 'review' ? (
@@ -351,15 +357,15 @@ export function QuickAddFlow({
               className="btn btn-primary px-5"
             >
               {/* The amount is right above; the button only needs to say what it does. */}
-              {saving ? (link ? 'Counting…' : 'Adding…') : link ? 'Count it' : 'Add transaction'}
+              {saving ? (link ? m.quick_add_link_pending() : m.quick_add_submit_pending()) : link ? m.quick_add_link_submit() : m.quick_add_submit()}
             </button>
           ) : noGoals ? (
             <button type="button" data-step-focus="" onClick={() => createGoal(draft.kind === 'debt' ? 'debt' : 'save')} className="btn btn-primary px-5">
-              {draft.kind === 'debt' ? 'Add a debt to pay off' : 'Create a savings goal'}
+              {draft.kind === 'debt' ? m.quick_add_create_debt() : m.quick_add_create_goal()}
             </button>
           ) : waitsForChoice ? null : (
             <button type="submit" onMouseDown={keepFocus} aria-keyshortcuts="Enter" className="btn btn-primary px-5">
-              {returnTo ? 'Done' : 'Next'}
+              {returnTo ? m.common_done() : m.common_next()}
             </button>
           )}
         </div>

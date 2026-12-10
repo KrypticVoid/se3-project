@@ -4,6 +4,7 @@ import { Illustration } from '~/components/ui/Illustration'
 import { Segmented } from '~/components/ui/Segmented'
 import type { CategoryTint } from '~/lib/spending/categories'
 import type { Dashboard } from '~/lib/spending/insights'
+import { m } from '~/paraglide/messages.js'
 import { goalLeft } from '../goal-left'
 import { Chip } from './Chip'
 import { ChoiceRow } from './ChoiceRow'
@@ -37,9 +38,7 @@ export function GoalStep({
         <div className={`${ANSWERS} flex flex-col items-center gap-3 text-center`}>
           <Illustration name={kind === 'saved' ? 'jar' : 'card'} className="w-28 sm:w-32" />
           <p className="max-w-xs text-md leading-relaxed text-foreground-secondary">
-            {kind === 'saved'
-              ? 'You don’t have a savings goal yet. Make one, and you can put money towards it from here.'
-              : 'You aren’t tracking a debt yet. Add one, and you can note payments against it from here.'}
+            {kind === 'saved' ? m.quick_add_goal_empty_saved() : m.quick_add_goal_empty_debt()}
           </p>
         </div>
       </>
@@ -55,12 +54,12 @@ export function GoalStep({
       <div className={ANSWERS}>
         <Segmented
           hideLabel
-          label={kind === 'saved' ? 'Into or out of savings' : 'Paid off or borrowed'}
+          label={kind === 'saved' ? m.quick_add_direction_saved_label() : m.quick_add_direction_debt_label()}
           value={draft.direction}
           onChange={(value) => update({ direction: value })}
           options={[
-            { value: 'toward', label: DIRECTION_LABELS[kind].toward },
-            { value: 'away', label: DIRECTION_LABELS[kind].away },
+            { value: 'toward', label: DIRECTION_LABELS[kind].toward() },
+            { value: 'away', label: DIRECTION_LABELS[kind].away() },
           ]}
         />
       </div>

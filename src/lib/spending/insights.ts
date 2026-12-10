@@ -43,26 +43,26 @@ export function buildDashboard(input: DashboardInput): Dashboard {
   const comparable = window.previous.from >= input.historyFrom
 
   const shown: DashboardTransaction[] = input.transactions
-    .filter((t) => t.date <= asOf)
-    .map((t) => {
-      const override = t.amount < 0 ? input.overrides[t.id] : undefined
-      return override && override !== t.category
-        ? { ...t, category: override, bankCategory: t.category, recategorized: true }
-        : { ...t, bankCategory: t.category, recategorized: false }
+    .filter((transaction) => transaction.date <= asOf)
+    .map((transaction) => {
+      const override = transaction.amount < 0 ? input.overrides[transaction.id] : undefined
+      return override && override !== transaction.category
+        ? { ...transaction, category: override, bankCategory: transaction.category, recategorized: true }
+        : { ...transaction, bankCategory: transaction.category, recategorized: false }
     })
   // Goal links next, so every goal, budget and line below sees the transaction as it counts.
   const accepted = acceptedGoalLinks(shown, input.goalLinks, input.goals)
   const goalLinks: GoalLinks = {}
   const transactions: DashboardTransaction[] = shown
-    .map((t) => {
-      const linked = accepted.get(t.id)
-      if (!linked) return t
-      goalLinks[t.id] = linked.id
-      return withGoalLink(t, linked)
+    .map((transaction) => {
+      const linked = accepted.get(transaction.id)
+      if (!linked) return transaction
+      goalLinks[transaction.id] = linked.id
+      return withGoalLink(transaction, linked)
     })
     .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
 
-  const within = (range: DateRange) => transactions.filter((t) => inRange(t.date, range))
+  const within = (range: DateRange) => transactions.filter((transaction) => inRange(transaction.date, range))
   const current = within(window.range)
   const previous = within(window.previous)
   const currentSpends = current.filter(isSpend)
@@ -70,8 +70,8 @@ export function buildDashboard(input: DashboardInput): Dashboard {
 
   const spent = sum(currentSpends.map(spendOf))
   const previousSpent = sum(previousSpends.map(spendOf))
-  const income = sum(current.filter(isIncome).map((t) => t.amount))
-  const previousIncome = sum(previous.filter(isIncome).map((t) => t.amount))
+  const income = sum(current.filter(isIncome).map((transaction) => transaction.amount))
+  const previousIncome = sum(previous.filter(isIncome).map((transaction) => transaction.amount))
   const days = daysBetween(window.range.from, window.range.to)
   const previousDays = daysBetween(window.previous.from, window.previous.to)
 
@@ -84,12 +84,12 @@ export function buildDashboard(input: DashboardInput): Dashboard {
 
   const recurring = detectRecurring(transactions, asOf)
   const recurringIds = new Set(recurring.chargeIds)
-  const dayToDay = currentSpends.filter((t) => !recurringIds.has(t.id))
+  const dayToDay = currentSpends.filter((transaction) => !recurringIds.has(transaction.id))
   const buckets = buildSeries(window, asOf, transactions, comparable)
   const series = {
     granularity: window.granularity,
     buckets,
-    recurring: sum(currentSpends.filter((t) => recurringIds.has(t.id)).map(spendOf)),
+    recurring: sum(currentSpends.filter((transaction) => recurringIds.has(transaction.id)).map(spendOf)),
     lines: buildLines(window, asOf, transactions, input.goals, comparable, buckets),
   }
   const categories = buildCategories(currentSpends, previousSpends, spent, comparable)

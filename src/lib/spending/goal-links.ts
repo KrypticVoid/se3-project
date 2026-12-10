@@ -52,24 +52,24 @@ type Linkable = Pick<DashboardTransaction, 'id' | 'merchant' | 'amount' | 'categ
 
 /** With `transactions`, it also refuses the other side of a move that already counts. */
 export function linkStatus(
-  t: Linkable,
+  transaction: Linkable,
   goal: Pick<Goal, 'id' | 'kind'>,
   goals: readonly Goal[],
   transactions: readonly Linkable[] = [],
 ): LinkStatus {
-  const goalNamed = (id: string | undefined) => goals.find((g) => g.id === id)
-  if (t.goalLinked) return { ok: false, reason: 'linked', goal: goalNamed(t.goalId) }
-  if (t.goalId !== undefined) return { ok: false, reason: 'own', goal: goalNamed(t.goalId) }
-  const follower = followingGoal(t, goals)
-  if (follower && !(follower.id === goal.id && t.amount > 0)) return { ok: false, reason: 'follows', goal: follower }
-  const twin = transactions.find((other) => other.goalLinked && mirrors(other, t))
+  const goalNamed = (id: string | undefined) => goals.find((candidate) => candidate.id === id)
+  if (transaction.goalLinked) return { ok: false, reason: 'linked', goal: goalNamed(transaction.goalId) }
+  if (transaction.goalId !== undefined) return { ok: false, reason: 'own', goal: goalNamed(transaction.goalId) }
+  const follower = followingGoal(transaction, goals)
+  if (follower && !(follower.id === goal.id && transaction.amount > 0)) return { ok: false, reason: 'follows', goal: follower }
+  const twin = transactions.find((other) => other.goalLinked && mirrors(other, transaction))
   if (twin) return { ok: false, reason: 'mirror', goal: goalNamed(twin.goalId), twin }
   if (goal.kind === 'debt') {
-    const target = goals.find((g) => g.id === goal.id)
+    const target = goals.find((candidate) => candidate.id === goal.id)
     // Money in is a payment only when it lands on the account the debt follows.
-    if (t.amount > 0 && (!target?.accountId || target.accountId !== t.accountId)) return { ok: false, reason: 'away', goal: undefined }
+    if (transaction.amount > 0 && (!target?.accountId || target.accountId !== transaction.accountId)) return { ok: false, reason: 'away', goal: undefined }
     // Money out on the debt's own card added to the debt (before the goal, or the account rule has it).
-    if (t.amount < 0 && target?.accountId === t.accountId) return { ok: false, reason: 'onCard', goal: target }
+    if (transaction.amount < 0 && target?.accountId === transaction.accountId) return { ok: false, reason: 'onCard', goal: target }
   }
   return { ok: true }
 }
@@ -93,8 +93,8 @@ export function statusLine(status: LinkStatus): string | null {
 }
 
 /** Money out towards any goal; money in towards savings, or as a payment to the debt on its account. */
-export function goalsToCount(t: Linkable, goals: readonly Goal[], transactions: readonly Linkable[] = []): Goal[] {
-  return goals.filter((g) => linkStatus(t, g, goals, transactions).ok)
+export function goalsToCount(transaction: Linkable, goals: readonly Goal[], transactions: readonly Linkable[] = []): Goal[] {
+  return goals.filter((goal) => linkStatus(transaction, goal, goals, transactions).ok)
 }
 
 /* ------------------------------------------------------------- candidates */
@@ -118,19 +118,19 @@ const nameWords = (name: string) =>
   name
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 4 && !GENERIC_GOAL_WORDS.has(w))
+    .filter((word) => word.length >= 4 && !GENERIC_GOAL_WORDS.has(word))
 
-const textOf = (t: Pick<DashboardTransaction, 'merchant' | 'description'>) => `${t.merchant} ${t.description}`.toLowerCase()
+const textOf = (transaction: Pick<DashboardTransaction, 'merchant' | 'description'>) => `${transaction.merchant} ${transaction.description}`.toLowerCase()
 
 /** Reads like a move into this goal. A line naming another of the customer's goals is that one's. */
-function looksLike(t: DashboardTransaction, goal: Goal, goals: readonly Goal[]): boolean {
-  if (t.amount > 0) return goal.kind === 'debt' && goal.accountId !== undefined && t.accountId === goal.accountId
-  if (t.category === (goal.kind === 'save' ? 'savings' : 'debt')) return true
-  if (!MOVE_CATEGORIES[goal.kind].includes(t.category)) return false
-  const text = textOf(t)
-  const names = (g: Goal) => nameWords(g.name).some((w) => text.includes(w))
+function looksLike(transaction: DashboardTransaction, goal: Goal, goals: readonly Goal[]): boolean {
+  if (transaction.amount > 0) return goal.kind === 'debt' && goal.accountId !== undefined && transaction.accountId === goal.accountId
+  if (transaction.category === (goal.kind === 'save' ? 'savings' : 'debt')) return true
+  if (!MOVE_CATEGORIES[goal.kind].includes(transaction.category)) return false
+  const text = textOf(transaction)
+  const names = (candidate: Goal) => nameWords(candidate.name).some((word) => text.includes(word))
   const named = names(goal)
-  if (!named && goals.some((g) => g.id !== goal.id && names(g))) return false
+  if (!named && goals.some((other) => other.id !== goal.id && names(other))) return false
   const saving = SAVING_WORDS.test(text)
   const paying = PAYMENT_WORDS.test(text)
   const plainTransfer = TRANSFER_WORDS.test(text) && !saving && !paying
@@ -146,11 +146,11 @@ export function linkCandidates(
   limit = MAX_CANDIDATES,
 ): DashboardTransaction[] {
   const from = addDays(today, -CANDIDATE_DAYS)
-  const recent = transactions.filter((t) => t.date >= from && t.date <= today)
-  const linked = recent.filter((t) => t.goalLinked)
-  const likely = recent.filter((t) => linkStatus(t, goal, goals).ok && looksLike(t, goal, goals) && !linked.some((l) => mirrors(l, t)))
+  const recent = transactions.filter((transaction) => transaction.date >= from && transaction.date <= today)
+  const linked = recent.filter((transaction) => transaction.goalLinked)
+  const likely = recent.filter((transaction) => linkStatus(transaction, goal, goals).ok && looksLike(transaction, goal, goals) && !linked.some((linkedTransaction) => mirrors(linkedTransaction, transaction)))
   return likely
-    .filter((t) => !(t.amount > 0 && likely.some((other) => other.amount < 0 && mirrors(other, t))))
+    .filter((transaction) => !(transaction.amount > 0 && likely.some((other) => other.amount < 0 && mirrors(other, transaction))))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .slice(0, limit)
 }
@@ -160,26 +160,26 @@ export const MAX_RESULTS = 4
 
 /** Unpickable ones are kept, so the customer sees why (statusLine). */
 export function searchTransactions(transactions: readonly DashboardTransaction[], query: string, limit = MAX_RESULTS): DashboardTransaction[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
-  const cents = /\d/.test(q) ? parseRandsToCents(q.replace(/^r\s*/, '')) : null
-  const words = q.split(/\s+/)
+  const search = query.trim().toLowerCase()
+  if (!search) return []
+  const cents = /\d/.test(search) ? parseRandsToCents(search.replace(/^r\s*/, '')) : null
+  const words = search.split(/\s+/)
   const out: DashboardTransaction[] = []
-  for (const t of transactions) {
-    const text = textOf(t)
-    if ((cents !== null && cents > 0 && Math.abs(t.amount) === cents) || words.every((w) => text.includes(w))) out.push(t)
+  for (const transaction of transactions) {
+    const text = textOf(transaction)
+    if ((cents !== null && cents > 0 && Math.abs(transaction.amount) === cents) || words.every((word) => text.includes(word))) out.push(transaction)
     if (out.length >= limit) break
   }
   return out
 }
 
 /** "01 Nov · Everyday cheque ·· 2411" (with the year when it isn't this one). */
-export function linkRowDetail(t: Pick<DashboardTransaction, 'date' | 'accountId'>, accounts: Account[], today: IsoDate): string {
-  const day = t.date.slice(0, 4) === today.slice(0, 4) ? formatDay(t.date) : formatDayYear(t.date)
-  return `${day} · ${accountLabel(t.accountId, accounts)}`
+export function linkRowDetail(transaction: Pick<DashboardTransaction, 'date' | 'accountId'>, accounts: Account[], today: IsoDate): string {
+  const day = transaction.date.slice(0, 4) === today.slice(0, 4) ? formatDay(transaction.date) : formatDayYear(transaction.date)
+  return `${day} · ${accountLabel(transaction.accountId, accounts)}`
 }
 
 /** The toast after linking: "Counted R 1 000,00 from Transfer to savings towards New laptop". */
-export function summarizeLink(t: Pick<DashboardTransaction, 'amount' | 'merchant'>, goalName: string): string {
-  return messages.plan_link_toast_counted({ amount: formatMoney(Math.abs(t.amount)), merchant: t.merchant, goal: goalName })
+export function summarizeLink(transaction: Pick<DashboardTransaction, 'amount' | 'merchant'>, goalName: string): string {
+  return messages.plan_link_toast_counted({ amount: formatMoney(Math.abs(transaction.amount)), merchant: transaction.merchant, goal: goalName })
 }

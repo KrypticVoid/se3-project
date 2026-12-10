@@ -128,7 +128,7 @@ export function assignSlots(previous: Partial<Record<LineId, Slot>>, ids: readon
   }
   for (const id of ids) {
     if (slots[id] !== undefined) continue
-    const free = ([0, 1, 2] as const).find((s) => !taken.has(s))
+    const free = ([0, 1, 2] as const).find((slot) => !taken.has(slot))
     if (free === undefined) break
     slots[id] = free
     taken.add(free)

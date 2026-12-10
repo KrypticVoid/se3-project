@@ -38,7 +38,7 @@ export function goalSeries(row: GoalRow, asOf: IsoDate): GoalSeries {
   const from = row.since < asOf ? row.since : asOf
   const due = goal.dueDate ?? null
   const finish = done ? row.reachedOn : row.projectedDate
-  let to = [due, finish].reduce<IsoDate>((latest, d) => (d !== null && d > latest ? d : latest), addMonths(asOf, 1))
+  let to = [due, finish].reduce<IsoDate>((latest, date) => (date !== null && date > latest ? date : latest), addMonths(asOf, 1))
   if (daysBetween(from, to) < MIN_DAYS) to = addDays(from, MIN_DAYS - 1)
 
   const granularity: Granularity = daysBetween(from, to) <= WEEKLY_UP_TO ? 'week' : 'month'
@@ -64,13 +64,13 @@ export function goalSeries(row: GoalRow, asOf: IsoDate): GoalSeries {
     }
   }
 
-  const levelBy = (day: IsoDate) => row.history.findLast((p) => p.date <= day)?.level ?? start
+  const levelBy = (day: IsoDate) => row.history.findLast((point) => point.date <= day)?.level ?? start
   const values = steps.map((step) => (step.from <= asOf ? levelBy(step.to < asOf ? step.to : asOf) : null))
   const added = values.map((value, i) => (value === null ? 0 : value - (i === 0 ? start : (values[i - 1] ?? start))))
-  const counts = steps.map((step) => row.history.filter((p) => p.date >= step.from && p.date <= step.to && p.date <= asOf).reduce((n, p) => n + p.moves, 0))
+  const counts = steps.map((step) => row.history.filter((point) => point.date >= step.from && point.date <= step.to && point.date <= asOf).reduce((total, point) => total + point.moves, 0))
 
   // The dashed line leaves from where it stands today and stops in the step it gets there.
-  const today = values.findLastIndex((v) => v !== null)
+  const today = values.findLastIndex((value) => value !== null)
   const now = values[today]
   let projection: (number | null)[] | null = null
   if (!done && row.pace !== null && row.pace > 0 && row.projectedDate && now !== null && now !== undefined) {
@@ -95,7 +95,7 @@ export function goalSeries(row: GoalRow, asOf: IsoDate): GoalSeries {
       const share = Math.min(1, Math.max(0, (daysBetween(goal.createdAt, day) - 1) / span))
       return roundCents(start + (target - start) * share)
     })
-    if (climb.some((v) => v !== null)) even = climb
+    if (climb.some((value) => value !== null)) even = climb
   }
 
   return { steps, granularity, start, values, added, counts, projection, even, target }

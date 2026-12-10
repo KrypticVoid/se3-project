@@ -24,7 +24,7 @@ export const SOURCE_LABELS: Record<Source, () => string> = {
   statement: messages.transactions_source_filter_statement,
 }
 
-export const sourceOf = (t: DashboardTransaction): Source => t.source ?? 'bank'
+export const sourceOf = (transaction: DashboardTransaction): Source => transaction.source ?? 'bank'
 
 /** The quiet word after a row's date for anything that didn't come from a bank. */
 export const SOURCE_MARKERS: Partial<Record<Source, () => string>> = {
@@ -42,14 +42,14 @@ export function typedAmountOf(needle: string): string {
 }
 
 /** `needle` is already trimmed and lower case; matches merchant, note, category or amount. */
-export function matchesSearch(t: DashboardTransaction, needle: string) {
+export function matchesSearch(transaction: DashboardTransaction, needle: string) {
   if (!needle) return true
-  const amount = (Math.abs(t.amount) / 100).toFixed(2)
+  const amount = (Math.abs(transaction.amount) / 100).toFixed(2)
   const typedAmount = typedAmountOf(needle)
   return (
-    t.merchant.toLowerCase().includes(needle) ||
-    t.description.toLowerCase().includes(needle) ||
-    CATEGORY_LABELS[t.category].toLowerCase().includes(needle) ||
+    transaction.merchant.toLowerCase().includes(needle) ||
+    transaction.description.toLowerCase().includes(needle) ||
+    CATEGORY_LABELS[transaction.category].toLowerCase().includes(needle) ||
     (/^\d+([.]\d*)?$/.test(typedAmount) && amount.startsWith(typedAmount))
   )
 }
@@ -66,17 +66,17 @@ export type TransactionFilters = {
 export function filterTransactions(transactions: readonly DashboardTransaction[], { query, category, flow, account, source }: TransactionFilters) {
   const needle = query.trim().toLowerCase()
   return transactions.filter(
-    (t) =>
-      (!category || t.category === category) &&
+    (transaction) =>
+      (!category || transaction.category === category) &&
       (!flow ||
         (flow === 'moves'
-          ? t.category === 'savings' || t.category === 'debt'
+          ? transaction.category === 'savings' || transaction.category === 'debt'
           : flow === 'in'
-            ? t.amount > 0 && t.category === 'income'
-            : t.amount < 0 && isSpendingCategory(t.category))) &&
-      (!account || t.accountId === account) &&
-      (!source || sourceOf(t) === source) &&
-      matchesSearch(t, needle),
+            ? transaction.amount > 0 && transaction.category === 'income'
+            : transaction.amount < 0 && isSpendingCategory(transaction.category))) &&
+      (!account || transaction.accountId === account) &&
+      (!source || sourceOf(transaction) === source) &&
+      matchesSearch(transaction, needle),
   )
 }
 

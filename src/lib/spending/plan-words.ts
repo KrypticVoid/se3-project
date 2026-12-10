@@ -167,46 +167,46 @@ export function budgetPlaces(row: BudgetRow) {
 export type Sentence = { text: string; note: string | null }
 
 // Monthly category budgets only: an uncategorised budget's purchases are already in one.
-export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence {
-  const b = d.budgets
-  const month = formatMonthName(b.month)
-  const monthTotal = Object.values(b.monthSpent).reduce((total, v) => total + v, 0)
+export function planSentence(dashboard: Pick<Dashboard, 'budgets' | 'empty'>): Sentence {
+  const budgets = dashboard.budgets
+  const month = formatMonthName(budgets.month)
+  const monthTotal = Object.values(budgets.monthSpent).reduce((total, amount) => total + amount, 0)
 
-  if (d.empty && b.rows.length === 0) {
+  if (dashboard.empty && budgets.rows.length === 0) {
     return { text: messages.plan_budgets_verdict_empty(), note: null }
   }
 
-  const active = b.rows.filter((r) => r.phase === 'active')
+  const active = budgets.rows.filter((budget) => budget.phase === 'active')
   const seen = new Set<string>()
-  const counted = active.filter((r) => {
-    if (r.budget.period.kind !== 'monthly' || r.category === null || seen.has(r.category)) return false
-    seen.add(r.category)
+  const counted = active.filter((budget) => {
+    if (budget.budget.period.kind !== 'monthly' || budget.category === null || seen.has(budget.category)) return false
+    seen.add(budget.category)
     return true
   })
 
   if (counted.length === 0) {
-    if (b.rows.length === 0) {
+    if (budgets.rows.length === 0) {
       return monthTotal > 0
         ? { text: messages.plan_budgets_verdict_none_set({ month, amount: money(monthTotal) }), note: null }
         : { text: messages.plan_budgets_verdict_nothing_spent({ month }), note: null }
     }
     // Only budgets outside the monthly categories (a trip, Date nights): say how they're doing instead.
-    const over = active.filter((r) => r.status === 'over')
-    const heading = active.filter((r) => r.status === 'near')
-    if (over.length) return { text: messages.plan_budgets_verdict_others_over({ count: over.length, names: listNames(over.map((r) => r.name)) }), note: null }
+    const over = active.filter((budget) => budget.status === 'over')
+    const heading = active.filter((budget) => budget.status === 'near')
+    if (over.length) return { text: messages.plan_budgets_verdict_others_over({ count: over.length, names: listNames(over.map((budget) => budget.name)) }), note: null }
     if (heading.length) {
-      return { text: messages.plan_budgets_verdict_others_close({ count: heading.length, names: listNames(heading.map((r) => r.name)) }), note: null }
+      return { text: messages.plan_budgets_verdict_others_close({ count: heading.length, names: listNames(heading.map((budget) => budget.name)) }), note: null }
     }
     return { text: active.length ? messages.plan_budgets_verdict_on_track() : messages.plan_budgets_verdict_none_running(), note: null }
   }
 
-  const limit = counted.reduce((total, r) => total + r.limit, 0)
-  const spent = counted.reduce((total, r) => total + r.spent, 0)
-  const over = counted.filter((r) => r.status === 'over').sort((a, x) => x.spent - x.limit - (a.spent - a.limit))
+  const limit = counted.reduce((total, budget) => total + budget.limit, 0)
+  const spent = counted.reduce((total, budget) => total + budget.spent, 0)
+  const over = counted.filter((budget) => budget.status === 'over').sort((a, b) => b.spent - b.limit - (a.spent - a.limit))
 
   if (spent > limit) {
     const amount = money(spent - limit)
-    const [first = '', second = ''] = over.map((r) => r.name)
+    const [first = '', second = ''] = over.map((budget) => budget.name)
     const text =
       over.length === 0
         ? messages.plan_budgets_verdict_over({ amount })
@@ -219,26 +219,26 @@ export function planSentence(d: Pick<Dashboard, 'budgets' | 'empty'>): Sentence 
   }
 
   const left = money(limit - spent)
-  const daysLeft = b.daysInMonth - b.day
+  const daysLeft = budgets.daysInMonth - budgets.day
   const text =
     daysLeft === 0
       ? messages.plan_budgets_verdict_left_today({ amount: left, month })
       : messages.plan_budgets_verdict_left({ amount: left, perDay: perDay((limit - spent) / (daysLeft + 1)), count: daysLeft + 1 })
 
   // One quieter line: what's already over, else what's heading that way, else spending with no budget.
-  const allOver = active.filter((r) => r.status === 'over')
-  const heading = active.filter((r) => r.status === 'near' && r.projected > r.limit)
-  const covered = new Set<string>(counted.flatMap((r) => r.category ?? []))
-  const unbudgeted = Object.entries(b.monthSpent)
+  const allOver = active.filter((budget) => budget.status === 'over')
+  const heading = active.filter((budget) => budget.status === 'near' && budget.projected > budget.limit)
+  const covered = new Set<string>(counted.flatMap((budget) => budget.category ?? []))
+  const unbudgeted = Object.entries(budgets.monthSpent)
     .filter(([category]) => !covered.has(category))
-    .reduce((total, [, v]) => total + v, 0)
+    .reduce((total, [, amount]) => total + amount, 0)
   const [onlyOver] = allOver
   const note = allOver.length
     ? onlyOver && allOver.length === 1
       ? messages.plan_budgets_note_one_over({ name: onlyOver.name, amount: money(onlyOver.spent - onlyOver.limit) })
-      : messages.plan_budgets_note_many_over({ names: listNames(allOver.map((r) => r.name)) })
+      : messages.plan_budgets_note_many_over({ names: listNames(allOver.map((budget) => budget.name)) })
     : heading.length
-      ? messages.plan_budgets_note_heading_over({ names: listNames(heading.map((r) => r.name)) })
+      ? messages.plan_budgets_note_heading_over({ names: listNames(heading.map((budget) => budget.name)) })
       : unbudgeted > 0
         ? messages.plan_budgets_note_unbudgeted({ amount: money(unbudgeted), month })
         : null
@@ -346,13 +346,13 @@ export function goalWords(row: GoalRow, asOf: IsoDate): Words {
 /** The goals tab's verdict: what's still to save and still owed, and which goal runs late. */
 export function goalSentence(goals: GoalRow[], asOf: IsoDate): Sentence {
   if (goals.length === 0) return { text: messages.plan_goals_verdict_empty(), note: null }
-  const open = goals.filter((g) => g.remaining > 0)
+  const open = goals.filter((goal) => goal.remaining > 0)
   if (open.length === 0) return { text: messages.plan_goals_verdict_all_reached(), note: null }
 
-  const saving = open.filter((g) => g.goal.kind === 'save')
-  const owing = open.filter((g) => g.goal.kind === 'debt')
-  const toSave = money(saving.reduce((total, g) => total + g.remaining, 0))
-  const owed = money(owing.reduce((total, g) => total + g.current, 0))
+  const saving = open.filter((goal) => goal.goal.kind === 'save')
+  const owing = open.filter((goal) => goal.goal.kind === 'debt')
+  const toSave = money(saving.reduce((total, goal) => total + goal.remaining, 0))
+  const owed = money(owing.reduce((total, goal) => total + goal.current, 0))
   const [oneSave] = saving
   const [oneDebt] = owing
   const saveName = oneSave && saving.length === 1 ? oneSave.goal.name : null
@@ -375,8 +375,8 @@ export function goalSentence(goals: GoalRow[], asOf: IsoDate): Sentence {
         : messages.plan_goals_verdict_owe_many({ amount: owed, count: owing.length })
   }
 
-  const late = open.filter((g) => goalWords(g, asOf).tone === 'warn').map((g) => g.goal.name)
-  const early = open.filter((g) => goalWords(g, asOf).word === messages.plan_goal_word_early()).map((g) => g.goal.name)
+  const late = open.filter((goal) => goalWords(goal, asOf).tone === 'warn').map((goal) => goal.goal.name)
+  const early = open.filter((goal) => goalWords(goal, asOf).word === messages.plan_goal_word_early()).map((goal) => goal.goal.name)
   const note = late.length
     ? messages.plan_goals_note_late({ count: late.length, names: listNames(late) })
     : early.length
@@ -393,41 +393,41 @@ const ATTENTION = { over: 0, near: 1, ok: 2 } as const
 
 /** Needs a look (over, heading over, tight), then monthly on track, then dated ones, then finished. */
 export function budgetGroups(rows: BudgetRow[]): PlanGroup<BudgetRow>[] {
-  const active = rows.filter((r) => r.phase === 'active')
+  const active = rows.filter((budget) => budget.phase === 'active')
   const look = active
-    .filter((r) => r.status !== 'ok')
+    .filter((budget) => budget.status !== 'ok')
     .sort((a, b) => ATTENTION[a.status] - ATTENTION[b.status] || (a.status === 'over' ? b.spent - b.limit - (a.spent - a.limit) : b.ratio - a.ratio))
-  const track = active.filter((r) => r.status === 'ok' && r.budget.period.kind === 'monthly').sort((a, b) => b.ratio - a.ratio)
+  const track = active.filter((budget) => budget.status === 'ok' && budget.budget.period.kind === 'monthly').sort((a, b) => b.ratio - a.ratio)
   const dated = rows
-    .filter((r) => r.budget.period.kind === 'dates' && r.phase !== 'ended' && !(r.phase === 'active' && r.status !== 'ok'))
+    .filter((budget) => budget.budget.period.kind === 'dates' && budget.phase !== 'ended' && !(budget.phase === 'active' && budget.status !== 'ok'))
     .sort((a, b) => a.window.from.localeCompare(b.window.from))
-  const done = rows.filter((r) => r.phase === 'ended').sort((a, b) => b.window.to.localeCompare(a.window.to))
+  const done = rows.filter((budget) => budget.phase === 'ended').sort((a, b) => b.window.to.localeCompare(a.window.to))
   return [
     { id: 'look' as const, label: messages.plan_budgets_group_look(), rows: look, folded: false },
     { id: 'track' as const, label: messages.plan_budgets_group_track(), rows: track, folded: false },
     { id: 'dated' as const, label: messages.plan_budgets_group_dated(), rows: dated, folded: false },
     { id: 'done' as const, label: messages.plan_group_finished(), rows: done, folded: true },
-  ].filter((g) => g.rows.length > 0)
+  ].filter((group) => group.rows.length > 0)
 }
 
 /** Goals by kind, the ones running late first; reached ones folded away under Finished. */
 export function goalGroups(rows: GoalRow[], asOf: IsoDate): PlanGroup<GoalRow>[] {
-  const late = (g: GoalRow) => (goalWords(g, asOf).tone === 'warn' ? 0 : 1)
-  const open = rows.filter((g) => g.remaining > 0)
+  const late = (goal: GoalRow) => (goalWords(goal, asOf).tone === 'warn' ? 0 : 1)
+  const open = rows.filter((goal) => goal.remaining > 0)
   // A stable sort keeps the order they were made in, within each kind.
-  const saving = open.filter((g) => g.goal.kind === 'save').sort((a, b) => late(a) - late(b))
-  const paying = open.filter((g) => g.goal.kind === 'debt').sort((a, b) => late(a) - late(b))
-  const done = rows.filter((g) => g.remaining <= 0).sort((a, b) => (b.reachedOn ?? '').localeCompare(a.reachedOn ?? ''))
+  const saving = open.filter((goal) => goal.goal.kind === 'save').sort((a, b) => late(a) - late(b))
+  const paying = open.filter((goal) => goal.goal.kind === 'debt').sort((a, b) => late(a) - late(b))
+  const done = rows.filter((goal) => goal.remaining <= 0).sort((a, b) => (b.reachedOn ?? '').localeCompare(a.reachedOn ?? ''))
   return [
     { id: 'saving' as const, label: messages.plan_goals_group_saving(), rows: saving, folded: false },
     { id: 'paying' as const, label: messages.plan_goals_group_paying(), rows: paying, folded: false },
     { id: 'done' as const, label: messages.plan_group_finished(), rows: done, folded: true },
-  ].filter((g) => g.rows.length > 0)
+  ].filter((group) => group.rows.length > 0)
 }
 
 /** The row shown when nothing (or something stale) is picked: the first one that needs attention. */
 export function firstOf<T>(groups: PlanGroup<T>[]): T | undefined {
-  return groups.find((g) => !g.folded)?.rows[0] ?? groups[0]?.rows[0]
+  return groups.find((group) => !group.folded)?.rows[0] ?? groups[0]?.rows[0]
 }
 
 /* ----------------------------------------------------------------- series */
@@ -454,9 +454,9 @@ const DAILY_UP_TO = 35
 /** A budget's window step by step, for its pace chart. */
 export function budgetSeries(row: BudgetRow): BudgetSeries {
   const { from, to } = row.window
-  const n = row.windowDays
+  const windowDays = row.windowDays
   const monthly = row.budget.period.kind === 'monthly'
-  const granularity = n > DAILY_UP_TO ? 'week' : 'day'
+  const granularity = windowDays > DAILY_UP_TO ? 'week' : 'day'
 
   const steps: BudgetStep[] = []
   if (granularity === 'day') {
@@ -506,7 +506,7 @@ export function budgetSeries(row: BudgetRow): BudgetSeries {
     return fixedSoFar
   })
   const spread = Math.max(0, row.limit - fixedSoFar)
-  const even = steps.map((step, i) => roundCents((fixedBy[i] ?? 0) + (spread * daysBetween(from, step.to)) / n))
+  const even = steps.map((step, i) => roundCents((fixedBy[i] ?? 0) + (spread * daysBetween(from, step.to)) / windowDays))
 
   let projection: (number | null)[] | null = null
   const variable = row.spent - row.fixed

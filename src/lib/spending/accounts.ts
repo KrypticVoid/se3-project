@@ -11,6 +11,6 @@ export const bankName = (institution: string) => (institution === 'ORORA' ? 'ORO
 
 export function accountLabel(accountId: string, accounts: Pick<Account, 'id' | 'name' | 'mask'>[]): string {
   if (accountId === MANUAL_ACCOUNT_ID) return MANUAL_ACCOUNT_LABEL()
-  const account = accounts.find((a) => a.id === accountId)
+  const account = accounts.find((candidate) => candidate.id === accountId)
   return account ? `${account.name} ·· ${account.mask}` : REMOVED_ACCOUNT_LABEL()
 }

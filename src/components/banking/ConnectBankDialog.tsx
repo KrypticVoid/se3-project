@@ -1,5 +1,6 @@
 import { Dialog } from '~/components/ui/Dialog'
 import type { Connection } from '~/lib/banking/schema'
+import { m } from '~/paraglide/messages.js'
 import { ConnectFlow } from './ConnectFlow'
 
 export function ConnectBankDialog({
@@ -18,8 +19,8 @@ export function ConnectBankDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Connect a bank"
-      description="Bring your accounts into ORORA with read-only access."
+      title={m.banking_connect_title()}
+      description={m.banking_connect_description()}
       size="wide"
     >
       {open && <ConnectFlow resume={resume} onClose={onClose} onConnected={onConnected} />}

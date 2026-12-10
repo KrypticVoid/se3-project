@@ -38,8 +38,13 @@ export const isSure = (r: ReviewRow) => r.amount > 0 || r.picked === 'history' |
 /** Purchases the AI may sort: not matched from the customer's own history, and not chosen by them. */
 export const sortable = (r: ReviewRow) => r.amount < 0 && (r.picked === 'rule' || r.picked === 'guess')
 
-/** Every spending category, in picker order: one list for every row's dropdown. */
-export const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))
+/** Every spending category, in picker order: one list for every row's dropdown, its labels read when shown. */
+export const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({
+  value: c,
+  get label() {
+    return CATEGORY_LABELS[c]
+  },
+}))
 
 export function classifyRows(rows: ParsedStatement['rows'], d: Dashboard, duplicates: Set<number>): ReviewRow[] {
   return rows.map((row, index) => {

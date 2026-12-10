@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { formatMoney } from '~/lib/money'
 import type { Account } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 
-const KIND_LABELS = { cheque: 'Everyday account', credit: 'Credit card', savings: 'Savings' } as const
+const KIND_LABELS = { cheque: m.banking_account_kind_cheque, credit: m.banking_account_kind_credit, savings: m.banking_account_kind_savings }
 
 /** A bank's accounts as checkboxes: which ones ORORA syncs. */
 export function AccountChoices({
@@ -42,7 +43,7 @@ export function AccountChoices({
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-ink">{account.name}</span>
                 <span className="block text-xs text-foreground-muted">
-                  {KIND_LABELS[account.kind]} ·· {account.mask}
+                  {KIND_LABELS[account.kind]()} ·· {account.mask}
                 </span>
               </span>
               {account.balance !== null && <span className="num text-sm text-ink">{formatMoney(account.balance)}</span>}

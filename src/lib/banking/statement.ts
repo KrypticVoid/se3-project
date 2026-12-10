@@ -1,4 +1,5 @@
 import { toIso } from '~/lib/dates'
+import { m } from '~/paraglide/messages.js'
 
 export type StatementRow = { date: string; description: string; amount: number }
 export type ParseResult = { rows: StatementRow[]; warnings: string[] }
@@ -105,7 +106,7 @@ const HEADERS = {
 export function parseCsvStatement(text: string): ParseResult {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim() !== '')
   const warnings: string[] = []
-  if (!lines.length) return { rows: [], warnings: ['The file is empty.'] }
+  if (!lines.length) return { rows: [], warnings: [m.banking_statement_warning_empty()] }
 
   // Whichever splits the first line into the most cells.
   const first = lines[0] ?? ''
@@ -116,7 +117,7 @@ export function parseCsvStatement(text: string): ParseResult {
     return cells.some((c) => HEADERS.date.test(c)) && cells.some((c) => HEADERS.amount.test(c) || HEADERS.debit.test(c))
   })
   if (headerIndex === -1) {
-    return { rows: [], warnings: ['Couldn’t find a header row with a date and an amount column.'] }
+    return { rows: [], warnings: [m.banking_statement_warning_no_header()] }
   }
 
   const header = splitCsvLine(lines[headerIndex] ?? '', delimiter)
@@ -145,12 +146,12 @@ export function parseCsvStatement(text: string): ParseResult {
     if (!date || amount === null || amount === 0) {
       // Opening/closing balance lines and totals have no usable date or amount.
       skipped += 1
-      if (skipped <= 3 && !/balance|total/i.test(line)) warnings.push(`Skipped line ${headerIndex + i + 2}: no date or amount.`)
+      if (skipped <= 3 && !/balance|total/i.test(line)) warnings.push(m.banking_statement_warning_skipped_line({ line: headerIndex + i + 2 }))
       continue
     }
-    rows.push({ date, description: description.slice(0, 120) || 'Unknown', amount })
+    rows.push({ date, description: description.slice(0, 120) || m.banking_statement_unknown_description(), amount })
   }
-  if (skipped > 3) warnings.push(`Skipped ${skipped} lines in total (balances, totals or blank values).`)
+  if (skipped > 3) warnings.push(m.banking_statement_warning_skipped_total({ count: skipped }))
   return { rows, warnings }
 }
 
@@ -163,14 +164,14 @@ export function parseOfxStatement(text: string): ParseResult {
   for (const block of blocks) {
     const date = parseStatementDate(tag(block, 'DTPOSTED'))
     const amount = parseStatementAmount(tag(block, 'TRNAMT'))
-    const description = tag(block, 'NAME') || tag(block, 'MEMO') || 'Unknown'
+    const description = tag(block, 'NAME') || tag(block, 'MEMO') || m.banking_statement_unknown_description()
     if (!date || amount === null || amount === 0) {
-      warnings.push('Skipped a transaction with no date or amount.')
+      warnings.push(m.banking_statement_warning_skipped_transaction())
       continue
     }
     rows.push({ date, description: description.slice(0, 120), amount })
   }
-  if (!blocks.length) warnings.push('No transactions found in this OFX file.')
+  if (!blocks.length) warnings.push(m.banking_statement_warning_no_ofx_transactions())
   return { rows, warnings: warnings.slice(0, 10) }
 }
 

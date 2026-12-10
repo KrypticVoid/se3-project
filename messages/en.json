@@ -1,5 +1,237 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "ai_added_money_in": "Money in",
+  "ai_added_paid_debt": "Paid some off",
+  "ai_added_saved": "Put money in",
+  "ai_added_towards_goal": "Towards {goal}",
+  "ai_open_page_accounts": "Accounts",
+  "ai_open_page_add_transaction": "the Add form",
+  "ai_open_page_budgets": "Budgets & goals (budgets)",
+  "ai_open_page_connect_bank": "Connect a bank, on Accounts",
+  "ai_open_page_goals": "Budgets & goals (goals)",
+  "ai_open_page_overview": "Overview",
+  "ai_open_page_profile": "Profile",
+  "ai_open_page_transactions": "Transactions",
+  "ai_open_page_transactions_category": "Transactions, showing {category}",
+  "ai_open_page_transactions_search": "Transactions, showing “{search}”",
+  "ai_open_page_transactions_search_category": "Transactions, showing “{search}” in {category}",
+  "ai_open_page_upload_statement": "Upload a statement, on Accounts",
+  "ai_problem_already_counted": "Already counted",
+  "ai_problem_budget_earliest": "A budget can start from {date} at the earliest.",
+  "ai_problem_budget_end": "Say when the budget ends.",
+  "ai_problem_budget_latest": "A budget can end by {date} at the latest.",
+  "ai_problem_budget_limit": "Say what the limit should be.",
+  "ai_problem_budget_order": "The end date must be on or after the start date.",
+  "ai_problem_budget_taken": "{category} already has a monthly budget (id {id}). Change that one instead.",
+  "ai_problem_budget_too_long": "Keep it to a year or less. For longer, a monthly budget fits better.",
+  "ai_problem_cannot_count": "It can’t count towards {goal}. {reason}.",
+  "ai_problem_date_earliest": "Pick a date from {date} on.",
+  "ai_problem_date_future": "The date can’t be in the future.",
+  "ai_problem_debt_owed": "Say how much is owed right now.",
+  "ai_problem_goal_date_latest": "Pick a date by {date}.",
+  "ai_problem_goal_date_past": "Pick a date after today.",
+  "ai_problem_goal_kind": "Say whether it’s saving up or paying off a debt.",
+  "ai_problem_goal_name": "Give the goal a short name.",
+  "ai_problem_goal_name_taken": "There’s already a goal called “{name}”.",
+  "ai_problem_goal_saved_over": "What’s already saved can’t be more than the goal.",
+  "ai_problem_goal_switch": "A goal can’t switch between saving and debt. Start a new one instead.",
+  "ai_problem_goal_target": "Say how much to save.",
+  "ai_problem_invalid": "That change isn’t valid.",
+  "ai_problem_not_linked": "That transaction doesn’t count towards a goal by a link, so there’s nothing to stop.",
+  "ai_problem_paid_debt": "Say which debt it paid.",
+  "ai_problem_purchases_only": "Only purchases (money out) can move between spending categories.",
+  "ai_problem_rate_max": "Rates go up to {max}% a year.",
+  "ai_problem_received_goal": "Money received can only go towards a savings goal.",
+  "ai_problem_saved_goal": "Say which savings goal it went into.",
+  "ai_problem_settings_unchanged": "Those settings are already set that way.",
+  "ai_proposal_add_confirm": "Add it",
+  "ai_proposal_add_title": "Add this transaction?",
+  "ai_proposal_budget_change_confirm": "Change budget",
+  "ai_proposal_budget_change_title": "Change this budget?",
+  "ai_proposal_budget_delete_confirm": "Delete budget",
+  "ai_proposal_budget_delete_note": "Its purchases stay.",
+  "ai_proposal_budget_delete_title": "Delete this budget?",
+  "ai_proposal_budget_monthly": "{amount} a month",
+  "ai_proposal_budget_now": "Now {limit}.",
+  "ai_proposal_budget_set_confirm": "Set budget",
+  "ai_proposal_budget_set_title": "Set this budget?",
+  "ai_proposal_count_confirm": "Count it",
+  "ai_proposal_count_note": "It isn’t added again: the transaction already here moves the goal.",
+  "ai_proposal_count_title": "Count this towards {goal}?",
+  "ai_proposal_debt_track_confirm": "Track debt",
+  "ai_proposal_debt_track_title": "Track this debt?",
+  "ai_proposal_default_confirm": "Go ahead",
+  "ai_proposal_default_title": "Make this change?",
+  "ai_proposal_goal_already_saved": "{amount} already saved.",
+  "ai_proposal_goal_by": "{amount} by {date}",
+  "ai_proposal_goal_change_confirm": "Save goal",
+  "ai_proposal_goal_change_title": "Change this goal?",
+  "ai_proposal_goal_delete_confirm": "Delete goal",
+  "ai_proposal_goal_delete_note": "Its transactions stay.",
+  "ai_proposal_goal_delete_title": "Delete this goal?",
+  "ai_proposal_goal_follows": "follows {account}",
+  "ai_proposal_goal_owed": "{amount} owed",
+  "ai_proposal_goal_owed_by": "{amount} owed by {date}",
+  "ai_proposal_goal_rate": "{rate} a year",
+  "ai_proposal_goal_repayment": "paying {amount} a month",
+  "ai_proposal_goal_start_confirm": "Start goal",
+  "ai_proposal_goal_start_title": "Start this savings goal?",
+  "ai_proposal_more": "and {count} more",
+  "ai_proposal_move_bank_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Move {count} purchase to their bank’s categories?",
+        "countPlural=other": "Move {count} purchases to their bank’s categories?"
+      }
+    }
+  ],
+  "ai_proposal_move_bank_title_one": "Move this purchase to their bank’s categories?",
+  "ai_proposal_move_confirm": "Move them",
+  "ai_proposal_move_skipped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} other can’t take a spending category, so it stays as it is.",
+        "countPlural=other": "{count} others can’t take a spending category, so they stay as they are."
+      }
+    }
+  ],
+  "ai_proposal_move_title": [
+    {
+      "declarations": ["input count", "input category", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Move {count} purchase to {category}?",
+        "countPlural=other": "Move {count} purchases to {category}?"
+      }
+    }
+  ],
+  "ai_proposal_move_title_one": "Move this purchase to {category}?",
+  "ai_proposal_problem_title": "This can’t be done",
+  "ai_proposal_remove_confirm": "Remove",
+  "ai_proposal_remove_note_bank_all": "They came from your bank, which keeps them. ORORA will leave them out.",
+  "ai_proposal_remove_note_bank_one": "It came from your bank, which keeps it. ORORA will leave it out.",
+  "ai_proposal_remove_note_bank_some": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} of them came from your bank, which keeps it. ORORA will leave it out.",
+        "countPlural=other": "{count} of them came from your bank, which keeps them. ORORA will leave them out."
+      }
+    }
+  ],
+  "ai_proposal_remove_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Remove {count} transaction?",
+        "countPlural=other": "Remove {count} transactions?"
+      }
+    }
+  ],
+  "ai_proposal_remove_title_one": "Remove this transaction?",
+  "ai_proposal_setting_line": "{setting}: {next} (now {now})",
+  "ai_proposal_settings_confirm": "Change",
+  "ai_proposal_settings_title": "Change these settings?",
+  "ai_proposal_settings_title_one": "Change this setting?",
+  "ai_proposal_statement_confirm": "Remove statement",
+  "ai_proposal_statement_note": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The {count} transaction imported from it goes too.",
+        "countPlural=other": "The {count} transactions imported from it go too."
+      }
+    }
+  ],
+  "ai_proposal_statement_note_one": "The transaction imported from it goes too.",
+  "ai_proposal_statement_title": "Remove this statement?",
+  "ai_proposal_towards_goal": "Towards {goal}",
+  "ai_proposal_uncount_confirm": "Stop counting",
+  "ai_proposal_uncount_title": "Stop counting this towards {goal}?",
+  "ai_proposal_uncount_title_unnamed": "Stop counting this towards the goal?",
+  "ai_setting_add_shortcut": "N to add",
+  "ai_setting_default_period": "Pages open on",
+  "ai_setting_not_chosen": "not chosen",
+  "ai_setting_off": "off",
+  "ai_setting_on": "on",
+  "ai_setting_overview_read": "ORORA’s read on the overview",
+  "ai_setting_sort_statements": "Sort statements with AI",
+  "ai_setting_theme": "Theme",
+  "ai_setting_theme_dark": "dark",
+  "ai_setting_theme_light": "light",
+  "ai_setting_theme_system": "the device’s",
+  "ai_toast_budget_changed": "Changed the budget: {budget}",
+  "ai_toast_budget_deleted": "Deleted the budget: {budget}",
+  "ai_toast_budget_set": "Set the budget: {budget}",
+  "ai_toast_counted": "{merchant} ({amount}) now counts towards {goal}.",
+  "ai_toast_debt_saved": "Saved the changes to “{goal}”: {amount} owed.",
+  "ai_toast_debt_tracked": "Now tracking the debt “{goal}”: {amount} owed.",
+  "ai_toast_goal_deleted": "Deleted the goal “{goal}”. Its transactions stay.",
+  "ai_toast_goal_saved": "Saved the changes to “{goal}”: {amount}.",
+  "ai_toast_goal_started": "Started the savings goal “{goal}”: {amount}.",
+  "ai_toast_moved": [
+    {
+      "declarations": ["input count", "input category", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Moved {count} purchase to {category}.",
+        "countPlural=other": "Moved {count} purchases to {category}."
+      }
+    }
+  ],
+  "ai_toast_moved_bank": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Moved {count} purchase to their bank’s categories.",
+        "countPlural=other": "Moved {count} purchases to their bank’s categories."
+      }
+    }
+  ],
+  "ai_toast_moved_skipped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} other couldn’t take a spending category.",
+        "countPlural=other": "{count} others couldn’t take a spending category."
+      }
+    }
+  ],
+  "ai_toast_removed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Removed {count} transaction.",
+        "countPlural=other": "Removed {count} transactions."
+      }
+    }
+  ],
+  "ai_toast_removed_bank_kept": "Your bank keeps its own copy.",
+  "ai_toast_setting_change": "{setting}: {value}",
+  "ai_toast_settings_changed": "Settings changed. {changes}.",
+  "ai_toast_statement_removed": [
+    {
+      "declarations": ["input count", "input file", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Removed {file} and its {count} transaction.",
+        "countPlural=other": "Removed {file} and its {count} transactions."
+      }
+    }
+  ],
+  "ai_toast_transaction_added": "Added {merchant}, {amount} on {date}.",
+  "ai_toast_uncounted": "{merchant} no longer counts towards {goal}.",
+  "ai_toast_uncounted_unnamed": "{merchant} no longer counts towards the goal.",
   "auth_checking_session": "Checking your session",
   "auth_email_label": "Email",
   "auth_error_confirm_required": "Type your password again",

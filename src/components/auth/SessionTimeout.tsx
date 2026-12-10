@@ -1,9 +1,11 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useEffect, useState } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
 import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { keepSessionAlive, logout, signOutInactive } from '~/lib/auth-client'
 import { ACTIVITY_PING_MS, idleState, lastActivity, markActive, sameIdleState, type IdleState } from '~/lib/session-idle'
+import { m } from '~/paraglide/messages.js'
 
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
 // Stamping every mouse move would wake the other tabs for nothing.
@@ -67,19 +69,22 @@ export function SessionTimeout() {
 
   const secondsLeft = state.phase === 'warning' ? state.secondsLeft : 0
   return (
-    <Dialog open={state.phase === 'warning'} onClose={stay} title="Still there?" description="You’ve been away for a while.">
+    <Dialog open={state.phase === 'warning'} onClose={stay} title={m.auth_idle_title()} description={m.auth_idle_description()}>
       <DialogBody>
         <p className="text-md text-foreground-secondary">
-          To keep your money private, ORORA signs you out after 15 minutes without activity. You’ll be signed out in{' '}
-          <span className="font-semibold text-ink tabular-nums">{secondsLeft} s</span>.
+          <ParaglideMessage
+            message={m.auth_idle_body}
+            inputs={{ seconds: secondsLeft }}
+            markup={{ count: ({ children }) => <span className="font-semibold text-ink tabular-nums">{children}</span> }}
+          />
         </p>
       </DialogBody>
       <DialogFooter>
         <button type="button" onClick={() => void logout()} className="btn btn-ghost px-4">
-          Sign out
+          {m.common_sign_out()}
         </button>
         <button type="button" onClick={stay} data-autofocus className="btn btn-primary px-5">
-          Stay signed in
+          {m.auth_idle_stay()}
         </button>
       </DialogFooter>
     </Dialog>

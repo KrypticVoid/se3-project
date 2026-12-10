@@ -6,6 +6,7 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { track } from '~/lib/analytics'
 import { registerFormSchema, type User } from '~/lib/auth'
 import { register, type RegisterStage } from '~/lib/auth-client'
+import { m } from '~/paraglide/messages.js'
 import { NewPasswordField } from './NewPasswordField'
 
 type RegisterProps = {
@@ -17,10 +18,10 @@ type RegisterProps = {
 }
 
 // Stretching the password is slow on purpose, so say what's happening.
-const STAGE_TEXT: Record<RegisterStage, string> = {
-  securing: 'Securing your account…',
-  creating: 'Creating your account…',
-  opening: 'Opening ORORA…',
+const STAGE_TEXT: Record<RegisterStage, () => string> = {
+  securing: m.auth_register_stage_securing,
+  creating: m.auth_register_stage_creating,
+  opening: m.auth_register_stage_opening,
 }
 
 export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProps) {
@@ -52,16 +53,16 @@ export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProp
   // No "is this email free?" check before submitting: it would tell anyone which emails have accounts.
   const taken = errorCode === 'email_taken' && emailError
   const typedEmail = () => (formRef.current?.elements.namedItem('email') as HTMLInputElement | null)?.value.trim()
-  const busyText = stage ? STAGE_TEXT[stage] : 'Creating your account…'
+  const busyText = stage ? STAGE_TEXT[stage]() : m.auth_register_stage_creating()
 
   return (
     <div>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 data-auth-heading tabIndex={-1} className="font-display text-2xl font-normal text-ink outline-none">
-            Create your account
+            {m.auth_register_title()}
           </h2>
-          <p className="mt-1 text-sm text-foreground-secondary">It takes a minute. No bank needed.</p>
+          <p className="mt-1 text-sm text-foreground-secondary">{m.auth_register_subtitle()}</p>
         </div>
         {/* Negative margins keep the header the same height as without the art. */}
         <Illustration name="card" className="-my-6 -mr-3 w-24 shrink-0" />
@@ -70,11 +71,11 @@ export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProp
       <form {...formProps} className="mt-5 flex flex-col gap-4 sm:mt-6 short:mt-4 short:gap-3">
         <FormAlert message={formError} />
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4 short:gap-3">
-          <legend className="sr-only">Your details</legend>
-          <Field id="name" label="Full name" autoComplete="name" required error={errorFor('name')} />
+          <legend className="sr-only">{m.auth_register_legend()}</legend>
+          <Field id="name" label={m.auth_register_name_label()} autoComplete="name" required error={errorFor('name')} />
           <Field
             id="email"
-            label="Email"
+            label={m.auth_email_label()}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -85,22 +86,22 @@ export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProp
             action={
               taken && (
                 <button type="button" onClick={() => onSwitchToLogin(typedEmail())} className="font-medium text-accent-text hover:underline">
-                  Sign in instead
+                  {m.auth_register_signin_instead()}
                 </button>
               )
             }
           />
           <NewPasswordField
             id="password"
-            label="Password"
-            hint="8 or more characters. A short phrase is easiest to remember."
+            label={m.auth_password_label()}
+            hint={m.auth_register_password_hint()}
             error={errorFor('password')}
           />
-          <Field id="confirmPassword" label="Retype password" type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
+          <Field id="confirmPassword" label={m.auth_register_confirm_label()} type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
         </fieldset>
         {/* Not disabled while busy, which would drop focus; the form ignores a second submit. */}
         <button type="submit" aria-disabled={pending} className="btn btn-primary mt-1 w-full px-5 py-3">
-          {pending ? busyText : 'Create account'}
+          {pending ? busyText : m.auth_register_submit()}
         </button>
         <p role="status" className="sr-only">
           {pending ? busyText : ''}
@@ -108,9 +109,9 @@ export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProp
       </form>
 
       <p className="mt-5 text-center text-sm text-foreground-secondary short:mt-4">
-        Already have an account?{' '}
+        {m.auth_register_have_account()}{' '}
         <button type="button" onClick={() => onSwitchToLogin()} className="font-medium text-accent-text hover:underline">
-          Sign in
+          {m.auth_switch_to_signin()}
         </button>
       </p>
     </div>

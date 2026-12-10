@@ -5,6 +5,7 @@ import { monthKey, monthsBetween, todayIso } from '~/lib/dates'
 import { vaultKey } from '~/lib/keyring'
 import { registerSignOutCleanup } from '~/lib/session-reset'
 import { vaultDb, type VaultMeta } from '~/lib/vault-db'
+import { m } from '~/paraglide/messages.js'
 import { editSettings } from './backup'
 import type { SpendingCategory } from './categories'
 import { withLink, withoutGoals, withoutLink } from './goal-links'
@@ -54,9 +55,16 @@ const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 /** Most budgets, goals and own transactions an account can keep. */
 const LIMITS = { budgets: 60, goals: 30, ownTransactions: 20_000 }
 
+const FULL = {
+  budgets: m.error_vault_full_budgets,
+  goals: m.error_vault_full_goals,
+  added: m.error_vault_full_added_transactions,
+  imported: m.error_vault_full_imported_transactions,
+}
+
 export class VaultFullError extends Error {
-  constructor(what: string) {
-    super(`You’ve reached the limit for ${what}. Remove some before adding more.`)
+  constructor(what: keyof typeof FULL) {
+    super(FULL[what]())
     this.name = 'VaultFullError'
   }
 }
@@ -66,7 +74,7 @@ const monthSlot = (month: string) => `month:${month}`
 async function openMonths(userId: string, months: SealedMonth[]): Promise<Transaction[]> {
   const key = vaultKey(userId)
   try {
-    const opened = await Promise.all(months.map((m) => open(key, userId, monthSlot(m.month), m.envelope, z.array(transactionSchema))))
+    const opened = await Promise.all(months.map((sealed) => open(key, userId, monthSlot(sealed.month), sealed.envelope, z.array(transactionSchema))))
     return opened.flat()
   } catch (error) {
     if (error instanceof VaultError) throw new VaultUnreadableError()
@@ -95,7 +103,7 @@ async function runSync(userId: string): Promise<VaultMeta> {
     await apiRequest(`/api/transactions?from=${from}&to=${asOf}`),
   )
 
-  const byMonth = new Map<string, Transaction[]>(monthsBetween(from, asOf).map((m) => [m, []]))
+  const byMonth = new Map<string, Transaction[]>(monthsBetween(from, asOf).map((month) => [month, []]))
   for (const t of transactions) byMonth.get(monthKey(t.date))?.push(t)
 
   const key = vaultKey(userId)
@@ -288,7 +296,7 @@ const openOwn = (userId: string, envelope: Envelope | undefined) => openSetting(
 export function addTransaction(userId: string, transaction: Transaction) {
   return editSettings(userId, ['manual'], ({ manual }) => {
     const next = [...manual.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
-    if (next.length > LIMITS.ownTransactions) throw new VaultFullError('added transactions')
+    if (next.length > LIMITS.ownTransactions) throw new VaultFullError('added')
     return { manual: next }
   })
 }
@@ -314,7 +322,7 @@ export async function removeOwnTransactions(userId: string, ids: string[]): Prom
 export function restoreOwnTransactions(userId: string, removed: RemovedOwn) {
   return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
     const next = withOwnRestored(manual, statements, removed)
-    if (next.manual.length > LIMITS.ownTransactions) throw new VaultFullError('added transactions')
+    if (next.manual.length > LIMITS.ownTransactions) throw new VaultFullError('added')
     return next
   })
 }
@@ -340,7 +348,7 @@ export function importStatement(userId: string, statement: Statement, transactio
   return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
     const rows = transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id }))
     const own = [...manual.filter((t) => t.statementId !== statement.id), ...rows]
-    if (own.length > LIMITS.ownTransactions) throw new VaultFullError('imported transactions')
+    if (own.length > LIMITS.ownTransactions) throw new VaultFullError('imported')
     return { manual: own, statements: [...statements.filter((s) => s.id !== statement.id), statement] }
   })
 }
@@ -392,7 +400,17 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
         .map(csvCell)
         .join(','),
     )
-  const header = 'Date,Merchant,Description,Category,Amount (ZAR),Account,Source'
+  const header = [
+    m.export_csv_column_date(),
+    m.export_csv_column_merchant(),
+    m.export_csv_column_description(),
+    m.export_csv_column_category(),
+    m.export_csv_column_amount(),
+    m.export_csv_column_account(),
+    m.export_csv_column_source(),
+  ]
+    .map(csvCell)
+    .join(',')
   return { csv: [header, ...rows].join('\r\n'), count: rows.length }
 }
 

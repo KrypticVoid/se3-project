@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages.js'
 import { importDataKey } from './crypto/envelope'
 import { importDeviceKey, unwrapKey, wrapKey, type WrappedKey } from './crypto/keys'
 
@@ -6,7 +7,7 @@ let unlocked: { userId: string; raw: Uint8Array<ArrayBuffer>; key: CryptoKey } |
 
 export class VaultLockedError extends Error {
   constructor() {
-    super('Your data is locked. Please sign in again.')
+    super(m.error_vault_locked())
     this.name = 'VaultLockedError'
   }
 }

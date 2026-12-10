@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages.js'
 import { apiErrorSchema, type FieldErrors, type SignOutReason } from './auth'
 import { bankFetch, isMocked } from './mocking'
 
@@ -53,8 +54,8 @@ function combineSignals(a: AbortSignal, b: AbortSignal): { signal: AbortSignal; 
   }
 }
 
-const signedOut = () => new ApiError('You’ve been signed out.', 'signed_out')
-const stopped = () => new ApiError('Stopped.', 'aborted')
+const signedOut = () => new ApiError(m.error_signed_out(), 'signed_out')
+const stopped = () => new ApiError(m.error_stopped(), 'aborted')
 
 /** Rejects with 'aborted' when `init.signal` aborts and 'signed_out' when the session ends. */
 export async function apiRequest(path: string, init?: RequestInit): Promise<unknown> {
@@ -80,7 +81,7 @@ export async function apiRequest(path: string, init?: RequestInit): Promise<unkn
         },
       })
     } catch {
-      throw abortError() ?? new ApiError('We couldn’t reach ORORA. Check your connection and try again.', 'network_error')
+      throw abortError() ?? new ApiError(m.error_network(), 'network_error')
     }
 
     if (response.status === 204) return null
@@ -96,7 +97,7 @@ export async function apiRequest(path: string, init?: RequestInit): Promise<unkn
         if (response.status === 401 && code === 'unauthorized') sessionLostListener?.(reason)
         throw new ApiError(message, code, fields, body, reason)
       }
-      throw new ApiError('Something went wrong. Please try again.', 'unknown_error')
+      throw new ApiError(m.error_generic(), 'unknown_error')
     }
     return body
   } finally {

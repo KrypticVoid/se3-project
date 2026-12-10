@@ -2,6 +2,7 @@ import '@tanstack/react-start/server-only'
 import { chat, type AnyTextAdapter } from '@tanstack/ai'
 import { AI_READ_LIMITS, readOutputSchema, readRequestSchema, tidyRead } from '~/lib/ai/read'
 import { sortOutputSchema, sortRequestSchema, tidySort } from '~/lib/ai/sorting'
+import { m } from '~/paraglide/messages.js'
 import { admit, charge, claudeAdapter, isRefusal, json, modelOptions, todayInSouthAfrica, type Refusal } from './ai.server'
 
 // Same gate as the chat (./ai.server.ts). Nothing is kept or logged but the fact a request failed.
@@ -52,7 +53,7 @@ type Deps = {
 /** A 401 carries why the session ended, so the browser signs out with the right note at once. */
 const refuse = (r: Refusal) =>
   json({ error: { code: r.code, message: r.message, ...(r.reason && { reason: r.reason }) } }, r.status, r.retryAfter)
-const invalid = () => refuse({ status: 400, code: 'validation_error', message: 'That request isn’t one ORORA’s AI can answer.' })
+const invalid = () => refuse({ status: 400, code: 'validation_error', message: m.error_ai_request_invalid() })
 
 /** The gate, a valid body, the daily limit, then one model call; a failure is a bare 502. */
 async function answer<I, O>(
@@ -88,7 +89,7 @@ async function answer<I, O>(
     return json(await task.run(adapter, parsed.data, abortController), 200)
   } catch (error) {
     console.error(`[ai] ${task.name} failed:`, error instanceof Error ? error.message.slice(0, 200) : 'unknown error')
-    return refuse({ status: 502, code: 'model_failed', message: 'ORORA’s AI couldn’t answer just now. Try again in a moment.' })
+    return refuse({ status: 502, code: 'model_failed', message: m.error_ai_failed() })
   }
 }
 

@@ -18,6 +18,7 @@ import {
 } from '~/lib/auth'
 import { newDataKey, newRecoveryCode, newSalt, passwordKeys, PBKDF2_ITERATIONS, recoveryKeys, wrapKey } from '~/lib/crypto/keys'
 import { DEMO_CREDENTIALS } from '~/lib/demo'
+import { m } from '~/paraglide/messages.js'
 import {
   burn,
   clearedCookie,
@@ -59,12 +60,12 @@ const fail = (status: number, code: string, message: string, fields?: FieldError
 /** No session. When it ended recently, the reason says why, so the device can tell the person. */
 const unauthorized = (reason: SignOutReason | null = null) =>
   json({ error: { code: 'unauthorized', message: endedMessage(reason), ...(reason && { reason }) } }, 401)
-const demoLocked = () => fail(403, 'demo_locked', 'The demo account can’t be changed. Create your own account to try this.')
+const demoLocked = () => fail(403, 'demo_locked', m.error_demo_locked())
 
 function tooMany(seconds: number) {
   const minutes = Math.max(1, Math.ceil(seconds / 60))
   return json(
-    { error: { code: 'rate_limited', message: `Too many attempts. Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` } },
+    { error: { code: 'rate_limited', message: m.error_rate_limited_attempts({ minutes }) } },
     429,
     { retryAfter: seconds },
   )
@@ -72,19 +73,19 @@ function tooMany(seconds: number) {
 
 /** The parsed body, or the response to send instead. */
 async function read<T>(request: Request, schema: z.ZodType<T>): Promise<{ data: T } | { response: Response }> {
-  if (!saysJson(request)) return { response: fail(415, 'unsupported_type', 'That request wasn’t valid.') }
+  if (!saysJson(request)) return { response: fail(415, 'unsupported_type', m.error_request_invalid()) }
   const text = await readBody(request, MAX_BODY_BYTES)
-  if (text === null) return { response: fail(413, 'too_large', 'That request is too large.') }
+  if (text === null) return { response: fail(413, 'too_large', m.error_request_too_large()) }
   let body: unknown
   try {
     body = JSON.parse(text)
   } catch {
-    return { response: fail(400, 'validation_error', 'That request wasn’t valid.') }
+    return { response: fail(400, 'validation_error', m.error_request_invalid()) }
   }
   const parsed = schema.safeParse(body)
   if (!parsed.success) {
     return {
-      response: fail(400, 'validation_error', 'Check the highlighted fields.', z.flattenError(parsed.error).fieldErrors as FieldErrors),
+      response: fail(400, 'validation_error', m.error_check_fields(), z.flattenError(parsed.error).fieldErrors as FieldErrors),
     }
   }
   return { data: parsed.data }
@@ -220,9 +221,9 @@ async function signedIn(ctx: Context, user: UserRecord, status: number, extra: R
   })
 }
 
-const invalidCredentials = () => fail(401, 'invalid_credentials', 'That email and password don’t match our records.')
+const invalidCredentials = () => fail(401, 'invalid_credentials', m.error_invalid_credentials())
 const wrongCode = () =>
-  fail(400, 'wrong_code', 'That recovery code doesn’t match this email.', { code: ['That recovery code doesn’t match this email'] })
+  fail(400, 'wrong_code', m.error_recovery_code_wrong(), { code: [m.error_recovery_code_wrong_field()] })
 
 /** Sign-in and recovery attempts from one address, right or wrong. */
 const attempt = (ctx: Context) => limiter.take(`try|${ctx.ip}`, RULES.addressAttempts)
@@ -259,7 +260,7 @@ const routes: Record<string, (ctx: Context) => Promise<Response>> = {
       startedAt: null,
     }
     if (!(await ctx.s.insertUser(user))) {
-      return fail(409, 'email_taken', 'An account with this email already exists.', { email: ['An account with this email already exists'] })
+      return fail(409, 'email_taken', m.error_email_taken(), { email: [m.error_email_taken_field()] })
     }
     return signedIn(ctx, user, 201)
   },
@@ -358,7 +359,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     if ('response' in input) return input.response
     const changes = { name: input.data.name.trim(), email: normalizeEmail(input.data.email) }
     if (!(await ctx.s.updateUser(user.id, changes))) {
-      return fail(409, 'email_taken', 'Another account already uses this email.', { email: ['Another account already uses this email'] })
+      return fail(409, 'email_taken', m.error_email_in_use(), { email: [m.error_email_in_use_field()] })
     }
     return json({ user: publicUser({ ...user, ...changes }) })
   },
@@ -368,7 +369,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     const input = await read(ctx.request, deleteRequestSchema)
     if ('response' in input) return input.response
     const refused = await prove(ctx, user, input.data.authKey, user.authHash, () =>
-      fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
+      fail(400, 'wrong_password', m.error_password_wrong(), { password: [m.error_password_wrong_field()] }),
     )
     if (refused) return refused
     const ended = await ctx.s.deleteUser(user.id)
@@ -386,7 +387,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     if ('response' in input) return input.response
     const d = input.data
     const refused = await prove(ctx, user, d.currentAuthKey, user.authHash, () =>
-      fail(400, 'wrong_password', 'That isn’t your current password.', { currentPassword: ['That isn’t your current password'] }),
+      fail(400, 'wrong_password', m.error_current_password_wrong(), { currentPassword: [m.error_current_password_wrong_field()] }),
     )
     if (refused) return refused
     await ctx.s.updateUser(user.id, { authHash: await hashKey(d.authKey), kdfSalt: d.kdf.salt, kdfIterations: d.kdf.iterations, passwordKey: d.passwordKey })
@@ -402,7 +403,7 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
     if ('response' in input) return input.response
     const d = input.data
     const refused = await prove(ctx, user, d.authKey, user.authHash, () =>
-      fail(400, 'wrong_password', 'That password isn’t right.', { password: ['That password isn’t right'] }),
+      fail(400, 'wrong_password', m.error_password_wrong(), { password: [m.error_password_wrong_field()] }),
     )
     if (refused) return refused
     // A new code is shown once; until the person confirms they kept it, it counts as unsaved.
@@ -421,14 +422,14 @@ const sessionRoutes: Record<string, (ctx: Context, active: ActiveSession) => Pro
       // A code replaced on another device isn't a guess, so it isn't counted as a failure.
       const { ok } = await verifyKey(input.data.recoveryAuthKey, user.recoveryHash)
       if (!ok) {
-        return fail(409, 'recovery_replaced', 'A newer recovery code was made since this one was shown. Make a fresh one to carry on.')
+        return fail(409, 'recovery_replaced', m.error_recovery_replaced())
       }
       const changes = { recoverySavedAt: user.recoverySavedAt ?? now }
       await ctx.s.updateUser(user.id, changes)
       return json({ user: publicUser({ ...user, ...changes }) })
     }
     if (user.recoverySavedAt === null) {
-      return fail(409, 'recovery_unsaved', 'Save your recovery code first: it’s the only way back in if you forget your password.')
+      return fail(409, 'recovery_unsaved', m.error_recovery_unsaved())
     }
     const changes = { startedAt: user.startedAt ?? now }
     await ctx.s.updateUser(user.id, changes)
@@ -462,12 +463,12 @@ export async function handleAuth(request: Request, path: string): Promise<Respon
     const open = routes[key]
     if (open) return await open(ctx)
     const guarded = sessionRoutes[key]
-    if (!guarded) return fail(404, 'not_found', 'Not found.')
+    if (!guarded) return fail(404, 'not_found', m.error_not_found())
     const active = await currentSession(ctx.s, request, Date.now(), { extend: !watching })
     if (!active) return unauthorized(endedReason(tokenHashOf(request)))
     return await guarded(ctx, active)
   } catch (error) {
     console.error('[auth]', key, error)
-    return fail(500, 'server_error', 'Something went wrong on our side. Please try again.')
+    return fail(500, 'server_error', m.error_server())
   }
 }

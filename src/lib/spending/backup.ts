@@ -3,6 +3,7 @@ import { AI_DEFAULTS } from '~/lib/ai/mode'
 import { ApiError, apiRequest } from '~/lib/api'
 import { registerSignOutCleanup } from '~/lib/session-reset'
 import { vaultDb, type StoredSetting } from '~/lib/vault-db'
+import { m } from '~/paraglide/messages.js'
 import { mergeSetting, type SettingValues } from './merge'
 import {
   accountPreferencesSchema,
@@ -54,7 +55,7 @@ const deviceOnly = new Set<string>()
 
 export class BackupConflictError extends Error {
   constructor() {
-    super('This was being changed on another device at the same moment. Please try again.')
+    super(m.error_backup_changed_meanwhile())
     this.name = 'BackupConflictError'
   }
 }

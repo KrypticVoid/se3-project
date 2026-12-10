@@ -1,4 +1,5 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
+import { m } from '~/paraglide/messages.js'
 
 // A full vault (25 sealed months + settings) is well under this.
 const MAX_BODY_BYTES = 8 * 1024 * 1024
@@ -33,7 +34,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   if (!keepAwakeStarted) {
     keepAwakeStarted = true
     void import('./server/keep-awake.server')
-      .then((m) => m.keepAwake())
+      .then((server) => server.keepAwake())
       .catch((error: unknown) => console.warn('[keep-awake] couldn’t start:', error))
   }
 
@@ -61,7 +62,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ re
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   // Vite's dev server injects inline scripts, so the CSP is production-only.
   if (!import.meta.env.DEV && handlerType === 'router') {
-    analyticsOrigin ??= import('./server/analytics.server').then((m) => m.analyticsSetup()?.host ?? null).catch(() => null)
+    analyticsOrigin ??= import('./server/analytics.server').then((server) => server.analyticsSetup()?.host ?? null).catch(() => null)
     headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, await analyticsOrigin))
   }
   return { ...result, response }
@@ -96,9 +97,7 @@ const serverFnErrors = createMiddleware({ type: 'function' }).server(async ({ ne
     if (error instanceof PublicError) throw error
     const validation = (error as { name?: string } | null)?.name === 'ZodError' || Array.isArray((error as { issues?: unknown })?.issues)
     console.error('[server-fn]', error)
-    throw new PublicError(
-      validation ? 'That request wasn’t valid. Please refresh and try again.' : 'Something went wrong on our side. Please try again.',
-    )
+    throw new PublicError(validation ? m.error_request_invalid_refresh() : m.error_server())
   }
 })
 

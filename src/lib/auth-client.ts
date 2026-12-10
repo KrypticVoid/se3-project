@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { m } from '~/paraglide/messages.js'
 import { abortSessionRequests, ApiError, apiRequest, onSessionLost } from './api'
 import {
   apiErrorSchema,
@@ -333,7 +334,7 @@ export async function login(input: LoginInput): Promise<User> {
     raw = await unwrapKey(passwordKey, keys.wrapKey, 'password')
   } catch {
     await apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
-    throw new Error('Your account’s key couldn’t be unlocked. Please try again, or use your recovery code.')
+    throw new Error(m.error_key_unlock_failed())
   }
   // An unconfirmed code isn't replaced: it may be written down, so the welcome asks for it instead.
   return beginSession(user, raw, deviceKey)
@@ -406,15 +407,13 @@ export async function recoverAccount(input: RecoverInput): Promise<User> {
   try {
     recovery = await recoveryKeys(input.code)
   } catch {
-    throw new ApiError('Check the highlighted fields.', 'validation_error', {
-      code: ['That isn’t a recovery code. It looks like XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'],
-    })
+    throw new ApiError(m.error_check_fields(), 'validation_error', { code: [m.error_recovery_code_format()] })
   }
   const { recoveryKey } = recoveryStartResponseSchema.parse(
     await post('/api/auth/recovery/start', { email: input.email, recoveryAuthKey: recovery.authKey }),
   )
   const raw = await unwrapKey(recoveryKey, recovery.wrapKey, 'recovery').catch(() => {
-    throw new Error('That recovery code couldn’t unlock your data.')
+    throw new Error(m.error_recovery_code_unlock_failed())
   })
   const kdf = freshKdf()
   const keys = await passwordKeys(input.newPassword, kdf)
@@ -440,7 +439,7 @@ export async function recoverAccount(input: RecoverInput): Promise<User> {
 
 function signedInUser(): User {
   const user = currentUser()
-  if (!user) throw new ApiError('Your session has expired. Please sign in again.', 'unauthorized')
+  if (!user) throw new ApiError(m.error_session_expired(), 'unauthorized')
   return user
 }
 

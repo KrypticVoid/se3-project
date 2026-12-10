@@ -8,6 +8,7 @@ import { formatMoney, formatMoneyWhole } from '~/lib/money'
 import { goalSeries } from '~/lib/spending/goal-series'
 import type { GoalRow } from '~/lib/spending/insights'
 import { goalAmounts, goalWords } from '~/lib/spending/plan-words'
+import { m } from '~/paraglide/messages.js'
 import { DetailHead } from './DetailHead'
 import { DetailHero } from './DetailHero'
 import { DetailLead } from './DetailLead'
@@ -18,16 +19,38 @@ import { PlanChip } from './PlanChip'
 
 /** "Saving up, by May 2027", "Paying off, no date set", "Saving up, done". */
 function goalSub(row: GoalRow) {
-  const kind = row.goal.kind === 'save' ? 'Saving up' : 'Paying off'
-  if (row.remaining <= 0) return `${kind}, done`
-  return row.goal.dueDate ? `${kind}, by ${formatMonthYearShort(monthKey(row.goal.dueDate))}` : `${kind}, no date set`
+  const saving = row.goal.kind === 'save'
+  if (row.remaining <= 0) return saving ? m.plan_goal_sub_save_done() : m.plan_goal_sub_debt_done()
+  if (!row.goal.dueDate) return saving ? m.plan_goal_sub_save_no_date() : m.plan_goal_sub_debt_no_date()
+  const date = formatMonthYearShort(monthKey(row.goal.dueDate))
+  return saving ? m.plan_goal_sub_save_by({ date }) : m.plan_goal_sub_debt_by({ date })
 }
 
 /** "R 2 500 in this month", "R 2 000 paid this month", "Last moved on 03 Nov". */
 function goalFact(row: GoalRow) {
   const saving = row.goal.kind === 'save'
-  if (row.thisMonth > 0) return `${formatMoneyWhole(row.thisMonth)} ${saving ? 'in' : 'paid'} this month`
-  return row.lastActivity ? `Last moved on ${formatDay(row.lastActivity)}` : null
+  if (row.thisMonth > 0) {
+    const amount = formatMoneyWhole(row.thisMonth)
+    return saving ? m.plan_goal_fact_in({ amount }) : m.plan_goal_fact_paid({ amount })
+  }
+  return row.lastActivity ? m.plan_goal_fact_last_moved({ date: formatDay(row.lastActivity) }) : null
+}
+
+/** "Holiday fund: saved so far, and at your recent pace, against an even pace to R 30 000 by May 2027". */
+function chartLabel(row: GoalRow, paced: boolean, evenBy: string | null, amount: string) {
+  const name = row.goal.name
+  if (row.goal.kind === 'save') {
+    if (evenBy) {
+      const inputs = { name, amount, date: evenBy }
+      return paced ? m.plan_goal_chart_label_save_pace_even(inputs) : m.plan_goal_chart_label_save_even(inputs)
+    }
+    return paced ? m.plan_goal_chart_label_save_pace({ name, amount }) : m.plan_goal_chart_label_save({ name, amount })
+  }
+  if (evenBy) {
+    const inputs = { name, amount, date: evenBy }
+    return paced ? m.plan_goal_chart_label_debt_pace_even(inputs) : m.plan_goal_chart_label_debt_even(inputs)
+  }
+  return paced ? m.plan_goal_chart_label_debt_pace({ name, amount }) : m.plan_goal_chart_label_debt({ name, amount })
 }
 
 /** What's still to go (or owed), and its climb so far against an even pace to the due date, as budgets show spending. */
@@ -56,28 +79,31 @@ export function GoalDetail({
 
   // Both kinds climb: savings put by, or the part of a debt paid off, towards the whole of it.
   const series = goalSeries(row, asOf)
-  const lineName = saving ? 'Saved' : 'Paid off'
+  const lineName = saving ? m.plan_goal_chart_saved() : m.plan_goal_chart_paid_off()
   const dueMonth = row.goal.dueDate ? formatMonthYearShort(monthKey(row.goal.dueDate)) : null
-  const evenName = dueMonth ? `Even pace to ${dueMonth}` : 'Even pace'
+  const evenName = dueMonth ? m.plan_chart_even_pace_to({ date: dueMonth }) : m.plan_chart_even_pace()
   const whole = formatMoneyWhole(series.target)
-  const label = [
-    `${row.goal.name}: ${saving ? 'saved' : 'paid off'} so far`,
-    series.projection ? 'and at your recent pace' : null,
-    series.even && dueMonth ? `against an even pace to ${whole} by ${dueMonth}` : `towards ${whole}`,
-  ]
-    .filter(Boolean)
-    .join(', ')
+  const label = chartLabel(row, Boolean(series.projection), series.even && dueMonth ? dueMonth : null, whole)
   const legend: LegendItem[] = [
     { key: 'line', text: lineName, slot: 0 },
-    ...(series.projection ? [{ key: 'projection', text: 'At this pace', slot: 0 as const, dashed: true }] : []),
+    ...(series.projection ? [{ key: 'projection', text: m.plan_chart_at_this_pace(), slot: 0 as const, dashed: true }] : []),
     ...(series.even ? [{ key: 'even', text: evenName, previous: true }] : []),
   ]
   const cell = (value: number | null | undefined) => (value === null || value === undefined ? '–' : formatMoneyWhole(value))
   const columns: PaceColumn[] = [
-    { key: 'step', header: saving ? 'Added' : 'Paid', cell: (i: number) => (series.values[i] === null ? '–' : formatMoney(series.added[i] ?? 0)) },
-    { key: 'so-far', header: `${lineName} so far`, cell: (i: number) => cell(series.values[i]), strong: true },
+    {
+      key: 'step',
+      header: saving ? m.plan_goal_table_added() : m.plan_goal_table_paid(),
+      cell: (i: number) => (series.values[i] === null ? '–' : formatMoney(series.added[i] ?? 0)),
+    },
+    {
+      key: 'so-far',
+      header: saving ? m.plan_goal_table_saved_so_far() : m.plan_goal_table_paid_off_so_far(),
+      cell: (i: number) => cell(series.values[i]),
+      strong: true,
+    },
     ...(series.projection
-      ? [{ key: 'projection', header: 'At this pace', cell: (i: number) => cell(series.values[i] === null ? series.projection?.[i] : null) }]
+      ? [{ key: 'projection', header: m.plan_chart_at_this_pace(), cell: (i: number) => cell(series.values[i] === null ? series.projection?.[i] : null) }]
       : []),
     ...(series.even ? [{ key: 'even', header: evenName, cell: (i: number) => cell(series.even?.[i]) }] : []),
   ].map((column, k, all) => ({ ...column, edge: k === all.length - 1 }))
@@ -91,11 +117,11 @@ export function GoalDetail({
         title={row.goal.name}
         sub={goalSub(row)}
         onEdit={onEdit}
-        editLabel={`the ${row.goal.name} goal`}
+        editLabel={m.plan_goal_edit}
       />
       <DetailHero>{words.hero}</DetailHero>
       <DetailLead>
-        <span className="num">{goalAmounts(row)}. </span>
+        <span className="num">{goalAmounts(row)} </span>
         {words.line}
       </DetailLead>
 
@@ -112,10 +138,10 @@ export function GoalDetail({
           steps: series.added,
           counts: series.counts,
           noun: saving ? 'deposit' : 'payment',
-          projection: series.projection ? { values: series.projection, name: 'At this pace' } : null,
+          projection: series.projection ? { values: series.projection, name: m.plan_chart_at_this_pace() } : null,
         }}
         comparison={series.even ? { name: evenName, values: series.even, start: series.start } : null}
-        target={{ value: series.target, label: `${saving ? 'Goal' : 'Whole debt'} ${whole}` }}
+        target={{ value: series.target, label: saving ? m.plan_goal_chart_target_save({ amount: whole }) : m.plan_goal_chart_target_debt({ amount: whole }) }}
         // Month labels carry their year ("Mar ’27"), so they need a little more room.
         labelSpacing={series.granularity === 'month' ? 56 : undefined}
         label={label}
@@ -129,14 +155,14 @@ export function GoalDetail({
         {!done && (
           <button type="button" onClick={onMove} className="btn btn-secondary px-4 text-sm max-lg:flex-1">
             <Icon name="plus" className="size-4" />
-            {saving ? 'Add money' : 'Record a payment'}
+            {saving ? m.plan_goal_add_money() : m.plan_goal_record_payment()}
           </button>
         )}
         {fact && <p className="text-sm text-foreground-muted">{fact}</p>}
         {enabled && (
-          <button type="button" onClick={() => ask(`How is my ${row.goal.name} goal going?`, 'insight')} className={`${FOOT_LINK} lg:ml-auto`}>
+          <button type="button" onClick={() => ask(m.plan_goal_ask({ name: row.goal.name }), 'insight')} className={`${FOOT_LINK} lg:ml-auto`}>
             <Icon name="sparkle" className="size-4" />
-            Ask about this
+            {m.plan_ask_about_this()}
           </button>
         )}
       </div>

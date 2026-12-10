@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { getRouteApi, Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { EmptyState } from '~/components/ui/EmptyState'
@@ -12,6 +13,7 @@ import { useSpending } from '~/hooks/useSpending'
 import { budgetName } from '~/lib/spending/insights'
 import { firstOf, goalSentence, planSentence } from '~/lib/spending/plan-words'
 import type { Budget, Goal } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import { BudgetDetail } from './BudgetDetail'
 import { BudgetDialog } from './BudgetDialog'
 import { GoalDetail } from './GoalDetail'
@@ -82,9 +84,9 @@ export function PlanPage() {
     await changeBudgets({ op: 'upsert', items })
     const added = items.map((b) => b.id)
     notify({
-      message: added.length === 1 ? 'Added 1 budget from your averages' : `Added ${added.length} budgets from your averages`,
+      message: m.plan_toast_suggested_added({ count: added.length }),
       // Undo removes just these, keeping any other edits made meanwhile.
-      action: { label: 'Undo', onClick: () => void safely(() => changeBudgets({ op: 'remove', ids: added })) },
+      action: { label: m.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'remove', ids: added })) },
     })
   }
 
@@ -102,8 +104,8 @@ export function PlanPage() {
   async function deleteBudget(budget: Budget) {
     await changeBudgets({ op: 'remove', ids: [budget.id] })
     notify({
-      message: `Deleted the ${budgetName(budget)} budget`,
-      action: { label: 'Undo', onClick: () => void safely(() => changeBudgets({ op: 'upsert', items: [budget] })) },
+      message: m.plan_toast_budget_deleted({ name: budgetName(budget) }),
+      action: { label: m.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'upsert', items: [budget] })) },
     })
   }
 
@@ -112,8 +114,8 @@ export function PlanPage() {
     const links = d.goalLinks
     await changeGoals({ op: 'remove', ids: [goal.id] })
     notify({
-      message: `Deleted the ${goal.name} goal`,
-      action: { label: 'Undo', onClick: () => void safely(() => restoreGoal(goal, links)) },
+      message: m.plan_toast_goal_deleted({ name: goal.name }),
+      action: { label: m.common_undo(), onClick: () => void safely(() => restoreGoal(goal, links)) },
     })
   }
 
@@ -124,45 +126,48 @@ export function PlanPage() {
     view === 'budgets' ? (
       <EmptyState
         illustration="jar"
-        title="No budgets yet"
+        title={m.plan_budgets_empty_title()}
         action={
           suggestions.length > 0 ? (
             <button type="button" onClick={() => setSuggesting(true)} className="btn btn-primary px-4 text-sm">
               <Icon name="sparkle" className="size-4" />
-              Budget from my averages
+              {m.plan_budgets_suggest_start()}
             </button>
           ) : (
             <button type="button" onClick={() => setBudgetEditor({})} className="btn btn-primary px-4 text-sm">
               <Icon name="plus" className="size-4" />
-              New budget
+              {m.plan_budget_new()}
             </button>
           )
         }
       >
         {suggestions.length > 0 ? (
-          <>
-            Start from what you usually spend, or{' '}
-            <button type="button" onClick={() => setBudgetEditor({})} className="inline-action text-accent-text underline-offset-2 hover:underline">
-              set one yourself
-            </button>
-            .
-          </>
+          <ParaglideMessage
+            message={m.plan_budgets_empty_body_suggest}
+            markup={{
+              action: ({ children }) => (
+                <button type="button" onClick={() => setBudgetEditor({})} className="inline-action text-accent-text underline-offset-2 hover:underline">
+                  {children}
+                </button>
+              ),
+            }}
+          />
         ) : (
-          'A monthly limit for a category, or one for something specific, like a trip.'
+          m.plan_budgets_empty_body()
         )}
       </EmptyState>
     ) : (
       <EmptyState
         illustration="goal"
-        title="No goals yet"
+        title={m.plan_goals_empty_title()}
         action={
           <button type="button" onClick={() => setGoalEditor({})} className="btn btn-secondary px-4 text-sm">
             <Icon name="plus" className="size-4" />
-            New goal
+            {m.plan_goal_new()}
           </button>
         }
       >
-        Money you add moves it along: savings fill it up, payments bring a debt down.
+        {m.plan_goals_empty_body()}
       </EmptyState>
     )
 
@@ -212,7 +217,7 @@ export function PlanPage() {
               className="-ml-2 mb-3 inline-flex min-h-11 shrink-0 items-center gap-1 self-start rounded-control px-2 text-sm text-foreground-secondary hover:text-ink"
             >
               <Icon name="chevron-left" className="size-4" />
-              {view === 'budgets' ? 'All budgets' : 'All goals'}
+              {view === 'budgets' ? m.plan_back_budgets() : m.plan_back_goals()}
             </Link>
             {/* The way back stays put; the budget or goal scrolls under it. */}
             <div className="scroll-area min-h-0 flex-1 pb-6">{detail(true)}</div>
@@ -223,21 +228,21 @@ export function PlanPage() {
               <TabList
                 idPrefix="plan"
                 panelId="plan-panel"
-                label="Budgets or goals"
+                label={m.plan_tabs_label()}
                 variant="segmented"
                 className={wide ? 'w-56' : 'w-full'}
                 value={view}
                 onChange={showView}
                 tabs={[
-                  { id: 'budgets', label: 'Budgets' },
-                  { id: 'goals', label: 'Goals' },
+                  { id: 'budgets', label: m.plan_tab_budgets() },
+                  { id: 'goals', label: m.plan_tab_goals() },
                 ]}
               />
               {/* An empty list's own invitation is the one call to act. */}
               {wide && !empty && (
                 <button type="button" onClick={newThing} className={`${QUIET_BUTTON} -mr-2`}>
                   <Icon name="plus" className="size-4" />
-                  {view === 'budgets' ? 'New budget' : 'New goal'}
+                  {view === 'budgets' ? m.plan_budget_new() : m.plan_goal_new()}
                 </button>
               )}
             </div>
@@ -260,7 +265,7 @@ export function PlanPage() {
                     groups={view === 'budgets' ? budgets : goals}
                     selectedId={view === 'budgets' ? shownBudget?.id : shownGoal?.goal.id}
                     compact={!wide}
-                    label={view === 'budgets' ? 'Budgets' : 'Goals'}
+                    label={view === 'budgets' ? m.plan_list_budgets_label() : m.plan_list_goals_label()}
                     onOpen={() => {
                       if (!wide) openedFrom.current = historyIndex()
                     }}
@@ -273,13 +278,13 @@ export function PlanPage() {
                   {!wide && (
                     <button type="button" onClick={newThing} className={`${QUIET_BUTTON} -ml-2`}>
                       <Icon name="plus" className="size-4" />
-                      {view === 'budgets' ? 'New budget' : 'New goal'}
+                      {view === 'budgets' ? m.plan_budget_new() : m.plan_goal_new()}
                     </button>
                   )}
                   {view === 'budgets' && suggestions.length > 0 && (
                     <button type="button" onClick={() => setSuggesting(true)} className={`${QUIET_BUTTON} ${wide ? '-ml-2' : ''}`}>
                       <Icon name="sparkle" className="size-4" />
-                      Suggest from my averages
+                      {m.plan_budgets_suggest_more()}
                     </button>
                   )}
                 </div>
@@ -291,7 +296,7 @@ export function PlanPage() {
         {wide && (
           <section
             aria-labelledby={empty ? undefined : 'plan-detail-title'}
-            aria-label={empty ? (view === 'budgets' ? 'No budgets yet' : 'No goals yet') : undefined}
+            aria-label={empty ? (view === 'budgets' ? m.plan_budgets_empty_title() : m.plan_goals_empty_title()) : undefined}
             className="glass flex min-h-0 min-w-0 flex-col px-7 py-6 lg:short:px-6 lg:short:py-4"
           >
             {empty ? <div className="m-auto">{emptyState}</div> : detail(false)}

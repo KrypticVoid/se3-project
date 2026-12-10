@@ -2,7 +2,7 @@ import { Icon } from '~/components/ui/Icon'
 import { useScreen } from '~/hooks/useScreen'
 import { useSpending } from '~/hooks/useSpending'
 import { lastRead } from '~/lib/ai/client'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { EMPTY_SUGGESTIONS, suggestionsFor } from './suggestions'
 
 export function Welcome({ available, onPick }: { available: boolean | null; onPick: (question: string) => void }) {
@@ -17,23 +17,23 @@ export function Welcome({ available, onPick }: { available: boolean | null; onPi
         <Icon name="sparkle" className="size-5" />
       </span>
       <h2 className="mt-4 font-display text-[1.625rem] leading-tight font-normal text-ink chat-compact:mt-0 chat-compact:text-[1.5rem]">
-        {m.ai_welcome_title()}
+        {messages.ai_welcome_title()}
       </h2>
       {available === false ? (
         <p className="mt-2 max-w-md text-md text-foreground-secondary">
-          {m.ai_welcome_unavailable()}
+          {messages.ai_welcome_unavailable()}
         </p>
       ) : (
         <>
           <p className="mt-2 max-w-lg text-md leading-relaxed text-foreground-secondary chat-compact:hidden">
-            {empty ? m.ai_welcome_intro_empty() : m.ai_welcome_intro()}
+            {empty ? messages.ai_welcome_intro_empty() : messages.ai_welcome_intro()}
           </p>
           <p className="mt-1.5 hidden text-md text-foreground-secondary chat-compact:block">
-            {empty ? m.ai_welcome_compact_empty() : screen ? m.ai_welcome_compact_page() : m.ai_welcome_compact()}
+            {empty ? messages.ai_welcome_compact_empty() : screen ? messages.ai_welcome_compact_page() : messages.ai_welcome_compact()}
           </p>
           {suggestions.length > 0 && (
             <>
-              <h3 className="pane-title mt-7 chat-compact:mt-5">{m.ai_welcome_suggested_title()}</h3>
+              <h3 className="pane-title mt-7 chat-compact:mt-5">{messages.ai_welcome_suggested_title()}</h3>
               <ul className="mt-1.5 flex flex-col">
                 {suggestions.map((s, i) => (
                   <li key={s} className={i >= 3 ? 'chat-compact:hidden' : undefined}>
@@ -52,7 +52,7 @@ export function Welcome({ available, onPick }: { available: boolean | null; onPi
           )}
           {!empty && (
             <p className="mt-6 max-w-lg text-sm text-foreground-muted chat-compact:hidden">
-              {m.ai_welcome_can_do()}
+              {messages.ai_welcome_can_do()}
             </p>
           )}
         </>

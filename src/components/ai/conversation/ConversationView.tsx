@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type ComponentProps, type Fo
 import { Icon } from '~/components/ui/Icon'
 import type { AskChat } from '~/hooks/useAskChat'
 import { formatCount } from '~/lib/money'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { Approval } from './Approval'
 import { Disclaimer } from './Disclaimer'
 import { problemText } from './problem-text'
@@ -141,7 +141,7 @@ export function ConversationView({
                 ) : null,
               )}
               {waiting && (
-                <li className="flex items-center gap-1.5 text-sm text-foreground-muted" aria-label={m.ai_chat_thinking()}>
+                <li className="flex items-center gap-1.5 text-sm text-foreground-muted" aria-label={messages.ai_chat_thinking()}>
                   <span className="size-1.5 animate-pulse rounded-full bg-current" />
                   <span className="size-1.5 animate-pulse rounded-full bg-current [animation-delay:150ms]" />
                   <span className="size-1.5 animate-pulse rounded-full bg-current [animation-delay:300ms]" />
@@ -151,7 +151,7 @@ export function ConversationView({
                 <li role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-warning-soft px-3.5 py-2.5 text-sm text-warning-text">
                   <span className="mr-auto">{problemText(chat.error)}</span>
                   <button type="button" onClick={() => void chat.reload()} className="font-semibold underline underline-offset-2">
-                    {m.common_try_again()}
+                    {messages.common_try_again()}
                   </button>
                 </li>
               )}
@@ -164,7 +164,7 @@ export function ConversationView({
       <form onSubmit={onSubmit} className={`shrink-0 ${compact ? 'px-3 pt-2 pb-3' : 'px-5 pt-2 pb-4 sm:px-7 lg:px-10 lg:pb-5'}`}>
         <div className={column}>
           <label htmlFor={inputId} className="sr-only">
-            {m.ai_chat_input_label()}
+            {messages.ai_chat_input_label()}
           </label>
           <div className="glass flex items-end gap-2 rounded-[1.5rem] p-1.5 pl-4 shadow-[var(--shadow-card)] transition-colors focus-within:border-accent/50">
             <textarea
@@ -177,11 +177,11 @@ export function ConversationView({
               disabled={available === false}
               onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={empty ? (compact ? m.ai_chat_placeholder_page() : m.ai_chat_placeholder()) : m.ai_chat_placeholder_follow_up()}
+              placeholder={empty ? (compact ? messages.ai_chat_placeholder_page() : messages.ai_chat_placeholder()) : messages.ai_chat_placeholder_follow_up()}
               className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2 text-md text-ink outline-none [field-sizing:content] placeholder:text-foreground-muted disabled:cursor-not-allowed"
             />
             {busy ? (
-              <button type="button" onClick={() => chat.stop()} className="btn btn-secondary size-10 shrink-0 rounded-full p-0" aria-label={m.ai_chat_stop()}>
+              <button type="button" onClick={() => chat.stop()} className="btn btn-secondary size-10 shrink-0 rounded-full p-0" aria-label={messages.ai_chat_stop()}>
                 <Icon name="stop" className="size-4" />
               </button>
             ) : (
@@ -189,7 +189,7 @@ export function ConversationView({
                 type="submit"
                 disabled={!draft.trim() || available === false}
                 className="btn btn-primary size-10 shrink-0 rounded-full p-0"
-                aria-label={m.ai_chat_send()}
+                aria-label={messages.ai_chat_send()}
               >
                 <Icon name="arrow-up" className="size-5" />
               </button>
@@ -200,8 +200,8 @@ export function ConversationView({
             {nearLimit ? (
               <p id={lengthId} className="mr-auto min-w-0 text-xs leading-snug text-foreground-secondary">
                 {charactersLeft > 0
-                  ? m.ai_chat_characters_left({ count: charactersLeft, shown: formatCount(charactersLeft) })
-                  : m.ai_chat_characters_max({ max: formatCount(QUESTION_MAX) })}
+                  ? messages.ai_chat_characters_left({ count: charactersLeft, shown: formatCount(charactersLeft) })
+                  : messages.ai_chat_characters_max({ max: formatCount(QUESTION_MAX) })}
               </p>
             ) : (
               <Disclaimer />
@@ -216,7 +216,7 @@ export function ConversationView({
                 }}
                 className="inline-action ml-auto shrink-0 text-xs font-medium text-accent-text hover:underline"
               >
-                {m.ai_chat_new()}
+                {messages.ai_chat_new()}
               </button>
             )}
           </div>

@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { SESSION_MAX_MS, signOutReasonSchema, type SignOutReason } from '~/lib/auth'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { ActiveSession } from './auth.server'
 import type { AccountStore, SessionRecord } from './store.server'
 
@@ -154,19 +154,19 @@ const lapsedReason = (row: SessionRecord | null): SignOutReason => (row && row.e
 export function endedMessage(reason: SignOutReason | null): string {
   switch (reason) {
     case 'signed_out_elsewhere':
-      return m.error_session_signed_out_elsewhere()
+      return messages.error_session_signed_out_elsewhere()
     case 'password_changed':
-      return m.error_session_password_changed()
+      return messages.error_session_password_changed()
     case 'password_reset':
-      return m.error_session_password_reset()
+      return messages.error_session_password_reset()
     case 'account_closed':
-      return m.error_session_account_closed()
+      return messages.error_session_account_closed()
     case 'signed_out':
-      return m.error_session_signed_out()
+      return messages.error_session_signed_out()
     case 'inactive':
-      return m.error_session_inactive()
+      return messages.error_session_inactive()
     default:
-      return m.error_session_expired()
+      return messages.error_session_expired()
   }
 }
 
@@ -215,7 +215,7 @@ const encoder = new TextEncoder()
 
 function busy() {
   return Response.json(
-    { error: { code: 'busy', message: m.error_session_stream_busy() } },
+    { error: { code: 'busy', message: messages.error_session_stream_busy() } },
     { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } },
   )
 }

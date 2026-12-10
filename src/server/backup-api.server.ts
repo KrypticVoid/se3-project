@@ -6,7 +6,7 @@ import {
   type BackedUpSetting,
   type BackupItem,
 } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { store } from './auth-api.server'
 import { currentSession, tokenHashOf } from './auth.server'
 import { readBody, saysJson } from './body.server'
@@ -30,7 +30,7 @@ const fail = (status: number, code: string, message: string, extra: Record<strin
   json({ error: { code, message }, ...extra }, status, retryAfter)
 
 const tooMany = (seconds: number) =>
-  fail(429, 'rate_limited', m.error_rate_limited_saves(), {}, seconds)
+  fail(429, 'rate_limited', messages.error_rate_limited_saves(), {}, seconds)
 
 const isSetting = (name: string): name is BackedUpSetting => (BACKED_UP_SETTINGS as readonly string[]).includes(name)
 
@@ -94,25 +94,25 @@ export async function handleBackup(request: Request): Promise<Response> {
     }
 
     if (request.method === 'PUT') {
-      if (user.demo) return fail(403, 'demo_locked', m.error_backup_demo())
-      if (!saysJson(request)) return fail(415, 'unsupported_type', m.error_request_invalid())
+      if (user.demo) return fail(403, 'demo_locked', messages.error_backup_demo())
+      if (!saysJson(request)) return fail(415, 'unsupported_type', messages.error_request_invalid())
       const text = await readBody(request, MAX_BODY_BYTES)
-      if (text === null) return fail(413, 'too_large', m.error_backup_too_large())
+      if (text === null) return fail(413, 'too_large', messages.error_backup_too_large())
       let body: unknown
       try {
         body = JSON.parse(text)
       } catch {
-        return fail(400, 'validation_error', m.error_request_invalid())
+        return fail(400, 'validation_error', messages.error_request_invalid())
       }
       const parsed = backupSaveSchema.safeParse(body)
-      if (!parsed.success) return fail(400, 'validation_error', m.error_request_invalid())
+      if (!parsed.success) return fail(400, 'validation_error', messages.error_request_invalid())
 
       // Each setting with its envelope as the text that's stored.
       const items = parsed.data.items.map((i) => ({ ...i, stored: JSON.stringify(i.envelope) }))
       const incoming = items.reduce((total, i) => total + i.stored.length, 0)
       const kept = (await s.backups(user.id)).filter((r) => !items.some((i) => i.name === r.name))
       if (kept.reduce((total, r) => total + r.envelope.length, incoming) > MAX_ACCOUNT_BYTES) {
-        return fail(413, 'backup_full', m.error_backup_full())
+        return fail(413, 'backup_full', messages.error_backup_full())
       }
       const byteWait = await limiter.take(`backup|bytes|${clientIp(request)}`, RULES.backupAddressBytes, Date.now(), incoming)
       if (byteWait) return tooMany(byteWait)
@@ -123,16 +123,16 @@ export async function handleBackup(request: Request): Promise<Response> {
       )
       if (!versions) {
         const now = await current(s, user.id)
-        return fail(409, 'conflict', m.error_backup_conflict(), {
+        return fail(409, 'conflict', messages.error_backup_conflict(), {
           current: items.map((i) => now.get(i.name) ?? nothing(i.name)),
         })
       }
       return json({ versions })
     }
 
-    return fail(405, 'method_not_allowed', m.error_method_not_allowed())
+    return fail(405, 'method_not_allowed', messages.error_method_not_allowed())
   } catch (error) {
     console.error('[backup]', request.method, error)
-    return fail(500, 'server_error', m.error_server())
+    return fail(500, 'server_error', messages.error_server())
   }
 }

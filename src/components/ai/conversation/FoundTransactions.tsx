@@ -6,7 +6,7 @@ import { useSpending } from '~/hooks/useSpending'
 import { formatDay, startOfMonth } from '~/lib/dates'
 import { formatMoneyWhole, roundCents } from '~/lib/money'
 import type { Category } from '~/lib/spending/categories'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 type Found = {
   count: number
@@ -29,7 +29,7 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-foreground-muted">
         <span>
           <ParaglideMessage
-            message={m.ai_found_summary}
+            message={messages.ai_found_summary}
             inputs={{ count: found.count, total: formatMoneyWhole(Math.abs(roundCents(found.total * 100))) }}
             markup={{ num: ({ children }) => <span className="num">{children}</span> }}
           />
@@ -40,7 +40,7 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
             search={{ period: allThisMonth ? 'this-month' : '12m', q: query.text, category: query.category }}
             className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
           >
-            {m.ai_found_open()} <Icon name="arrow-right" className="size-3.5" />
+            {messages.ai_found_open()} <Icon name="arrow-right" className="size-3.5" />
           </Link>
         )}
       </div>
@@ -56,7 +56,7 @@ export function FoundTransactions({ input, output }: { input: unknown; output: u
       {found.count > shown.length && (
         <p className="pt-1 text-xs text-foreground-muted">
           <ParaglideMessage
-            message={m.ai_found_more}
+            message={messages.ai_found_more}
             inputs={{ count: found.count - shown.length }}
             markup={{ num: ({ children }) => <span className="num">{children}</span> }}
           />

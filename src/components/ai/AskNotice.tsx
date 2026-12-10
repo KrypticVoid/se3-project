@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { Illustration } from '~/components/ui/Illustration'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export function AskNotice({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
@@ -12,7 +12,7 @@ export function AskNotice({ title, body, action }: { title: string; body: string
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {action}
         <Link to="/dashboard" search={(prev) => ({ period: prev.period })} className={`btn px-5 ${action ? 'btn-ghost' : 'btn-secondary'}`}>
-          {m.ai_notice_back()}
+          {messages.ai_notice_back()}
         </Link>
       </div>
     </div>

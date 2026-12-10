@@ -15,6 +15,9 @@ dist-ssr/
 # TanStack Start / Router generated caches (routeTree.gen.ts is committed on purpose: it carries route types)
 .tanstack/
 
+# Paraglide's compile cache (its output, src/paraglide, ignores itself)
+project.inlang/cache/
+
 # Vite caches and temp files
 .vite/
 *.local

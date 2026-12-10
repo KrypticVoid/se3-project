@@ -1,22 +1,25 @@
 import js from '@eslint/js'
+import paraglide from '@inlang/paraglide-js/eslint'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  // floorplan/ is a separate tool; .claude/ holds Claude Code's files.
-  { ignores: ['.output/**', '.nitro/**', '.tanstack/**', '.claude/**', 'floorplan/**', 'node_modules/**', 'public/**', 'src/routeTree.gen.ts'] },
+  // floorplan/ is a separate tool; .claude/ holds Claude Code's files; src/paraglide is compiled from messages/.
+  { ignores: ['.output/**', '.nitro/**', '.tanstack/**', '.claude/**', 'floorplan/**', 'node_modules/**', 'public/**', 'src/routeTree.gen.ts', 'src/paraglide/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   jsxA11y.flatConfigs.recommended,
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
-    plugins: { 'react-hooks': reactHooks },
+    plugins: { 'react-hooks': reactHooks, paraglide },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
+      // m[key] keeps every message in the bundle; pick from an explicit map of messages instead.
+      'paraglide/no-dynamic-message-access': 'error',
       // Say what happens when a value is missing (a guard, ?. or ??) instead of asserting it's there.
       '@typescript-eslint/no-non-null-assertion': 'error',
       // A leading underscore marks an argument or binding that's unused on purpose.

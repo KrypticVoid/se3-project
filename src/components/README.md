@@ -6,4 +6,5 @@ React components. Most are presentational: routes load the dashboard and pass it
 - A feature with several pieces gets its own kebab-case folder (`dashboard/quick-add/`, `banking/statement/`).
 - Hooks live in `src/hooks`, one per file (`useX.ts`). Providers are components, so they live here (`app/SpendingProvider.tsx`), and each context sits in its own `x-context.ts`.
 - Logic that isn't a component goes in a kebab-case `.ts` module named after what it holds (`plan-forms.ts`, `review-rows.ts`), so the node tests can import it and editing a component hot-reloads in place.
+- Words come from `~/paraglide/messages.js`, never written inline (see "Writing copy" in `CONTRIBUTING.md`).
 - Comments only where the why isn't obvious: one short line, never a paragraph.

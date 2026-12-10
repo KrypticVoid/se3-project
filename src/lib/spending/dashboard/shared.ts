@@ -5,10 +5,10 @@ import type { Delta } from './types'
 // Small helpers every part of the dashboard uses.
 
 /** Money spent on something. Moving money into savings or paying debt isn't spending. */
-export const isSpend = (t: Pick<Transaction, 'amount' | 'category'>) => t.amount < 0 && isSpendingCategory(t.category)
+export const isSpend = (transaction: Pick<Transaction, 'amount' | 'category'>) => transaction.amount < 0 && isSpendingCategory(transaction.category)
 /** Money earned. Taking money out of savings or borrowing isn't income. */
-export const isIncome = (t: Pick<Transaction, 'amount' | 'category'>) => t.amount > 0 && t.category === 'income'
-export const spendOf = (t: Transaction) => -t.amount
+export const isIncome = (transaction: Pick<Transaction, 'amount' | 'category'>) => transaction.amount > 0 && transaction.category === 'income'
+export const spendOf = (transaction: Transaction) => -transaction.amount
 export const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 export const label = (category: Category) => CATEGORY_LABELS[category]
 export const R100 = 10_000

@@ -10,11 +10,11 @@ import type { DashboardTransaction, GoalPoint, GoalRow, GoalStatus } from './typ
 
 /** The debt goal that counts this by itself, as it follows its account. Only for non-goal entries. */
 export function followingGoal(
-  t: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'>,
+  transaction: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'>,
   goals: readonly Goal[],
 ): Goal | undefined {
-  if (t.goalId !== undefined) return undefined
-  return goals.find((goal) => goal.kind === 'debt' && goal.accountId !== undefined && goalEffect(t, goal) !== 0)
+  if (transaction.goalId !== undefined) return undefined
+  return goals.find((goal) => goal.kind === 'debt' && goal.accountId !== undefined && goalEffect(transaction, goal) !== 0)
 }
 
 /** Two sides of one move between the customer's accounts: same size, opposite ways, days apart. */
@@ -36,60 +36,60 @@ export function acceptedGoalLinks(
   const accepted = new Map<string, Goal>()
   if (!links) return accepted
   const candidates = transactions
-    .map((t) => ({ t, goal: linkedGoal(t, links, goals) }))
-    .filter((c): c is { t: DashboardTransaction; goal: Goal } => c.goal !== undefined)
-    .sort((a, b) => (a.t.date === b.t.date ? a.t.id.localeCompare(b.t.id) : a.t.date.localeCompare(b.t.date)))
+    .map((transaction) => ({ transaction, goal: linkedGoal(transaction, links, goals) }))
+    .filter((candidate): candidate is { transaction: DashboardTransaction; goal: Goal } => candidate.goal !== undefined)
+    .sort((a, b) => (a.transaction.date === b.transaction.date ? a.transaction.id.localeCompare(b.transaction.id) : a.transaction.date.localeCompare(b.transaction.date)))
   const bySize = new Map<number, DashboardTransaction[]>()
-  for (const { t, goal } of candidates) {
-    const size = Math.abs(t.amount)
+  for (const { transaction, goal } of candidates) {
+    const size = Math.abs(transaction.amount)
     const same = bySize.get(size) ?? []
-    if (same.some((other) => mirrors(other, t))) continue
-    same.push(t)
+    if (same.some((other) => mirrors(other, transaction))) continue
+    same.push(transaction)
     bySize.set(size, same)
-    accepted.set(t.id, goal)
+    accepted.set(transaction.id, goal)
   }
   return accepted
 }
 
 export function linkedGoal(
-  t: Pick<Transaction, 'id' | 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'>,
+  transaction: Pick<Transaction, 'id' | 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'>,
   links: GoalLinks | undefined,
   goals: readonly Goal[],
 ): Goal | undefined {
-  const goalId = links?.[t.id]
-  if (!goalId || t.goalId !== undefined) return undefined
-  const goal = goals.find((g) => g.id === goalId)
+  const goalId = links?.[transaction.id]
+  if (!goalId || transaction.goalId !== undefined) return undefined
+  const goal = goals.find((candidate) => candidate.id === goalId)
   if (!goal) return undefined
-  const follower = followingGoal(t, goals)
-  if (follower && !(follower.id === goal.id && t.amount > 0)) return undefined
+  const follower = followingGoal(transaction, goals)
+  if (follower && !(follower.id === goal.id && transaction.amount > 0)) return undefined
   return goal
 }
 
 /** Linked money out becomes savings or debt, as moving money into a goal isn't spending. */
-export function withGoalLink<T extends DashboardTransaction>(t: T, goal: Pick<Goal, 'id' | 'kind'>): T {
-  const moved = t.amount < 0 && isSpendingCategory(t.category)
-  return { ...t, goalId: goal.id, goalLinked: true, ...(moved ? { category: goal.kind === 'save' ? 'savings' : 'debt' } : {}) }
+export function withGoalLink<T extends DashboardTransaction>(transaction: T, goal: Pick<Goal, 'id' | 'kind'>): T {
+  const moved = transaction.amount < 0 && isSpendingCategory(transaction.category)
+  return { ...transaction, goalId: goal.id, goalLinked: true, ...(moved ? { category: goal.kind === 'save' ? 'savings' : 'debt' } : {}) }
 }
 
 // Cents of progress, negative for a step back; a linked transaction moves only its own goal, by its full size.
 export function goalEffect(
-  t: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'> & { goalLinked?: boolean },
+  transaction: Pick<Transaction, 'amount' | 'category' | 'goalId' | 'accountId' | 'date' | 'source'> & { goalLinked?: boolean },
   goal: Goal,
 ): number {
-  if (t.goalLinked) return t.goalId === goal.id ? Math.abs(t.amount) : 0
+  if (transaction.goalLinked) return transaction.goalId === goal.id ? Math.abs(transaction.amount) : 0
   if (goal.kind === 'save') {
-    if (t.goalId !== goal.id) return 0
-    if (t.category === 'savings') return -t.amount
-    if (isIncome(t)) return t.amount
+    if (transaction.goalId !== goal.id) return 0
+    if (transaction.category === 'savings') return -transaction.amount
+    if (isIncome(transaction)) return transaction.amount
     return 0
   }
   // "Owed right now" covers bank charges until set-up; later ones count, as do ones added from that day.
-  const sinceStart = t.date > goal.createdAt || (t.source === 'manual' && t.date === goal.createdAt)
+  const sinceStart = transaction.date > goal.createdAt || (transaction.source === 'manual' && transaction.date === goal.createdAt)
   const linkedAccount =
-    t.goalId === undefined && goal.accountId !== undefined && t.accountId === goal.accountId && sinceStart
-  if (t.goalId !== goal.id && !linkedAccount) return 0
-  if (t.category === 'debt') return -t.amount
-  if (isSpend(t)) return t.amount
+    transaction.goalId === undefined && goal.accountId !== undefined && transaction.accountId === goal.accountId && sinceStart
+  if (transaction.goalId !== goal.id && !linkedAccount) return 0
+  if (transaction.category === 'debt') return -transaction.amount
+  if (isSpend(transaction)) return transaction.amount
   return 0
 }
 
@@ -111,7 +111,7 @@ export function goalPace(goal: Goal, moves: { date: IsoDate; effect: number }[],
   const lookback = addDays(addMonths(asOf, -PACE_MONTHS), 1)
   const from = since > lookback ? since : lookback
   const span = daysBetween(from, asOf)
-  const moved = sum(sorted.filter((m) => m.date >= from).map((m) => m.effect))
+  const moved = sum(sorted.filter((move) => move.date >= from).map((move) => move.effect))
   const pace = span >= MIN_PACE_DAYS ? roundCents((moved / span) * DAYS_PER_MONTH) : null
 
   let projectedDate: IsoDate | null = null
@@ -127,10 +127,10 @@ export function goalPace(goal: Goal, moves: { date: IsoDate; effect: number }[],
     let level = 0
     let wasReached = reached(0)
     reachedOn = wasReached ? since : null
-    for (const m of sorted) {
-      level += m.effect
+    for (const move of sorted) {
+      level += move.effect
       const now = reached(level)
-      if (now && !wasReached) reachedOn = m.date
+      if (now && !wasReached) reachedOn = move.date
       wasReached = now
     }
     reachedOn ??= since
@@ -143,13 +143,13 @@ export function goalHistory(goal: Goal, moves: { date: IsoDate; effect: number }
   const level = (moved: number) => (goal.kind === 'save' ? Math.max(0, goal.startAmount + moved) : Math.max(0, Math.min(goal.target, moved)))
   const history: GoalPoint[] = []
   let moved = 0
-  for (const m of [...moves].sort((a, b) => a.date.localeCompare(b.date))) {
-    moved += m.effect
+  for (const move of [...moves].sort((a, b) => a.date.localeCompare(b.date))) {
+    moved += move.effect
     const last = history.at(-1)
-    if (last?.date === m.date) {
+    if (last?.date === move.date) {
       last.level = level(moved)
       last.moves += 1
-    } else history.push({ date: m.date, level: level(moved), moves: 1 })
+    } else history.push({ date: move.date, level: level(moved), moves: 1 })
   }
   return history
 }
@@ -161,13 +161,13 @@ export function buildGoals(transactions: DashboardTransaction[], goals: Goals, a
     let thisMonth = 0
     let lastActivity: IsoDate | null = null
     const moves: { date: IsoDate; effect: number }[] = []
-    for (const t of transactions) {
-      const effect = goalEffect(t, goal)
+    for (const transaction of transactions) {
+      const effect = goalEffect(transaction, goal)
       if (!effect) continue
       moved += effect
-      moves.push({ date: t.date, effect })
-      if (monthKey(t.date) === month) thisMonth += effect
-      if (!lastActivity || t.date > lastActivity) lastActivity = t.date
+      moves.push({ date: transaction.date, effect })
+      if (monthKey(transaction.date) === month) thisMonth += effect
+      if (!lastActivity || transaction.date > lastActivity) lastActivity = transaction.date
     }
 
     const saving = goal.kind === 'save'

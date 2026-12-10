@@ -123,7 +123,7 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
 
   const last = Math.max(body.lastIndexOf(','), body.lastIndexOf('.'))
   const mark = body[last]
-  const sameMarks = marks.every((m) => m === mark)
+  const sameMarks = marks.every((otherMark) => otherMark === mark)
   // One kind of mark, more than once: they group thousands (1,234,567), no decimals.
   const decimalAt = sameMarks && marks.length > 1 ? -1 : last
   const integer = decimalAt === -1 ? body : body.slice(0, decimalAt)
@@ -136,9 +136,9 @@ function splitAmount(text: string): { rands: string; cents: string } | { error: 
   if (groups.length > 1) {
     const groupMark = integer.match(/[.,]/)?.[0]
     const tidy =
-      integer.split('').every((c) => c === groupMark || /\d/.test(c)) &&
+      integer.split('').every((character) => character === groupMark || /\d/.test(character)) &&
       /^\d{1,3}$/.test(groups[0] ?? '') &&
-      groups.slice(1).every((g) => /^\d{3}$/.test(g))
+      groups.slice(1).every((group) => /^\d{3}$/.test(group))
     if (!tidy) return { error: messages.money_error_grouping() }
   }
   const rands = groups.join('')
@@ -216,12 +216,12 @@ export function sanitizeMoneyEdit(next: string, previous: string, caret: number 
     }
   }
 
-  const hasMark = (s: string) => /[.,]/.test(s)
+  const hasMark = (fragment: string) => /[.,]/.test(fragment)
   let markAllowed = !hasMark(before) && !hasMark(after)
   // Digits already after the decimal mark (from before the edit).
-  const digitsAfterMark = (s: string) => {
-    const at = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'))
-    return at === -1 ? 0 : s.slice(at + 1).replace(/\D/g, '').length
+  const digitsAfterMark = (fragment: string) => {
+    const at = Math.max(fragment.lastIndexOf(','), fragment.lastIndexOf('.'))
+    return at === -1 ? 0 : fragment.slice(at + 1).replace(/\D/g, '').length
   }
 
   let kept = ''
@@ -233,8 +233,8 @@ export function sanitizeMoneyEdit(next: string, previous: string, caret: number 
   let rands = randDigits + (afterHasMark ? (after.split(/[.,]/)[0] ?? '').replace(/\D/g, '').length : 0)
   if (!markInBefore && !afterHasMark) rands += afterDigits
 
-  for (const ch of added) {
-    if (/\d/.test(ch)) {
+  for (const character of added) {
+    if (/\d/.test(character)) {
       if (markInBefore) {
         // After the mark: two decimals at most, counting what follows.
         if (decimals + afterDigits >= 2) continue
@@ -243,14 +243,14 @@ export function sanitizeMoneyEdit(next: string, previous: string, caret: number 
         if (rands >= MAX_RAND_DIGITS) continue
         rands++
       }
-      kept += ch
-    } else if ((ch === ',' || ch === '.') && markAllowed) {
+      kept += character
+    } else if ((character === ',' || character === '.') && markAllowed) {
       // A mark only goes where two digits or fewer would follow it.
       if (afterDigits > 2) continue
       markAllowed = false
       markInBefore = true
       decimals = 0
-      kept += ch
+      kept += character
     }
   }
 

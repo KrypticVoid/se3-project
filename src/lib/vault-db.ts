@@ -90,11 +90,11 @@ const result = <T>(request: IDBRequest<T>) =>
     request.onerror = () => reject(request.error)
   })
 
-const committed = (tx: IDBTransaction) =>
+const committed = (dbTransaction: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
+    dbTransaction.oncomplete = () => resolve()
+    dbTransaction.onerror = () => reject(dbTransaction.error)
+    dbTransaction.onabort = () => reject(dbTransaction.error)
   })
 
 /** Every compound key that starts with this user id. */
@@ -104,18 +104,18 @@ export const vaultDb = {
   /** Swap in a fresh sync atomically: old months go, new months, accounts and meta arrive together. */
   async replaceSync(userId: string, months: SealedMonth[], accounts: Envelope, meta: Omit<VaultMeta, 'userId'>) {
     const db = await openDb()
-    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
-    const monthStore = tx.objectStore('months')
+    const dbTransaction = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    const monthStore = dbTransaction.objectStore('months')
     monthStore.delete(ownedBy(userId))
     for (const month of months) monthStore.put({ ...month, userId } satisfies MonthRecord)
-    tx.objectStore('settings').put({
+    dbTransaction.objectStore('settings').put({
       userId,
       name: 'accounts',
       envelope: accounts,
       savedAt: meta.syncedAt,
     } satisfies SettingRecord)
-    tx.objectStore('meta').put({ ...meta, userId } satisfies VaultMeta)
-    await committed(tx)
+    dbTransaction.objectStore('meta').put({ ...meta, userId } satisfies VaultMeta)
+    await committed(dbTransaction)
   },
 
   async getMonths(userId: string, wanted: string[]): Promise<SealedMonth[]> {
@@ -123,7 +123,7 @@ export const vaultDb = {
     const records = await result<MonthRecord[]>(db.transaction('months').objectStore('months').getAll(ownedBy(userId)))
     const keep = new Set(wanted)
     return records
-      .filter((r) => keep.has(r.month))
+      .filter((record) => keep.has(record.month))
       .map(({ month, count, envelope }) => ({ month, count, envelope }))
   },
 
@@ -136,7 +136,7 @@ export const vaultDb = {
 
   async getSettings(userId: string): Promise<Partial<Record<SettingName, Envelope>>> {
     const stored = await vaultDb.getStoredSettings(userId)
-    return Object.fromEntries(Object.entries(stored).map(([name, s]) => [name, s.envelope]))
+    return Object.fromEntries(Object.entries(stored).map(([name, setting]) => [name, setting.envelope]))
   },
 
   async getStoredSettings(userId: string): Promise<Partial<Record<SettingName, StoredSetting>>> {
@@ -145,10 +145,10 @@ export const vaultDb = {
       db.transaction('settings').objectStore('settings').getAll(ownedBy(userId)),
     )
     return Object.fromEntries(
-      records.map((r) => [
-        r.name,
+      records.map((record) => [
+        record.name,
         // Saved before backups existed: not in the backup yet.
-        { envelope: r.envelope, version: r.version ?? 0, pending: r.pending ?? r.version === undefined },
+        { envelope: record.envelope, version: record.version ?? 0, pending: record.pending ?? record.version === undefined },
       ]),
     )
   },
@@ -156,10 +156,10 @@ export const vaultDb = {
   /** One transaction, so the settings can't end up out of step. */
   async putSettings(userId: string, envelopes: Partial<Record<SettingName, Envelope>>, backup: BackupState = {}) {
     const db = await openDb()
-    const tx = db.transaction('settings', 'readwrite')
+    const dbTransaction = db.transaction('settings', 'readwrite')
     const savedAt = new Date().toISOString()
     for (const [name, envelope] of Object.entries(envelopes) as [SettingName, Envelope][]) {
-      tx.objectStore('settings').put({
+      dbTransaction.objectStore('settings').put({
         userId,
         name,
         envelope,
@@ -168,7 +168,7 @@ export const vaultDb = {
         pending: backup.pending ?? false,
       } satisfies SettingRecord)
     }
-    await committed(tx)
+    await committed(dbTransaction)
   },
 
   async getMeta(userId: string): Promise<VaultMeta | undefined> {
@@ -179,30 +179,30 @@ export const vaultDb = {
   /** Rough size of the ciphertext held for a user, in bytes. */
   async size(userId: string): Promise<number> {
     const db = await openDb()
-    const tx = db.transaction(['months', 'settings'])
+    const dbTransaction = db.transaction(['months', 'settings'])
     const [months, settings] = await Promise.all([
-      result<MonthRecord[]>(tx.objectStore('months').getAll(ownedBy(userId))),
-      result<SettingRecord[]>(tx.objectStore('settings').getAll(ownedBy(userId))),
+      result<MonthRecord[]>(dbTransaction.objectStore('months').getAll(ownedBy(userId))),
+      result<SettingRecord[]>(dbTransaction.objectStore('settings').getAll(ownedBy(userId))),
     ])
-    return [...months, ...settings].reduce((total, r) => total + r.envelope.ct.length + r.envelope.iv.length, 0)
+    return [...months, ...settings].reduce((total, record) => total + record.envelope.ct.length + record.envelope.iv.length, 0)
   },
 
   async clear(userId: string) {
     const db = await openDb()
-    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
-    tx.objectStore('months').delete(ownedBy(userId))
-    tx.objectStore('settings').delete(ownedBy(userId))
-    tx.objectStore('meta').delete(userId)
-    await committed(tx)
+    const dbTransaction = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    dbTransaction.objectStore('months').delete(ownedBy(userId))
+    dbTransaction.objectStore('settings').delete(ownedBy(userId))
+    dbTransaction.objectStore('meta').delete(userId)
+    await committed(dbTransaction)
   },
 
   /** Keeps only what exists nowhere else: settings changed here and not yet in the backup. */
   async clearSynced(userId: string) {
     const db = await openDb()
-    const tx = db.transaction(['months', 'settings', 'meta'], 'readwrite')
-    tx.objectStore('months').delete(ownedBy(userId))
-    tx.objectStore('meta').delete(userId)
-    const cursor = tx.objectStore('settings').openCursor(ownedBy(userId))
+    const dbTransaction = db.transaction(['months', 'settings', 'meta'], 'readwrite')
+    dbTransaction.objectStore('months').delete(ownedBy(userId))
+    dbTransaction.objectStore('meta').delete(userId)
+    const cursor = dbTransaction.objectStore('settings').openCursor(ownedBy(userId))
     cursor.onsuccess = () => {
       const at = cursor.result
       if (!at) return
@@ -212,7 +212,7 @@ export const vaultDb = {
       if (!pending) at.delete()
       at.continue()
     }
-    await committed(tx)
+    await committed(dbTransaction)
   },
 
   close() {

@@ -28,10 +28,10 @@ describe('envelopes', () => {
 
   it('never show plaintext and use a fresh nonce each time', async () => {
     const key = await importDataKey(newDataKey())
-    const a = await seal(key, 'usr_test', 'month:2026-11', rows)
-    const b = await seal(key, 'usr_test', 'month:2026-11', rows)
-    assert.notEqual(a.iv, b.iv)
-    assert.ok(!JSON.stringify(a).includes('Woolworths'))
+    const first = await seal(key, 'usr_test', 'month:2026-11', rows)
+    const second = await seal(key, 'usr_test', 'month:2026-11', rows)
+    assert.notEqual(first.iv, second.iv)
+    assert.ok(!JSON.stringify(first).includes('Woolworths'))
   })
 
   it('reject tampering, swapped slots, other accounts and other keys', async () => {
@@ -47,7 +47,7 @@ describe('envelopes', () => {
 })
 
 /** Bytes the server stores for an envelope: base64 decoded, less GCM's 16-byte tag. */
-const sealedBytes = (ct: string) => fromBase64(ct).length - 16
+const sealedBytes = (ciphertext: string) => fromBase64(ciphertext).length - 16
 
 /** Repeatable pseudo-random bytes (xorshift32). */
 function noise(length: number, seed = 0x9e3779b9) {
@@ -68,8 +68,8 @@ async function sealVersion2(key: CryptoKey, userId: string, slot: string, value:
   const compressed = new Uint8Array(
     await new Response(new Blob([utf8(JSON.stringify(value))]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(),
   )
-  const ct = await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(`${userId}|${slot}`) }, key, compressed)
-  return { v: 2 as const, iv: toBase64(iv), ct: toBase64(new Uint8Array(ct)) }
+  const ciphertext = await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(`${userId}|${slot}`) }, key, compressed)
+  return { v: 2 as const, iv: toBase64(iv), ct: toBase64(new Uint8Array(ciphertext)) }
 }
 
 describe('padding', () => {
@@ -116,11 +116,11 @@ describe('padded envelopes', () => {
     const key = await importDataKey(newDataKey())
     // Noise barely compresses, so each extra character is an extra byte before padding. Seeded, so the
     // compressed sizes are the same every run and never straddle a padding step.
-    const text = (n: number) => toBase64(noise(n))
-    const a = await seal(key, 'usr_test', 'setting:goals', { note: text(1200) })
-    const b = await seal(key, 'usr_test', 'setting:goals', { note: text(1230) })
-    assert.equal(a.v, 3)
-    assert.equal(sealedBytes(a.ct), sealedBytes(b.ct))
+    const text = (size: number) => toBase64(noise(size))
+    const first = await seal(key, 'usr_test', 'setting:goals', { note: text(1200) })
+    const second = await seal(key, 'usr_test', 'setting:goals', { note: text(1230) })
+    assert.equal(first.v, 3)
+    assert.equal(sealedBytes(first.ct), sealedBytes(second.ct))
     assert.equal(sealedBytes((await seal(key, 'usr_test', 'setting:goals', [])).ct), 256)
   })
 
@@ -141,14 +141,14 @@ describe('padded envelopes', () => {
 
 describe('account keys', () => {
   it('derive the same keys from the same password and salt, and different ones otherwise', async () => {
-    const a = await passwordKeys('correct horse', kdf)
-    const b = await passwordKeys('correct horse', kdf)
-    const c = await passwordKeys('correct horsf', kdf)
-    const d = await passwordKeys('correct horse', { ...kdf, salt: newSalt() })
-    assert.equal(a.authKey, b.authKey)
-    assert.notEqual(a.authKey, c.authKey)
-    assert.notEqual(a.authKey, d.authKey)
-    assert.match(a.authKey, /^[A-Za-z0-9+/]{43}=$/)
+    const keys = await passwordKeys('correct horse', kdf)
+    const sameKeys = await passwordKeys('correct horse', kdf)
+    const typoKeys = await passwordKeys('correct horsf', kdf)
+    const saltedKeys = await passwordKeys('correct horse', { ...kdf, salt: newSalt() })
+    assert.equal(keys.authKey, sameKeys.authKey)
+    assert.notEqual(keys.authKey, typoKeys.authKey)
+    assert.notEqual(keys.authKey, saltedKeys.authKey)
+    assert.match(keys.authKey, /^[A-Za-z0-9+/]{43}=$/)
   })
 
   it('unlock the data key only with the right password', async () => {

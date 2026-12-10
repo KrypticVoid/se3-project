@@ -9,15 +9,15 @@ import type { Dashboard, Insight } from './types'
 
 // The "Worth knowing" notes: what changed, what to watch, and good news.
 
-export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
+export function buildInsights(dashboard: Dashboard, spends: Transaction[]): Insight[] {
   const candidates: (Insight & { score: number })[] = []
-  const sameDays = d.period === 'this-month'
-  const range = d.window.previousLabel
+  const sameDays = dashboard.period === 'this-month'
+  const range = dashboard.window.previousLabel
 
   // Budget alerts: one insight per kind, so they don't crowd out everything else.
-  const active = d.budgets.rows.filter((r) => r.phase === 'active')
-  const over = active.filter((r) => r.status === 'over').sort((a, b) => b.spent - b.limit - (a.spent - a.limit))
-  const heading = active.filter((r) => r.status === 'near' && r.projected > r.limit)
+  const active = dashboard.budgets.rows.filter((budget) => budget.phase === 'active')
+  const over = active.filter((budget) => budget.status === 'over').sort((a, b) => b.spent - b.limit - (a.spent - a.limit))
+  const heading = active.filter((budget) => budget.status === 'near' && budget.projected > budget.limit)
   // Only ever given two or more names.
   const listOf = ([first = '', second = '', ...rest]: string[]) =>
     rest.length ? messages.overview_note_list_more({ first, second, count: rest.length }) : messages.overview_note_list_pair({ first, second })
@@ -40,7 +40,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       tone: 'warning',
       title: messages.overview_note_budgets_over_title({ count: over.length }),
       body: messages.overview_note_budgets_over_body({
-        list: listOf(over.map((r) => messages.overview_note_budgets_over_item({ name: r.name, amount: formatMoneyWhole(r.spent - r.limit) }))),
+        list: listOf(over.map((budget) => messages.overview_note_budgets_over_item({ name: budget.name, amount: formatMoneyWhole(budget.spent - budget.limit) }))),
       }),
       category: worst.category ?? undefined,
       score: 100,
@@ -63,13 +63,13 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
               over: formatMoneyWhole(next.projected - next.limit),
               limit: formatMoneyWhole(next.limit),
             })
-          : messages.overview_note_budgets_near_body({ list: listOf(heading.map((r) => r.name)) }),
+          : messages.overview_note_budgets_near_body({ list: listOf(heading.map((budget) => budget.name)) }),
       category: next.category ?? undefined,
       score: 90,
     })
   }
 
-  for (const row of d.goals) {
+  for (const row of dashboard.goals) {
     const { goal } = row
     const saving = goal.kind === 'save'
     if (row.status === 'done') {
@@ -111,7 +111,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
   }
 
   // The debt costing the most in interest, and what paying a little more would save.
-  const costly = d.goals
+  const costly = dashboard.goals
     .flatMap((row) => (row.interest && row.remaining > 0 ? [{ row, interest: row.interest }] : []))
     .sort((a, b) => b.interest.perMonth - a.interest.perMonth)[0]
   if (costly && costly.interest.perMonth >= 1_000) {
@@ -137,9 +137,9 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
       score: 78,
     })
   }
-  const tracked = new Set(d.goals.flatMap((row) => (row.goal.kind === 'debt' && row.goal.accountId ? [row.goal.accountId] : [])))
-  const untracked = d.accounts.find((a) => a.kind === 'credit' && a.balance !== null && a.balance <= -50_000 && !tracked.has(a.id))
-  if (untracked?.balance && !d.goals.some((row) => row.interest)) {
+  const tracked = new Set(dashboard.goals.flatMap((row) => (row.goal.kind === 'debt' && row.goal.accountId ? [row.goal.accountId] : [])))
+  const untracked = dashboard.accounts.find((account) => account.kind === 'credit' && account.balance !== null && account.balance <= -50_000 && !tracked.has(account.id))
+  if (untracked?.balance && !dashboard.goals.some((row) => row.interest)) {
     candidates.push({
       id: `credit-${untracked.id}`,
       tone: 'neutral',
@@ -150,7 +150,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
   }
 
   // Only about now, so only when the period runs to today.
-  const safe = d.period === 'this-month' ? d.safeToSpend : null
+  const safe = dashboard.period === 'this-month' ? dashboard.safeToSpend : null
   if (safe) {
     const date = formatDay(safe.until)
     const count = safe.bills.length
@@ -178,7 +178,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     }
   }
 
-  const total = d.totals.spent
+  const total = dashboard.totals.spent
   if (total.change !== null && total.previous !== null && Math.abs(total.change) >= 0.05) {
     const difference = Math.abs(total.current - total.previous)
     const up = total.change > 0
@@ -193,10 +193,10 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     })
   }
 
-  const movers = d.categories
-    .filter((c) => c.previous !== null && c.previous > 0 && c.change !== null)
-    .map((c) => ({ ...c, difference: c.spent - (c.previous ?? 0) }))
-    .filter((c) => Math.abs(c.difference) >= 30_000 && Math.abs(c.change ?? 0) >= 0.15)
+  const movers = dashboard.categories
+    .filter((categoryRow) => categoryRow.previous !== null && categoryRow.previous > 0 && categoryRow.change !== null)
+    .map((categoryRow) => ({ ...categoryRow, difference: categoryRow.spent - (categoryRow.previous ?? 0) }))
+    .filter((categoryChange) => Math.abs(categoryChange.difference) >= 30_000 && Math.abs(categoryChange.change ?? 0) >= 0.15)
     .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference))
   const mover = movers[0]
   if (mover && mover.change !== null) {
@@ -215,32 +215,32 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     })
   }
 
-  for (const p of d.recurring.payments) {
-    if (p.previousAmount !== null && p.amount > p.previousAmount) {
+  for (const payment of dashboard.recurring.payments) {
+    if (payment.previousAmount !== null && payment.amount > payment.previousAmount) {
       candidates.push({
-        id: `price-${p.merchant}`,
+        id: `price-${payment.merchant}`,
         tone: 'warning',
-        title: messages.overview_note_price_title({ merchant: p.merchant, amount: formatMoneyWhole(p.amount) }),
+        title: messages.overview_note_price_title({ merchant: payment.merchant, amount: formatMoneyWhole(payment.amount) }),
         body: messages.overview_note_price_body({
-          previous: formatMoneyWhole(p.previousAmount),
-          yearly: formatMoneyWhole((p.amount - p.previousAmount) * 12),
+          previous: formatMoneyWhole(payment.previousAmount),
+          yearly: formatMoneyWhole((payment.amount - payment.previousAmount) * 12),
         }),
-        category: p.category,
+        category: payment.category,
         score: 75,
       })
     }
   }
 
-  const subscriptions = d.recurring.payments.filter((p) => p.kind === 'subscription')
+  const subscriptions = dashboard.recurring.payments.filter((payment) => payment.kind === 'subscription')
   if (subscriptions.length >= 2) {
-    const names = subscriptions.map((p) => p.merchant)
+    const names = subscriptions.map((payment) => payment.merchant)
     const shown = names.slice(0, 3).join(', ')
     candidates.push({
       id: 'subscriptions',
       tone: 'neutral',
       title: messages.overview_note_subscriptions_title({
         count: subscriptions.length,
-        total: formatMoneyWhole(sum(subscriptions.map((p) => p.amount))),
+        total: formatMoneyWhole(sum(subscriptions.map((payment) => payment.amount))),
       }),
       body:
         names.length > 3
@@ -251,7 +251,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     })
   }
 
-  const cancelled = d.recurring.cancelled[0]
+  const cancelled = dashboard.recurring.cancelled[0]
   if (cancelled) {
     candidates.push({
       id: `cancelled-${cancelled.merchant}`,
@@ -263,10 +263,10 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     })
   }
 
-  const discretionary = spends.filter((t) => DISCRETIONARY_CATEGORIES.has(t.category as SpendingCategory))
+  const discretionary = spends.filter((transaction) => DISCRETIONARY_CATEGORIES.has(transaction.category as SpendingCategory))
   const discretionaryTotal = sum(discretionary.map(spendOf))
   if (discretionaryTotal >= 50_000) {
-    const share = sum(discretionary.filter((t) => isWeekend(t.date)).map(spendOf)) / discretionaryTotal
+    const share = sum(discretionary.filter((transaction) => isWeekend(transaction.date)).map(spendOf)) / discretionaryTotal
     if (share >= 0.4) {
       candidates.push({
         id: 'weekends',
@@ -278,7 +278,7 @@ export function buildInsights(d: Dashboard, spends: Transaction[]): Insight[] {
     }
   }
 
-  const biggest = [...spends].sort((a, b) => spendOf(b) - spendOf(a)).find((t) => t.category !== 'home')
+  const biggest = [...spends].sort((a, b) => spendOf(b) - spendOf(a)).find((transaction) => transaction.category !== 'home')
   if (biggest) {
     candidates.push({
       id: 'biggest',
@@ -323,6 +323,6 @@ function safeBody(payday: boolean, count: number, values: { perDay: string; date
 
 export function topMerchant(spends: Transaction[], category: SpendingCategory) {
   const totals = new Map<string, number>()
-  for (const t of spends) if (t.category === category) totals.set(t.merchant, (totals.get(t.merchant) ?? 0) + spendOf(t))
+  for (const transaction of spends) if (transaction.category === category) totals.set(transaction.merchant, (totals.get(transaction.merchant) ?? 0) + spendOf(transaction))
   return [...totals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
 }

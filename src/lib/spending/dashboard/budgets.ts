@@ -22,7 +22,7 @@ import type { BudgetDay, BudgetRow, BudgetStatus, DashboardTransaction } from '.
 
 // Budgets: their windows, what counts towards them, and how each is doing.
 
-export const budgetName = (b: Budget) => b.name || (b.category ? CATEGORY_LABELS[b.category] : messages.plan_budget_name_fallback())
+export const budgetName = (budget: Budget) => budget.name || (budget.category ? CATEGORY_LABELS[budget.category] : messages.plan_budget_name_fallback())
 
 export function budgetWindow(budget: Budget, asOf: IsoDate): DateRange {
   return budget.period.kind === 'monthly'
@@ -30,13 +30,13 @@ export function budgetWindow(budget: Budget, asOf: IsoDate): DateRange {
     : { from: budget.period.from, to: budget.period.to }
 }
 
-export function countsToward(t: Pick<Transaction, 'amount' | 'category' | 'budgetId'>, budget: Budget) {
-  return isSpend(t) && (t.budgetId === budget.id || (budget.category !== null && t.category === budget.category))
+export function countsToward(transaction: Pick<Transaction, 'amount' | 'category' | 'budgetId'>, budget: Budget) {
+  return isSpend(transaction) && (transaction.budgetId === budget.id || (budget.category !== null && transaction.category === budget.category))
 }
 
 export function topMerchantsOf(spends: Transaction[]) {
   const totals = new Map<string, number>()
-  for (const t of spends) totals.set(t.merchant, (totals.get(t.merchant) ?? 0) + spendOf(t))
+  for (const transaction of spends) totals.set(transaction.merchant, (totals.get(transaction.merchant) ?? 0) + spendOf(transaction))
   return [...totals.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 2)
@@ -58,18 +58,18 @@ export function buildBudgets(
   // A month the device only holds part of would understate it.
   const lastMonthKnown = lastMonthRange.from >= historyFrom
 
-  const monthSpent = Object.fromEntries(SPENDING_CATEGORIES.map((c) => [c, 0])) as Record<SpendingCategory, number>
-  for (const t of transactions) {
-    if (isSpend(t) && monthKey(t.date) === month) monthSpent[t.category as SpendingCategory] += spendOf(t)
+  const monthSpent = Object.fromEntries(SPENDING_CATEGORIES.map((category) => [category, 0])) as Record<SpendingCategory, number>
+  for (const transaction of transactions) {
+    if (isSpend(transaction) && monthKey(transaction.date) === month) monthSpent[transaction.category as SpendingCategory] += spendOf(transaction)
   }
 
   const rows: BudgetRow[] = budgets.map((budget) => {
     const window = budgetWindow(budget, asOf)
     const phase = asOf < window.from ? 'upcoming' : asOf > window.to ? 'ended' : 'active'
-    const counted = transactions.filter((t) => inRange(t.date, window) && countsToward(t, budget))
+    const counted = transactions.filter((transaction) => inRange(transaction.date, window) && countsToward(transaction, budget))
     const spent = sum(counted.map(spendOf))
     // Fixed charges (rent, subscriptions) are already in; only day-to-day spend is extrapolated.
-    const variable = sum(counted.filter((t) => !recurringIds.has(t.id)).map(spendOf))
+    const variable = sum(counted.filter((transaction) => !recurringIds.has(transaction.id)).map(spendOf))
     const elapsed = phase === 'active' ? daysBetween(window.from, asOf) : 0
     const daysLeft = phase === 'active' ? daysBetween(asOf, window.to) - 1 : 0
     const projected = elapsed >= 3 ? spent + roundCents((variable / elapsed) * daysLeft) : spent
@@ -86,12 +86,12 @@ export function buildBudgets(
     // Day by day up to today (the whole window once it's over), for the budget's pace chart.
     const shown = phase === 'upcoming' ? 0 : phase === 'ended' ? daysBetween(window.from, window.to) : elapsed
     const days: BudgetDay[] = Array.from({ length: shown }, () => ({ spent: 0, count: 0, fixed: 0 }))
-    for (const t of counted) {
-      const slot = days[daysBetween(window.from, t.date) - 1]
+    for (const transaction of counted) {
+      const slot = days[daysBetween(window.from, transaction.date) - 1]
       if (!slot) continue
-      slot.spent += spendOf(t)
+      slot.spent += spendOf(transaction)
       slot.count += 1
-      if (recurringIds.has(t.id)) slot.fixed += spendOf(t)
+      if (recurringIds.has(transaction.id)) slot.fixed += spendOf(transaction)
     }
     const remaining = budget.limit - spent
     return {
@@ -117,7 +117,7 @@ export function buildBudgets(
       topMerchants: topMerchantsOf(counted),
       lastMonth:
         budget.period.kind === 'monthly' && lastMonthKnown
-          ? sum(transactions.filter((t) => inRange(t.date, lastMonthRange) && countsToward(t, budget)).map(spendOf))
+          ? sum(transactions.filter((transaction) => inRange(transaction.date, lastMonthRange) && countsToward(transaction, budget)).map(spendOf))
           : null,
     }
   })
@@ -127,7 +127,7 @@ export function buildBudgets(
   for (const category of SPENDING_CATEGORIES) {
     const total = sum(
       transactions
-        .filter((t) => isSpend(t) && t.category === category && lastThree.includes(monthKey(t.date)))
+        .filter((transaction) => isSpend(transaction) && transaction.category === category && lastThree.includes(monthKey(transaction.date)))
         .map(spendOf),
     )
     if (total > 0) suggestions[category] = roundUpCents(total / lastThree.length, R100)

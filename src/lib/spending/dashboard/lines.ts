@@ -41,24 +41,24 @@ export function tallyTotals(buckets: Pick<SeriesBucket, 'from' | 'to'>[], transa
     tally.steps[i] = (tally.steps[i] ?? 0) + amount
     if (counted) tally.counts[i] = (tally.counts[i] ?? 0) + 1
   }
-  for (const t of transactions) {
-    if (!inRange(t.date, range)) continue
-    const i = stepIndex(buckets, t.date)
+  for (const transaction of transactions) {
+    if (!inRange(transaction.date, range)) continue
+    const i = stepIndex(buckets, transaction.date)
     if (i < 0) continue
-    if (isSpend(t)) {
-      const category = t.category as SpendingCategory
-      add('spent', i, spendOf(t), true)
-      add(categoryLine(category), i, spendOf(t), true)
-      if (FOOD_CATEGORIES.includes(category)) add('food', i, spendOf(t), true)
-      add('left', i, t.amount, false)
-    } else if (isIncome(t)) {
-      add('in', i, t.amount, true)
-      add('left', i, t.amount, false)
+    if (isSpend(transaction)) {
+      const category = transaction.category as SpendingCategory
+      add('spent', i, spendOf(transaction), true)
+      add(categoryLine(category), i, spendOf(transaction), true)
+      if (FOOD_CATEGORIES.includes(category)) add('food', i, spendOf(transaction), true)
+      add('left', i, transaction.amount, false)
+    } else if (isIncome(transaction)) {
+      add('in', i, transaction.amount, true)
+      add('left', i, transaction.amount, false)
     }
     // Paying debt off is a negative amount; borrowing more takes the line back down.
-    if (t.category === 'debt') add('paid-debt', i, -t.amount, false)
+    if (transaction.category === 'debt') add('paid-debt', i, -transaction.amount, false)
     for (const goal of saveGoals) {
-      const effect = goalEffect(t, goal)
+      const effect = goalEffect(transaction, goal)
       if (effect) add('saved-in', i, effect, false)
     }
   }
@@ -80,16 +80,16 @@ export function buildBalance(
   asOf: IsoDate,
   buckets: SeriesBucket[],
 ): ChartLine | undefined {
-  const tracked = goals.filter((g) => g.kind === kind)
+  const tracked = goals.filter((goal) => goal.kind === kind)
   if (!tracked.length) return undefined
 
   // Each goal's moves in date order, swept once as the dates move forward.
   const sweeps = tracked.map((goal) => ({
     goal,
     moves: transactions
-      .flatMap((t) => {
-        const effect = goalEffect(t, goal)
-        return effect ? [{ date: t.date, effect }] : []
+      .flatMap((transaction) => {
+        const effect = goalEffect(transaction, goal)
+        return effect ? [{ date: transaction.date, effect }] : []
       })
       .sort((a, b) => a.date.localeCompare(b.date)),
     at: 0,
@@ -108,13 +108,13 @@ export function buildBalance(
   }
 
   const start = levelAt(addDays(window.chart.from, -1))
-  const values = buckets.map((b) => (b.future ? null : levelAt(b.to < asOf ? b.to : asOf)))
+  const values = buckets.map((bucket) => (bucket.future ? null : levelAt(bucket.to < asOf ? bucket.to : asOf)))
   const joins = tracked
-    .filter((g) => inRange(g.createdAt, window.chart))
-    .map((g) => ({ index: stepIndex(buckets, g.createdAt), name: g.name }))
-    .filter((j) => j.index >= 0 && values[j.index] !== null)
+    .filter((goal) => inRange(goal.createdAt, window.chart))
+    .map((goal) => ({ index: stepIndex(buckets, goal.createdAt), name: goal.name }))
+    .filter((join) => join.index >= 0 && values[join.index] !== null)
     .sort((a, b) => a.index - b.index)
-  const since = tracked.map((g) => g.createdAt).sort()[0] ?? null
+  const since = tracked.map((goal) => goal.createdAt).sort()[0] ?? null
   return { id, kind: 'balance', start, values, previous: null, steps: null, counts: null, joins, since }
 }
 
@@ -127,8 +127,8 @@ export function buildLines(
   comparable: boolean,
   buckets: SeriesBucket[],
 ): ChartLines {
-  const saveGoals = goals.filter((g) => g.kind === 'save')
-  const debtGoals = goals.filter((g) => g.kind === 'debt')
+  const saveGoals = goals.filter((goal) => goal.kind === 'save')
+  const debtGoals = goals.filter((goal) => goal.kind === 'debt')
   const now = tallyTotals(buckets, transactions, window.range, saveGoals)
 
   const previousRange =
@@ -145,7 +145,7 @@ export function buildLines(
       id,
       kind: 'total',
       start: 0,
-      values: buckets.map((b, i) => (b.future ? null : (sums[i] ?? null))),
+      values: buckets.map((bucket, i) => (bucket.future ? null : (sums[i] ?? null))),
       previous: comparable ? buckets.map((_, i) => previousSums[i] ?? null) : null,
       steps,
       counts: counted ? (now.get(id)?.counts ?? buckets.map(() => 0)) : null,

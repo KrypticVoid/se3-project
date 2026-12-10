@@ -19,7 +19,7 @@ function errorsOf(schema: z.ZodType, values: unknown) {
   const result = schema.safeParse(values)
   if (result.success) return {}
   const fields = z.flattenError(result.error).fieldErrors as Record<string, string[]>
-  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v[0]]))
+  return Object.fromEntries(Object.entries(fields).map(([field, errors]) => [field, errors[0]]))
 }
 
 const good = { name: 'Thandi Nkosi', email: 'thandi@example.test', password: 'quiet river morning', confirmPassword: 'quiet river morning' }

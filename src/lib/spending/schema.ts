@@ -60,10 +60,10 @@ export const budgetSchema = z
       z.object({ kind: z.literal('monthly') }),
       z
         .object({ kind: z.literal('dates'), from: isoDateSchema, to: isoDateSchema })
-        .refine((p) => p.from <= p.to, { error: () => messages.error_budget_dates_order() }),
+        .refine((period) => period.from <= period.to, { error: () => messages.error_budget_dates_order() }),
     ]),
   })
-  .refine((b) => b.name !== '' || b.category !== null, { error: () => messages.error_budget_name_or_category() })
+  .refine((budget) => budget.name !== '' || budget.category !== null, { error: () => messages.error_budget_name_or_category() })
 export type Budget = z.infer<typeof budgetSchema>
 export const budgetsSchema = z.array(budgetSchema).max(60)
 export type Budgets = z.infer<typeof budgetsSchema>
@@ -219,7 +219,7 @@ export const backupSaveSchema = z.object({
     .array(z.object({ name: backedUpSettingSchema, baseVersion: z.number().int().min(0).max(1_000_000_000), envelope: envelopeSchema }))
     .min(1)
     .max(BACKED_UP_SETTINGS.length)
-    .refine((items) => new Set(items.map((i) => i.name)).size === items.length, 'Each setting at most once'),
+    .refine((items) => new Set(items.map((item) => item.name)).size === items.length, 'Each setting at most once'),
 })
 
 export const backupSavedSchema = z.object({ versions: z.partialRecord(backedUpSettingSchema, z.number().int().min(1)) })

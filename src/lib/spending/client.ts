@@ -104,7 +104,7 @@ async function runSync(userId: string): Promise<VaultMeta> {
   )
 
   const byMonth = new Map<string, Transaction[]>(monthsBetween(from, asOf).map((month) => [month, []]))
-  for (const t of transactions) byMonth.get(monthKey(t.date))?.push(t)
+  for (const transaction of transactions) byMonth.get(monthKey(transaction.date))?.push(transaction)
 
   const key = vaultKey(userId)
   const months: SealedMonth[] = await Promise.all(
@@ -185,25 +185,25 @@ async function openSettings(userId: string, settings: SettingEnvelopes) {
 /** Every month is opened: goals and dated budgets add up their whole history, whatever the period. */
 export async function loadDashboard(userId: string, period: Period, meta: VaultMeta): Promise<LoadedDashboard> {
   const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
-  const [banked, s] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
+  const [banked, saved] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
   // Accounts known only from uploaded statements join the bank's own list.
-  const accounts = [...s.accounts]
-  for (const st of s.statements) if (!accounts.some((a) => a.id === st.account.id)) accounts.push(st.account)
+  const accounts = [...saved.accounts]
+  for (const statement of saved.statements) if (!accounts.some((account) => account.id === statement.account.id)) accounts.push(statement.account)
   return {
-    lost: s.lost,
+    lost: saved.lost,
     dashboard: buildDashboard({
       period,
       asOf: meta.asOf,
       historyFrom: meta.historyFrom,
       // Bank transactions the customer removed stay out; their own are never filtered.
-      transactions: [...visibleBank(banked, s.hidden), ...s.manual],
-      budgets: s.budgets,
-      goals: s.goals,
-      overrides: s.overrides,
+      transactions: [...visibleBank(banked, saved.hidden), ...saved.manual],
+      budgets: saved.budgets,
+      goals: saved.goals,
+      overrides: saved.overrides,
       accounts,
-      statements: s.statements,
-      hidden: s.hidden,
-      goalLinks: s.goalLinks,
+      statements: saved.statements,
+      hidden: saved.hidden,
+      goalLinks: saved.goalLinks,
     }),
   }
 }
@@ -211,10 +211,10 @@ export async function loadDashboard(userId: string, period: Period, meta: VaultM
 type Change<T> = { op: 'upsert'; items: T[] } | { op: 'remove'; ids: string[] }
 
 function applyChange<T extends { id: string }>(list: T[], change: Change<T>): T[] {
-  if (change.op === 'remove') return list.filter((x) => !change.ids.includes(x.id))
+  if (change.op === 'remove') return list.filter((entry) => !change.ids.includes(entry.id))
   const next = [...list]
   for (const item of change.items) {
-    const at = next.findIndex((x) => x.id === item.id)
+    const at = next.findIndex((entry) => entry.id === item.id)
     if (at === -1) next.push(item)
     else next[at] = item
   }
@@ -295,7 +295,7 @@ const openOwn = (userId: string, envelope: Envelope | undefined) => openSetting(
 
 export function addTransaction(userId: string, transaction: Transaction) {
   return editSettings(userId, ['manual'], ({ manual }) => {
-    const next = [...manual.filter((t) => t.id !== transaction.id), { ...transaction, source: 'manual' as const }]
+    const next = [...manual.filter((existing) => existing.id !== transaction.id), { ...transaction, source: 'manual' as const }]
     if (next.length > LIMITS.ownTransactions) throw new VaultFullError('added')
     return { manual: next }
   })
@@ -303,7 +303,7 @@ export function addTransaction(userId: string, transaction: Transaction) {
 
 /** The undo for adding one. */
 export function removeTransaction(userId: string, id: string) {
-  return editSettings(userId, ['manual'], ({ manual }) => ({ manual: manual.filter((t) => t.id !== id) }))
+  return editSettings(userId, ['manual'], ({ manual }) => ({ manual: manual.filter((transaction) => transaction.id !== id) }))
 }
 
 /** Statements are recounted (an empty one goes too). Returns what was removed, for Undo. */
@@ -346,10 +346,10 @@ export function forgetHiddenAccounts(userId: string, accountIds: string[]) {
 /** Store a reviewed statement and its rows, together. */
 export function importStatement(userId: string, statement: Statement, transactions: Transaction[]) {
   return editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
-    const rows = transactions.map((t) => ({ ...t, source: 'statement' as const, statementId: statement.id }))
-    const own = [...manual.filter((t) => t.statementId !== statement.id), ...rows]
+    const rows = transactions.map((transaction) => ({ ...transaction, source: 'statement' as const, statementId: statement.id }))
+    const own = [...manual.filter((transaction) => transaction.statementId !== statement.id), ...rows]
     if (own.length > LIMITS.ownTransactions) throw new VaultFullError('imported')
-    return { manual: own, statements: [...statements.filter((s) => s.id !== statement.id), statement] }
+    return { manual: own, statements: [...statements.filter((existing) => existing.id !== statement.id), statement] }
   })
 }
 
@@ -357,11 +357,11 @@ export function importStatement(userId: string, statement: Statement, transactio
 export async function removeStatement(userId: string, statementId: string): Promise<RemovedStatement | null> {
   let removed: RemovedStatement | null = null
   await editSettings(userId, ['manual', 'statements'], ({ manual, statements }) => {
-    const statement = statements.find((s) => s.id === statementId)
-    removed = statement ? { statement, rows: manual.filter((t) => t.statementId === statementId) } : null
+    const statement = statements.find((candidate) => candidate.id === statementId)
+    removed = statement ? { statement, rows: manual.filter((transaction) => transaction.statementId === statementId) } : null
     return {
-      manual: manual.filter((t) => t.statementId !== statementId),
-      statements: statements.filter((s) => s.id !== statementId),
+      manual: manual.filter((transaction) => transaction.statementId !== statementId),
+      statements: statements.filter((existing) => existing.id !== statementId),
     }
   })
   return removed
@@ -378,24 +378,24 @@ const csvCell = (value: string | number) => {
 /** Every transaction on the device, decrypted here into a CSV the customer can download. */
 export async function exportCsv(userId: string): Promise<{ csv: string; count: number }> {
   const [months, settings] = await Promise.all([vaultDb.getAllMonths(userId), vaultDb.getSettings(userId)])
-  const [banked, s] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
+  const [banked, saved] = await Promise.all([openMonths(userId, months), openSettings(userId, settings)])
   const accountName = new Map<string, string>(
-    [...s.accounts, ...s.statements.map((st) => st.account)].map((a) => [
-      a.id,
-      `${a.name.startsWith(a.institution) ? a.name : `${a.institution} ${a.name}`} ·· ${a.mask}`,
+    [...saved.accounts, ...saved.statements.map((statement) => statement.account)].map((account) => [
+      account.id,
+      `${account.name.startsWith(account.institution) ? account.name : `${account.institution} ${account.name}`} ·· ${account.mask}`,
     ]),
   )
-  const rows = [...visibleBank(banked, s.hidden), ...s.manual]
+  const rows = [...visibleBank(banked, saved.hidden), ...saved.manual]
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
-    .map((t) =>
+    .map((transaction) =>
       [
-        t.date,
-        t.merchant,
-        t.description,
-        (t.amount < 0 && s.overrides[t.id]) || t.category,
-        (t.amount / 100).toFixed(2),
-        accountName.get(t.accountId) ?? t.accountId,
-        t.source ?? 'bank',
+        transaction.date,
+        transaction.merchant,
+        transaction.description,
+        (transaction.amount < 0 && saved.overrides[transaction.id]) || transaction.category,
+        (transaction.amount / 100).toFixed(2),
+        accountName.get(transaction.accountId) ?? transaction.accountId,
+        transaction.source ?? 'bank',
       ]
         .map(csvCell)
         .join(','),
@@ -416,7 +416,7 @@ export async function exportCsv(userId: string): Promise<{ csv: string; count: n
 
 /** Rows matching a transaction already here (same day and amount); each existing one matches once. */
 export async function checkDuplicates(userId: string, rows: { date: string; amount: number }[]): Promise<Set<number>> {
-  const dates = rows.map((r) => r.date).sort()
+  const dates = rows.map((row) => row.date).sort()
   const [first] = dates
   const last = dates.at(-1)
   if (first === undefined || last === undefined) return new Set()
@@ -426,7 +426,7 @@ export async function checkDuplicates(userId: string, rows: { date: string; amou
   // Only what the customer can see: a bank transaction they removed doesn't count as already here.
   const existing = [...visibleBank(await openMonths(userId, months), hidden), ...(await openOwn(userId, settings.manual))]
   const pool = new Map<string, number>()
-  for (const t of existing) pool.set(`${t.date}|${t.amount}`, (pool.get(`${t.date}|${t.amount}`) ?? 0) + 1)
+  for (const transaction of existing) pool.set(`${transaction.date}|${transaction.amount}`, (pool.get(`${transaction.date}|${transaction.amount}`) ?? 0) + 1)
   const duplicates = new Set<number>()
   rows.forEach((row, index) => {
     const key = `${row.date}|${row.amount}`

@@ -48,9 +48,9 @@ export function payoff(owed: number, yearlyPercent: number, payment: number): Pa
 /** The monthly payment that clears `owed` in `months`, rounded up to the rand. */
 export function paymentToClear(owed: number, yearlyPercent: number, months: number): number {
   if (owed <= 0) return 0
-  const n = Math.max(1, Math.round(months))
+  const monthCount = Math.max(1, Math.round(months))
   const rate = monthlyRate(yearlyPercent)
-  const exact = rate === 0 ? owed / n : (owed * rate) / (1 - (1 + rate) ** -n)
+  const exact = rate === 0 ? owed / monthCount : (owed * rate) / (1 - (1 + rate) ** -monthCount)
   return Math.ceil(exact / 100) * 100
 }
 

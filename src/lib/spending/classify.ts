@@ -41,9 +41,9 @@ export function suggestCategories(text: string, merchants: MerchantHint[]): Sugg
   const query = normalize(text)
   if (query.length < 2) return []
   const best = new Map<SpendingCategory, Suggestion>()
-  const offer = (s: Suggestion) => {
-    const current = best.get(s.category)
-    if (!current || s.confidence > current.confidence) best.set(s.category, s)
+  const offer = (suggestion: Suggestion) => {
+    const current = best.get(suggestion.category)
+    if (!current || suggestion.confidence > current.confidence) best.set(suggestion.category, suggestion)
   }
 
   for (const hint of merchants) {

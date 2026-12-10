@@ -28,8 +28,8 @@ export type SettingValues = {
 const LIST_LIMITS = { budgets: 60, goals: 30, manual: 20_000, statements: 500, hidden: 5000 } as const
 
 function mergeById<T extends { id: string }>(backup: T[], mine: T[], most: number): T[] {
-  const ids = new Set(backup.map((x) => x.id))
-  return [...backup, ...mine.filter((x) => !ids.has(x.id))].slice(0, most)
+  const ids = new Set(backup.map((item) => item.id))
+  return [...backup, ...mine.filter((item) => !ids.has(item.id))].slice(0, most)
 }
 
 // Links have no time: the backup's wins where both link, one-sided links stay, and removed goals' don't count.

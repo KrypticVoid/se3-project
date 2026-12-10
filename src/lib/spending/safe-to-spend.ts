@@ -22,27 +22,27 @@ function paydayIn(month: IsoDate, day: number): IsoDate {
 export function nextPayday(transactions: Pick<Transaction, 'date' | 'amount' | 'category' | 'merchant'>[], asOf: IsoDate): Payday | null {
   const since = startOfMonth(addMonths(asOf, -3))
   const bySource = new Map<string, { dates: IsoDate[]; total: number; last: number }>()
-  for (const t of transactions) {
-    if (t.category !== 'income' || t.amount < MIN_SALARY || t.date < since || t.date > asOf) continue
-    const key = t.merchant.trim().toLowerCase()
+  for (const transaction of transactions) {
+    if (transaction.category !== 'income' || transaction.amount < MIN_SALARY || transaction.date < since || transaction.date > asOf) continue
+    const key = transaction.merchant.trim().toLowerCase()
     const entry = bySource.get(key) ?? { dates: [], total: 0, last: 0 }
-    entry.dates.push(t.date)
-    entry.total += t.amount
-    entry.last = t.amount
+    entry.dates.push(transaction.date)
+    entry.total += transaction.amount
+    entry.last = transaction.amount
     bySource.set(key, entry)
   }
   let best: { from: string; dates: IsoDate[]; total: number; last: number } | null = null
   for (const [from, entry] of bySource) {
-    const months = new Set(entry.dates.filter((d) => d < startOfMonth(asOf)).map(monthKey))
+    const months = new Set(entry.dates.filter((day) => day < startOfMonth(asOf)).map(monthKey))
     if (months.size < 2) continue
     if (!best || entry.total > best.total) best = { from, ...entry }
   }
   if (!best) return null
   const dates = best.dates.sort()
-  const name = transactions.find((t) => t.merchant.trim().toLowerCase() === best.from)?.merchant ?? best.from
+  const name = transactions.find((transaction) => transaction.merchant.trim().toLowerCase() === best.from)?.merchant ?? best.from
   // Weekends pull a payday earlier, so the latest day seen is the usual one.
   const usual = Math.max(...dates.slice(-3).map(dayOfMonth))
-  const paidThisMonth = dates.some((d) => d >= startOfMonth(asOf))
+  const paidThisMonth = dates.some((day) => day >= startOfMonth(asOf))
   const thisMonth = paydayIn(startOfMonth(asOf), usual)
   const date = !paidThisMonth && thisMonth >= asOf ? thisMonth : paydayIn(startOfMonth(addMonths(asOf, 1)), usual)
   return { date, from: name, amount: best.last }
@@ -54,9 +54,9 @@ export type DueBill = { merchant: string; amount: number; date: IsoDate }
 const LATE_DAYS = 3
 
 /** Its usual day this month, as today while it's only a little late; otherwise its next one. */
-function dueOn(p: { lastDate: IsoDate; nextDate: IsoDate }, asOf: IsoDate): IsoDate {
-  const usual = addMonths(p.lastDate, 1)
-  return usual <= asOf && daysBetween(usual, asOf) <= LATE_DAYS + 1 ? asOf : p.nextDate
+function dueOn(payment: { lastDate: IsoDate; nextDate: IsoDate }, asOf: IsoDate): IsoDate {
+  const usual = addMonths(payment.lastDate, 1)
+  return usual <= asOf && daysBetween(usual, asOf) <= LATE_DAYS + 1 ? asOf : payment.nextDate
 }
 
 export type SafeToSpend = {
@@ -84,24 +84,24 @@ export function safeToSpend(
   transactions: Pick<Transaction, 'date' | 'amount' | 'category' | 'merchant'>[],
   asOf: IsoDate,
 ): SafeToSpend | null {
-  const everyday = accounts.filter((a) => a.kind === 'cheque' && a.origin !== 'statement' && a.balance !== null)
+  const everyday = accounts.filter((account) => account.kind === 'cheque' && account.origin !== 'statement' && account.balance !== null)
   if (!everyday.length) return null
-  const ids = new Set(everyday.map((a) => a.id))
-  const balance = everyday.reduce((sum, a) => sum + (a.balance ?? 0), 0)
+  const ids = new Set(everyday.map((account) => account.id))
+  const balance = everyday.reduce((sum, account) => sum + (account.balance ?? 0), 0)
   const payday = nextPayday(transactions, asOf)
   const until = payday?.date ?? endOfMonth(asOf)
   const bills = recurring
-    .filter((p) => p.accountId !== undefined && ids.has(p.accountId))
-    .map((p) => ({ merchant: p.merchant, amount: p.amount, date: dueOn(p, asOf) }))
+    .filter((payment) => payment.accountId !== undefined && ids.has(payment.accountId))
+    .map((payment) => ({ merchant: payment.merchant, amount: payment.amount, date: dueOn(payment, asOf) }))
     // Payday's own debit orders usually go off after the salary lands, so they wait for the next stretch.
-    .filter((b) => b.date >= asOf && (payday ? b.date < until : b.date <= until))
+    .filter((bill) => bill.date >= asOf && (payday ? bill.date < until : bill.date <= until))
     .sort((a, b) => a.date.localeCompare(b.date))
-  const billsTotal = bills.reduce((sum, b) => sum + b.amount, 0)
+  const billsTotal = bills.reduce((sum, bill) => sum + bill.amount, 0)
   const safe = balance - billsTotal
   const days = Math.max(1, payday ? daysBetween(asOf, until) - 1 : daysBetween(asOf, until))
   return {
     balance,
-    accounts: everyday.map((a) => a.name),
+    accounts: everyday.map((account) => account.name),
     payday,
     until,
     bills,

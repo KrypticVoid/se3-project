@@ -1,3 +1,4 @@
+import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -18,6 +19,7 @@ import {
   type LineId,
   type Slot,
 } from '~/lib/spending/chart-lines'
+import { m } from '~/paraglide/messages.js'
 import { LineChoice } from './LineChoice'
 
 const PANEL_GAP = 6
@@ -139,6 +141,18 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
   )
 
   const supported = typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
+  const createLinks = {
+    debt: ({ children }: { children?: ReactNode }) => (
+      <Link to="/dashboard/budgets" search={{ create: 'debt' }} className="text-accent-text hover:underline">
+        {children}
+      </Link>
+    ),
+    save: ({ children }: { children?: ReactNode }) => (
+      <Link to="/dashboard/budgets" search={{ create: 'save' }} className="text-accent-text hover:underline">
+        {children}
+      </Link>
+    ),
+  }
 
   return (
     <>
@@ -160,7 +174,7 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
         createPortal(
           <>
             <span id={hintId} hidden>
-              Choose what the chart follows
+              {m.overview_lines_hint()}
             </span>
             {supported && (
               // popover="auto" owned by the trigger: the browser handles outside press, Escape and focus return.
@@ -169,17 +183,17 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
                 id={panelId}
                 popover="auto"
                 role="dialog"
-                aria-label="What the chart follows"
+                aria-label={m.overview_lines_panel_label()}
                 className="fixed inset-auto z-60 m-0 overflow-y-auto overscroll-contain rounded-[14px] border border-border-light bg-card p-2 text-sm text-foreground shadow-[var(--shadow-pop)] transition-[opacity,translate] duration-150 ease-out [scrollbar-width:thin] starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
               >
                 <fieldset>
-                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">Added up over the period</legend>
+                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{m.overview_lines_totals_legend()}</legend>
                   {totals.map((id) => row(id))}
                   {categories.length > 0 && (
                     <details open={categoriesOpen} onToggle={(event) => setCategoriesOpen(event.currentTarget.open)} className="group">
                       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2.5 rounded-control px-2 text-foreground-secondary select-none hover:bg-surface sm:min-h-8 [&::-webkit-details-marker]:hidden">
                         <Icon name="chevron-right" className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-open:rotate-90" />
-                        A category
+                        {m.overview_lines_categories()}
                       </summary>
                       <div className="pb-1">
                         {categories.map((id) => {
@@ -193,43 +207,23 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
 
                 <div aria-hidden="true" className="mx-2 my-1.5 h-px bg-border-light" />
                 <fieldset>
-                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">Balances, shown on their own</legend>
+                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{m.overview_lines_balances_legend()}</legend>
                   {balances.map((id) => row(id))}
                   {balances.length < 2 && (
                     <p className="px-2 pt-0.5 pb-1.5 text-xs leading-relaxed text-foreground-secondary">
                       {balances.length === 0 ? (
-                        <>
-                          Track a{' '}
-                          <Link to="/dashboard/budgets" search={{ create: 'debt' }} className="text-accent-text hover:underline">
-                            debt
-                          </Link>{' '}
-                          or a{' '}
-                          <Link to="/dashboard/budgets" search={{ create: 'save' }} className="text-accent-text hover:underline">
-                            savings goal
-                          </Link>{' '}
-                          to follow it here.
-                        </>
+                        <ParaglideMessage message={m.overview_lines_track_either} markup={createLinks} />
                       ) : balances[0] === 'owed' ? (
-                        <>
-                          <Link to="/dashboard/budgets" search={{ create: 'save' }} className="text-accent-text hover:underline">
-                            Start a savings goal
-                          </Link>{' '}
-                          to follow it here too.
-                        </>
+                        <ParaglideMessage message={m.overview_lines_track_save} markup={{ save: createLinks.save }} />
                       ) : (
-                        <>
-                          <Link to="/dashboard/budgets" search={{ create: 'debt' }} className="text-accent-text hover:underline">
-                            Track a debt
-                          </Link>{' '}
-                          to follow it here too.
-                        </>
+                        <ParaglideMessage message={m.overview_lines_track_debt} markup={{ debt: createLinks.debt }} />
                       )}
                     </p>
                   )}
                 </fieldset>
 
                 <p id={noteId} aria-live="polite" className="px-2 pt-1 pb-0.5 text-xs text-foreground-muted">
-                  {full ? 'Up to three lines at once. Untick one to swap.' : ''}
+                  {full ? m.overview_lines_limit() : ''}
                 </p>
               </div>
             )}

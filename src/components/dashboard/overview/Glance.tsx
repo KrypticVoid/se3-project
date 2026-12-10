@@ -3,24 +3,24 @@ import { PeriodPicker } from '~/components/app/PeriodPicker'
 import { Icon } from '~/components/ui/Icon'
 import { daysBetween } from '~/lib/dates'
 import { formatCount, formatMoneyWhole, formatPercent } from '~/lib/money'
-import { PERIOD_OPTIONS } from '~/lib/spending/periods'
 import type { Dashboard, Delta } from '~/lib/spending/insights'
+import { m } from '~/paraglide/messages.js'
 import { ChangeSentence } from './ChangeSentence'
 import type { PaneProps } from './pane-props'
 
 /** "4% more", "2% less" or "About the same". */
 function changeNote(delta: Delta) {
   if (delta.change === null) return null
-  if (Math.abs(delta.change) < 0.005) return 'About the same'
-  return `${formatPercent(Math.abs(delta.change))} ${delta.change > 0 ? 'more' : 'less'}`
+  if (Math.abs(delta.change) < 0.005) return m.overview_glance_change_flat()
+  const percent = formatPercent(Math.abs(delta.change))
+  return delta.change > 0 ? m.overview_glance_change_up({ percent }) : m.overview_glance_change_down({ percent })
 }
 
 /** One calm sentence for an empty period, instead of "R 0" and "100% less" under every figure. */
 function quietSentence(d: Dashboard) {
-  if (d.period === 'this-month') return 'Nothing spent this month yet.'
-  if (d.period === 'last-month') return `Nothing spent in ${d.window.label}.`
-  const label = PERIOD_OPTIONS.find((p) => p.id === d.period)?.label.toLowerCase() ?? d.window.label
-  return `Nothing spent in the ${label}.`
+  if (d.period === 'this-month') return m.overview_glance_quiet_this_month()
+  if (d.period === 'last-month') return m.overview_glance_quiet_range({ range: d.window.label })
+  return m.overview_glance_quiet_months({ count: Number(d.period.slice(0, -1)) })
 }
 
 /** The period's spend and how it compares; phones fold the other figures behind "More figures". */
@@ -34,10 +34,16 @@ export function Glance({ dashboard: d, className = '', compact = false }: PanePr
   // A daily average of a day or two just repeats the total.
   const showsPerDay = daysBetween(d.window.range.from, d.window.range.to) >= 3
   const stats = [
-    { label: 'Money in', value: formatMoneyWhole(t.income.current), note: changeNote(t.income) },
-    ...(showsPerDay ? [{ label: 'Per day', value: formatMoneyWhole(t.dailyAverage.current), note: changeNote(t.dailyAverage) }] : []),
-    { label: 'Purchases', value: formatCount(t.purchases.current), note: changeNote(t.purchases) },
-    { label: 'Recurring', value: formatMoneyWhole(recurring), note: spent > 0 ? `${formatPercent(recurring / spent)} of spending` : null },
+    { label: m.overview_glance_stat_money_in(), value: formatMoneyWhole(t.income.current), note: changeNote(t.income) },
+    ...(showsPerDay
+      ? [{ label: m.overview_glance_stat_per_day(), value: formatMoneyWhole(t.dailyAverage.current), note: changeNote(t.dailyAverage) }]
+      : []),
+    { label: m.overview_glance_stat_purchases(), value: formatCount(t.purchases.current), note: changeNote(t.purchases) },
+    {
+      label: m.overview_glance_stat_recurring(),
+      value: formatMoneyWhole(recurring),
+      note: spent > 0 ? m.overview_glance_recurring_share({ percent: formatPercent(recurring / spent) }) : null,
+    },
   ]
 
   return (
@@ -49,9 +55,10 @@ export function Glance({ dashboard: d, className = '', compact = false }: PanePr
         // "Spent [this month ▾]" reads on into the total below it.
         <div className="-mt-1.5 flex items-center justify-between gap-3">
           <h2 id="glance-title" className="sr-only">
-            At a glance, {d.window.label}
+            {m.overview_glance_title_period({ range: d.window.label })}
           </h2>
-          <PeriodPicker lead={quiet ? 'Showing' : 'Spent'} className="min-w-0" />
+          {/* Quiet periods keep the picker's own lead. */}
+          <PeriodPicker lead={quiet ? undefined : m.overview_glance_lead_spent()} className="min-w-0" />
           {!quiet && (
             <button
               type="button"
@@ -60,7 +67,7 @@ export function Glance({ dashboard: d, className = '', compact = false }: PanePr
               onClick={() => setMore((open) => !open)}
               className="-mr-2 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control px-2 text-sm text-foreground-secondary hover:text-ink"
             >
-              More figures
+              {m.overview_glance_more_figures()}
               <Icon name="chevron-down" className={`size-4 transition-transform ${more ? 'rotate-180' : ''}`} />
             </button>
           )}
@@ -68,7 +75,7 @@ export function Glance({ dashboard: d, className = '', compact = false }: PanePr
       ) : (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
           <h2 id="glance-title" className="pane-title">
-            At a glance
+            {m.overview_glance_title()}
           </h2>
           <p className="text-sm text-foreground-muted">{d.window.label}</p>
         </div>
@@ -83,7 +90,7 @@ export function Glance({ dashboard: d, className = '', compact = false }: PanePr
           className={`${compact ? 'mt-1' : 'mt-3'} grid gap-y-5 lg:grid-cols-[minmax(0,auto)_1px_minmax(0,1fr)] lg:items-center lg:gap-x-10 lg:short:mt-2 xl:gap-x-14`}
         >
           <div className="min-w-0">
-            <p className={`text-sm text-foreground-muted ${compact ? 'sr-only' : ''}`}>Spent</p>
+            <p className={`text-sm text-foreground-muted ${compact ? 'sr-only' : ''}`}>{m.overview_glance_spent_label()}</p>
             <p className="mt-1 font-display text-[2.75rem] leading-none font-normal tracking-tight text-ink sm:text-[3.25rem] lg:short:text-[2.5rem]">
               {formatMoneyWhole(spent)}
             </p>

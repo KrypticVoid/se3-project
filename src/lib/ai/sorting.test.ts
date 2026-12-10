@@ -29,7 +29,7 @@ describe('statement sorting requests', () => {
     ])
     assert.deepEqual(rowsFor.get('0'), [0, 2])
     assert.deepEqual(rowsFor.get('1'), [1])
-    assert.deepEqual(request.examples.map((e) => e.merchant), ['Woolworths', 'Netflix'], 'most-used merchants first')
+    assert.deepEqual(request.examples.map((example) => example.merchant), ['Woolworths', 'Netflix'], 'most-used merchants first')
     assert.ok(sortRequestSchema.safeParse(request).success, 'the request passes the server’s own check')
   })
 
@@ -67,7 +67,7 @@ describe('ORORA’s read', () => {
       questions: ['One?', 'Two?', 'Three?', 'Four?'],
     })
     assert.equal(read.notes.length, 4)
-    assert.deepEqual(read.notes.map((n) => n.id), ['ai-0', 'ai-1', 'ai-2', 'ai-3'])
+    assert.deepEqual(read.notes.map((item) => item.id), ['ai-0', 'ai-1', 'ai-2', 'ai-3'])
     assert.equal(read.notes[0]!.category, undefined)
     assert.deepEqual(read.questions, ['One?', 'Two?', 'Three?'])
   })

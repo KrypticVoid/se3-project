@@ -38,11 +38,11 @@ export const sortResponseSchema = z.object({ results: z.array(resultSchema).max(
 
 /** Keep one answer for each item that was asked about, and nothing else. */
 export function tidySort(asked: SortRequest['items'], raw: z.infer<typeof sortOutputSchema>): SortResult[] {
-  const wanted = new Set(asked.map((i) => i.id))
+  const wanted = new Set(asked.map((item) => item.id))
   const seen = new Set<string>()
-  return raw.results.filter((r) => {
-    if (!wanted.has(r.id) || seen.has(r.id)) return false
-    seen.add(r.id)
+  return raw.results.filter((result) => {
+    if (!wanted.has(result.id) || seen.has(result.id)) return false
+    seen.add(result.id)
     return true
   })
 }
@@ -79,6 +79,6 @@ export function sortItems(rows: SortRow[], known: MerchantHint[]): { request: So
   const examples = [...known]
     .sort((a, b) => b.count - a.count)
     .slice(0, SORT_LIMITS.examples)
-    .map((h) => ({ merchant: maskForModel(h.merchant) || h.merchant.slice(0, SORT_LIMITS.text), category: h.category as SpendingCategory }))
-  return { request: { items, examples }, rowsFor: new Map([...byMerchant.values()].map((v) => [v.id, v.rows])) }
+    .map((hint) => ({ merchant: maskForModel(hint.merchant) || hint.merchant.slice(0, SORT_LIMITS.text), category: hint.category as SpendingCategory }))
+  return { request: { items, examples }, rowsFor: new Map([...byMerchant.values()].map((merchantGroup) => [merchantGroup.id, merchantGroup.rows])) }
 }

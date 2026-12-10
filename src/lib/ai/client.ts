@@ -38,9 +38,9 @@ function stoppable<T>(signal: AbortSignal, request: Promise<T>): Promise<T> {
 export type PreparedRead = { key: string; body: string; userId: string; period: string }
 
 /** The key changes only when the summaries do. */
-export function prepareRead(userId: string, d: Dashboard): PreparedRead {
-  const body = JSON.stringify(readRequest(d))
-  return { body, key: `${userId}|${d.period}|${fingerprint(body)}`, userId, period: d.period }
+export function prepareRead(userId: string, dashboard: Dashboard): PreparedRead {
+  const body = JSON.stringify(readRequest(dashboard))
+  return { body, key: `${userId}|${dashboard.period}|${fingerprint(body)}`, userId, period: dashboard.period }
 }
 
 /** Already arrived, so the overview can show it at once. */

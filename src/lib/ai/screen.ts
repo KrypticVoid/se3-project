@@ -53,7 +53,7 @@ const PAGE_TEXT: Record<Screen['page'], string> = {
 
 /** For the system prompt; the search text is quoted as data, since the person typed it. */
 export function screenNote(screen: Screen) {
-  const period = PERIOD_OPTIONS.find((p) => p.id === screen.period)?.label.toLowerCase() ?? screen.period
+  const period = PERIOD_OPTIONS.find((option) => option.id === screen.period)?.label.toLowerCase() ?? screen.period
   const details = [
     screen.page === 'budgets' && screen.view ? `showing ${screen.view}` : null,
     screen.id ? `with the ${screen.view === 'goals' ? 'goal' : 'budget'} whose id is ${screen.id} open` : null,

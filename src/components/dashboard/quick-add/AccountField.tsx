@@ -16,7 +16,7 @@ export function AccountField({
 }: Pick<StepProps, 'draft' | 'ctx' | 'update' | 'ids'> & { error?: string }) {
   const label = draft.kind === 'received' ? 'Into' : 'Paid with'
   if (ctx.payable.length <= 1) {
-    const name = ctx.payable.length ? accountLabel(draft.accountId, ctx) : MANUAL_ACCOUNT_LABEL.toLowerCase()
+    const name = ctx.payable.length ? accountLabel(draft.accountId, ctx) : MANUAL_ACCOUNT_LABEL().toLowerCase()
     return (
       <p className="text-sm text-foreground-muted">
         {label} {name}

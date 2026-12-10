@@ -100,6 +100,127 @@
   "auth_strength_weak": "Weak",
   "auth_strength_weak_hint": "Add another word or two.",
   "auth_switch_to_signin": "Sign in",
+  "banking_account_kind_cheque_short": "Everyday",
+  "banking_account_kind_credit": "Credit card",
+  "banking_account_kind_savings": "Savings",
+  "banking_account_manual_label": "Cash or other",
+  "banking_account_removed_count": "{count} removed",
+  "banking_account_removed_label": "Removed account",
+  "banking_banks_empty_body": "ORORA works without one: add transactions yourself or upload a statement.",
+  "banking_banks_empty_title": "No banks connected",
+  "banking_banks_loading": "Loading your banks…",
+  "banking_banks_subtitle": "Read-only access. Remove any time.",
+  "banking_banks_tab": "Banks",
+  "banking_banks_title": "Banks",
+  "banking_bring_back_button": "Bring back",
+  "banking_bring_back_error": "Couldn’t bring those back. Please try again.",
+  "banking_bring_back_label": [
+    {
+      "declarations": ["input count", "input shown", "input account", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Bring back {shown} transaction removed from {account}",
+        "countPlural=other": "Bring back {shown} transactions removed from {account}"
+      }
+    }
+  ],
+  "banking_connect_button": "Connect a bank",
+  "banking_connection_choose_accounts": "Choose accounts",
+  "banking_connection_finish": "Finish connecting",
+  "banking_connection_orora_detail": "Your ORORA accounts · always in sync",
+  "banking_connection_renew": "Renew access",
+  "banking_connection_renewing": "Renewing…",
+  "banking_connection_status_expired": "Access expired",
+  "banking_connection_status_renew": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "Renew in {days} day",
+        "daysPlural=other": "Renew in {days} days"
+      }
+    }
+  ],
+  "banking_connection_status_unfinished": "Not finished",
+  "banking_connection_synced_detail": "Synced {when} · access until {until}",
+  "banking_connection_unsynced_detail": "Not synced yet · access until {until}",
+  "banking_goal_warning": "Your goal “{goal}” follows {account} and will stop updating.",
+  "banking_goal_warning_card": "Your goal “{goal}” follows this card and will stop updating.",
+  "banking_remove_bank_button": "Remove {bank}",
+  "banking_remove_bank_confirm": "Remove {bank}? Its transactions leave ORORA. Anything you added or imported stays. You can connect it again any time.",
+  "banking_statement_item_detail": [
+    {
+      "declarations": ["input count", "input shown", "input format", "input when", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} transaction · {format} · uploaded {when}",
+        "countPlural=other": "{shown} transactions · {format} · uploaded {when}"
+      }
+    }
+  ],
+  "banking_statement_remove_confirm": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Remove this statement and its {shown} transaction? Your budgets and goals will update.",
+        "countPlural=other": "Remove this statement and its {shown} transactions? Your budgets and goals will update."
+      }
+    }
+  ],
+  "banking_statement_remove_error": "Couldn’t remove {fileName}. Please try again.",
+  "banking_statement_remove_label": "Remove {fileName}",
+  "banking_statement_upload_button": "Upload a statement",
+  "banking_statements_empty_body": "Download a CSV, OFX or PDF statement from any bank and import it. You check every row first.",
+  "banking_statements_empty_title": "No statements yet",
+  "banking_statements_subtitle": "For banks you’d rather not connect.",
+  "banking_statements_tab": "Statements",
+  "banking_statements_tab_count": "Statements ({count})",
+  "banking_statements_title": "Statements",
+  "banking_tabs_label": "Banks or statements",
+  "banking_toast_accounts_synced": [
+    {
+      "declarations": ["input count", "input bank", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{bank} now syncs {count} account.",
+        "countPlural=other": "{bank} now syncs {count} accounts."
+      }
+    }
+  ],
+  "banking_toast_accounts_synced_others_leaving": [
+    {
+      "declarations": ["input count", "input bank", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{bank} now syncs {count} account. The others are leaving ORORA.",
+        "countPlural=other": "{bank} now syncs {count} accounts. The others are leaving ORORA."
+      }
+    }
+  ],
+  "banking_toast_bank_connected": "{bank} connected. Importing transactions…",
+  "banking_toast_bank_removed": "{bank} removed. Its transactions are leaving ORORA.",
+  "banking_toast_bank_renewed": "{bank} access renewed for 90 days",
+  "banking_toast_brought_back": [
+    {
+      "declarations": ["input count", "input shown", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} transaction is back in ORORA",
+        "countPlural=other": "{shown} transactions are back in ORORA"
+      }
+    }
+  ],
+  "banking_toast_statement_removed": [
+    {
+      "declarations": ["input count", "input shown", "input fileName", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Removed {fileName} and its {shown} transaction",
+        "countPlural=other": "Removed {fileName} and its {shown} transactions"
+      }
+    }
+  ],
   "brand_logo_label": "ORORA",
   "category_bills": "Bills & utilities",
   "category_bills_short": "Bills",
@@ -174,6 +295,9 @@
   "common_deleting": "Deleting…",
   "common_dismiss": "Dismiss",
   "common_download": "Download",
+  "common_keep": "Keep",
+  "common_remove": "Remove",
+  "common_removing": "Removing…",
   "common_saving": "Saving…",
   "common_sign_out": "Sign out",
   "common_try_again": "Try again",

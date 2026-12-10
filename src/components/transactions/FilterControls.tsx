@@ -11,7 +11,7 @@ export function FilterControls({ category, flow, account, source, onChange }: Fi
   const d = useDashboard()
   const accountOptions = [
     ...d.accounts.map((a) => ({ value: a.id, label: `${a.name} ·· ${a.mask}` })),
-    ...(d.transactions.some((t) => t.accountId === MANUAL_ACCOUNT_ID) ? [{ value: MANUAL_ACCOUNT_ID, label: MANUAL_ACCOUNT_LABEL }] : []),
+    ...(d.transactions.some((t) => t.accountId === MANUAL_ACCOUNT_ID) ? [{ value: MANUAL_ACCOUNT_ID, label: MANUAL_ACCOUNT_LABEL() }] : []),
   ]
   const sources = SOURCES.filter((s) => d.transactions.some((t) => sourceOf(t) === s))
   return (

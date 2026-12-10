@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { m } from '~/paraglide/messages.js'
 import { removeBankMessage } from './bank-removal'
 
 /** Removing the whole bank, in place of the footer; focus starts on Keep. */
@@ -13,10 +14,10 @@ export function ConfirmRemoveBankFooter({ bank, busy, onKeep, onRemove }: { bank
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <button type="button" disabled={busy} onClick={onRemove} className="btn btn-danger px-4">
-          {busy ? 'Removing…' : `Remove ${bank}`}
+          {busy ? m.common_removing() : m.banking_remove_bank_button({ bank })}
         </button>
         <button ref={keepRef} type="button" onClick={onKeep} className="btn btn-ghost px-4">
-          Keep
+          {m.common_keep()}
         </button>
       </div>
     </div>

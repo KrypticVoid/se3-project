@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { m } from '~/paraglide/messages.js'
 
 // Used by both the forms and the server, so they never drift. Passwords never leave the browser.
 
@@ -40,30 +41,33 @@ export const PASSWORD_MAX = 128
 /** Checked only in the browser: the server only ever sees keys stretched from passwords. */
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`)
-  .max(PASSWORD_MAX, `Keep it under ${PASSWORD_MAX} characters`)
-  .refine((p) => p.trim().length > 0, 'A password can’t be only spaces')
-  .refine((p) => !isCommonPassword(p), 'That one is easy to guess. Try a short phrase you’ll remember.')
+  .min(PASSWORD_MIN, { error: () => m.auth_error_password_min({ min: PASSWORD_MIN }) })
+  .max(PASSWORD_MAX, { error: () => m.auth_error_password_max({ max: PASSWORD_MAX }) })
+  .refine((p) => p.trim().length > 0, { error: () => m.auth_error_password_spaces() })
+  .refine((p) => !isCommonPassword(p), { error: () => m.auth_error_password_common() })
 
-const nameSchema = z.string().trim().min(2, 'Enter your full name').max(80, 'Keep it under 80 characters')
+const nameSchema = z
+  .string()
+  .trim()
+  .min(2, { error: () => m.auth_error_name_required() })
+  .max(80, { error: () => m.auth_error_name_max() })
 
 /** Forgives the spaces a phone keyboard adds; each problem gets its own words. */
 const emailInput = z
   .string()
   .trim()
-  .min(1, 'Enter your email address')
-  .max(254, 'That email is too long')
-  .pipe(z.email('Enter a valid email address, like name@example.com'))
+  .min(1, { error: () => m.auth_error_email_required() })
+  .max(254, { error: () => m.auth_error_email_long() })
+  .pipe(z.email({ error: () => m.auth_error_email_invalid() }))
 
 /** Typed twice, as a typo in a new password could lock someone out of their data. */
-const confirmField = z.string().min(1, 'Type your password again')
-const MISMATCH = 'The passwords don’t match'
+const confirmField = z.string().min(1, { error: () => m.auth_error_confirm_required() })
 
 /** Compares once both are typed, and reports under the confirm field. */
 function confirming<K extends string>(field: K) {
   return {
     path: ['confirmPassword'],
-    message: MISMATCH,
+    error: () => m.auth_error_password_mismatch(),
     when: (payload: { value: unknown }) => {
       const v = payload.value as Record<string, unknown> | undefined
       return typeof v?.[field] === 'string' && typeof v.confirmPassword === 'string' && v.confirmPassword.length > 0
@@ -73,7 +77,7 @@ function confirming<K extends string>(field: K) {
 
 export const loginInputSchema = z.object({
   email: emailInput,
-  password: z.string().min(1, 'Enter your password'),
+  password: z.string().min(1, { error: () => m.auth_error_password_required() }),
 })
 export type LoginInput = z.infer<typeof loginInputSchema>
 
@@ -89,7 +93,7 @@ export const registerFormSchema = registerInputSchema
   .refine((v) => v.password === v.confirmPassword, confirming('password'))
   .refine((v) => typeof v.password !== 'string' || typeof v.email !== 'string' || v.password.trim().toLowerCase() !== v.email.toLowerCase(), {
     path: ['password'],
-    message: 'Choose something other than your email address',
+    error: () => m.auth_error_password_is_email(),
   })
 export type RegisterForm = z.infer<typeof registerFormSchema>
 
@@ -102,7 +106,7 @@ export type ProfileUpdate = z.infer<typeof profileUpdateSchema>
 
 /** POST /api/auth/password */
 export const passwordChangeSchema = z.object({
-  currentPassword: z.string().min(1, 'Enter your current password'),
+  currentPassword: z.string().min(1, { error: () => m.auth_error_current_password_required() }),
   newPassword: passwordSchema,
 })
 export type PasswordChange = z.infer<typeof passwordChangeSchema>
@@ -112,12 +116,12 @@ export const passwordChangeFormSchema = passwordChangeSchema
   .refine((v) => v.newPassword === v.confirmPassword, confirming('newPassword'))
 
 /** DELETE /api/auth/me: closing the account needs the password, like any destructive change. */
-export const deleteAccountSchema = z.object({ password: z.string().min(1, 'Enter your password') })
+export const deleteAccountSchema = z.object({ password: z.string().min(1, { error: () => m.auth_error_password_required() }) })
 
 /** Forgot-password form: the recovery code stands in for the password. */
 export const recoverInputSchema = z.object({
   email: emailInput,
-  code: z.string().trim().min(1, 'Enter your recovery code'),
+  code: z.string().trim().min(1, { error: () => m.auth_error_recovery_code_required() }),
   newPassword: passwordSchema,
 })
 export type RecoverInput = z.infer<typeof recoverInputSchema>
@@ -143,7 +147,7 @@ export const kdfSchema = z.object({
   iterations: z.number().int().min(600_000).max(5_000_000),
 })
 
-const email = z.email('Enter a valid email address').max(254, 'That email is too long')
+const email = z.email({ error: () => m.auth_error_email_invalid_short() }).max(254, { error: () => m.auth_error_email_long() })
 
 /** POST /api/auth/prelogin: the account's PBKDF2 settings (made-up ones for unknown emails). */
 export const preloginRequestSchema = z.object({ email })

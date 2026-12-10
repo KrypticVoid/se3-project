@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
 import { useRecoveryCode } from '~/hooks/useRecoveryCode'
+import { m } from '~/paraglide/messages.js'
 import { ConfirmInDialog } from './ConfirmInDialog'
 import { NewRecoveryCodeForm } from './NewRecoveryCodeForm'
 
@@ -14,7 +15,7 @@ export function RecoveryCodeDialog({ email }: { email: string }) {
       open={code !== null || renewing}
       onClose={() => setRenewing(false)}
       dismissible={false}
-      title={code ? 'Save your recovery code' : 'Make a new recovery code'}
+      title={code ? m.recovery_code_save_title() : m.recovery_code_make_title()}
     >
       {code ? (
         <ConfirmInDialog key={code} code={code} email={email} onReplaced={() => setRenewing(true)} />
@@ -22,10 +23,10 @@ export function RecoveryCodeDialog({ email }: { email: string }) {
         renewing && (
           <NewRecoveryCodeForm
             inDialog
-            intro="A newer recovery code was made on another device, so the one shown here no longer works. Enter your password to make a fresh one."
+            intro={m.recovery_code_replaced_intro()}
             onDone={() => setRenewing(false)}
             onCancel={() => setRenewing(false)}
-            cancelLabel="Later"
+            cancelLabel={m.recovery_code_later()}
           />
         )
       )}

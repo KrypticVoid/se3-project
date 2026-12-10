@@ -2,6 +2,7 @@ import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { FormAlert } from '~/components/ui/FormAlert'
 import { useConfirmRecovery } from '~/hooks/useConfirmRecovery'
+import { m } from '~/paraglide/messages.js'
 import { RecoveryCodePanel } from './RecoveryCodePanel'
 import { SavedCheckbox } from './SavedCheckbox'
 
@@ -18,7 +19,7 @@ export function ConfirmInDialog({ code, email, onReplaced }: { code: string; ema
       </DialogBody>
       <DialogFooter>
         <button type="button" disabled={!saved || busy} onClick={() => void confirm()} className="btn btn-primary px-5">
-          {busy ? 'Saving…' : error ? 'Try again' : 'Continue'}
+          {busy ? m.common_saving() : error ? m.common_try_again() : m.common_continue()}
         </button>
       </DialogFooter>
     </>

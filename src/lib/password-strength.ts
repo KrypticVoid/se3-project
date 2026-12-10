@@ -1,3 +1,4 @@
+import { m } from '~/paraglide/messages.js'
 import { isCommonPassword, PASSWORD_MAX, PASSWORD_MIN, passwordSchema } from './auth'
 
 export type StrengthLevel = 0 | 1 | 2 | 3 | 4
@@ -22,20 +23,20 @@ const GOOD_BITS = 55
 const STRONG_BITS = 70
 
 // Most useful advice first: the first pattern found gives the hint.
-const PATTERN_HINTS: Record<Pattern, string> = {
-  personal: 'Leave out your name and email: they’re the first guesses.',
-  common: 'Well-known words are tried first. Mix in words of your own.',
-  sequence: 'Runs like 1234 or qwerty are easy to guess.',
-  repeat: 'Repeated letters or chunks add little. Try another word.',
-  year: 'Years are easy to guess. Add a word instead.',
+const PATTERN_HINTS: Record<Pattern, () => string> = {
+  personal: m.auth_strength_hint_personal,
+  common: m.auth_strength_hint_common,
+  sequence: m.auth_strength_hint_sequence,
+  repeat: m.auth_strength_hint_repeat,
+  year: m.auth_strength_hint_year,
 }
 const PATTERN_ORDER: Pattern[] = ['personal', 'common', 'sequence', 'repeat', 'year']
 
-const LEVELS: Record<Exclude<StrengthLevel, 0>, { label: string; hint: string }> = {
-  1: { label: 'Weak', hint: 'Add another word or two.' },
-  2: { label: 'Fair', hint: 'Another word would make it stronger.' },
-  3: { label: 'Good', hint: 'One more word would make it strong.' },
-  4: { label: 'Strong', hint: 'Make sure you’ll remember it: it unlocks your encrypted data.' },
+const LEVELS: Record<Exclude<StrengthLevel, 0>, { label: () => string; hint: () => string }> = {
+  1: { label: m.auth_strength_weak, hint: m.auth_strength_weak_hint },
+  2: { label: m.auth_strength_fair, hint: m.auth_strength_fair_hint },
+  3: { label: m.auth_strength_good, hint: m.auth_strength_good_hint },
+  4: { label: m.auth_strength_strong, hint: m.auth_strength_strong_hint },
 }
 
 /** Words of three letters or more from a name or email ("thandi.nkosi@…" gives thandi, nkosi, thandinkosi). */
@@ -122,18 +123,25 @@ export function passwordBits(password: string, personal: string[] = []) {
 export function passwordStrength(password: string, personal: string[] = []): PasswordStrength {
   if (!password) return { level: 0, label: '', hint: '' }
   const left = PASSWORD_MIN - password.length
-  if (left > 0) return { level: 0, label: 'Too short', hint: `${left} more ${left === 1 ? 'character' : 'characters'} to go.` }
+  if (left > 0) return { level: 0, label: m.auth_strength_too_short(), hint: m.auth_strength_too_short_hint({ count: left }) }
   // The form's own rule decides what's refused, so the meter never passes what submitting won't.
   const refused = passwordSchema.safeParse(password).error?.issues[0]?.message
   if (refused) {
-    const label = password.length > PASSWORD_MAX ? 'Too long' : password.trim() && isCommonPassword(password) ? 'Too common' : 'Not allowed'
+    const label =
+      password.length > PASSWORD_MAX
+        ? m.auth_strength_too_long()
+        : password.trim() && isCommonPassword(password)
+          ? m.auth_strength_too_common()
+          : m.auth_strength_not_allowed()
     return { level: 1, label, hint: /[.!?]$/.test(refused) ? refused : `${refused}.` }
   }
   const email = personal.find((text) => text.includes('@'))?.trim().toLowerCase()
-  if (email && password.trim().toLowerCase() === email) return { level: 1, label: 'Not allowed', hint: 'Choose something other than your email address.' }
+  if (email && password.trim().toLowerCase() === email) {
+    return { level: 1, label: m.auth_strength_not_allowed(), hint: m.auth_error_password_is_email_hint() }
+  }
 
   const { bits, patterns } = passwordBits(password, personal)
   const level: StrengthLevel = bits >= STRONG_BITS ? 4 : bits >= GOOD_BITS ? 3 : bits >= FAIR_BITS ? 2 : 1
   const pattern = level < 4 ? patterns[0] : undefined
-  return { level, label: LEVELS[level].label, hint: pattern ? PATTERN_HINTS[pattern] : LEVELS[level].hint }
+  return { level, label: LEVELS[level].label(), hint: pattern ? PATTERN_HINTS[pattern]() : LEVELS[level].hint() }
 }

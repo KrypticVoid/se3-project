@@ -9,6 +9,7 @@
     "typecheck": "pnpm i18n && tsc --noEmit",
     "i18n": "paraglide-js compile --silent",
     "illustrations:dark": "node scripts/build-dark-illustrations.mjs",
+    "measure:transfer": "node scripts/measure-transfer.mjs",
     "icons": "node scripts/build-icons.mjs",
     "test": "pnpm i18n && node --import ./scripts/source-loader.mjs --test \"src/**/*.test.ts\"",
     "test:components": "vitest run",

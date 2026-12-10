@@ -1,15 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import type { Ref } from 'react'
 import { useAskOrora } from '~/hooks/useAskOrora'
-import { PaceLine } from '~/components/charts/PaceLine'
+import type { LegendItem } from '~/components/charts/PaceLegend'
+import type { PaceColumn } from '~/components/charts/PaceTable'
 import { Icon } from '~/components/ui/Icon'
-import { formatMoneyWhole } from '~/lib/money'
+import { formatMoney, formatMoneyWhole } from '~/lib/money'
 import type { BudgetRow } from '~/lib/spending/insights'
 import { budgetAmounts, budgetPeriod, budgetPlaces, budgetSeries, budgetWords } from '~/lib/spending/plan-words'
 import { DetailHead } from './DetailHead'
 import { DetailHero } from './DetailHero'
 import { DetailLead } from './DetailLead'
 import { FOOT_LINK } from './plan-classes'
+import { PlanChart } from './PlanChart'
 import { PlanChip } from './PlanChip'
 
 /** What's left (or over), and spending so far against an even pace to the limit. */
@@ -33,6 +35,18 @@ export function BudgetDetail({
   const facts = [budgetPlaces(row), row.lastMonth !== null ? `${formatMoneyWhole(row.lastMonth)} last month` : null].filter(Boolean)
   // The sentence already says it for these: nothing spent, not started, or only regular payments.
   const amounts = row.phase === 'upcoming' || row.spent === 0 || words.word === 'Paid for the month' ? null : `${budgetAmounts(row)}.`
+  const legend: LegendItem[] = [
+    { key: 'spent', text: 'Spent', slot: 0 },
+    ...(series.projection ? [{ key: 'projection', text: 'At this pace', slot: 0 as const, dashed: true }] : []),
+    { key: 'even', text: 'Even pace', previous: true },
+  ]
+  const whole = (value: number | null | undefined) => (value === null || value === undefined ? '–' : formatMoneyWhole(value))
+  const columns: PaceColumn[] = [
+    { key: 'step', header: 'Spent', cell: (i) => (series.values[i] === null ? '–' : formatMoney(series.added[i] ?? 0)) },
+    { key: 'so-far', header: 'So far', cell: (i) => whole(series.values[i]), strong: true },
+    ...(series.projection ? [{ key: 'projection', header: 'At this pace', cell: (i: number) => whole(series.values[i] === null ? series.projection?.[i] : null) }] : []),
+    { key: 'even', header: 'Even pace', cell: (i) => whole(series.even[i]), edge: true },
+  ]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -51,30 +65,26 @@ export function BudgetDetail({
         {words.line}
       </DetailLead>
 
-      {/* Large screens: the chart takes the spare height up to 30rem; beyond that the room goes above it. */}
-      <div className={compact ? 'mt-5 h-44' : 'mt-5 flex min-h-28 flex-1 flex-col justify-end lg:short:mt-3'}>
-        <div className={compact ? 'h-full' : 'max-h-[30rem] min-h-28 flex-1'}>
-          <PaceLine
-            buckets={series.steps}
-            granularity={series.granularity}
-            lines={[
-              {
-                id: 'spent',
-                name: 'Spent',
-                slot: 0,
-                start: 0,
-                values: series.values,
-                steps: series.added,
-                counts: series.counts,
-                noun: 'purchase',
-                projection: series.projection ? { values: series.projection, name: 'At this pace' } : null,
-              },
-            ]}
-            comparison={{ name: 'Even pace', values: series.even }}
-            label={`${row.name}: spent so far against an even pace to ${formatMoneyWhole(row.limit)}`}
-          />
-        </div>
-      </div>
+      <PlanChart
+        compact={compact}
+        buckets={series.steps}
+        granularity={series.granularity}
+        line={{
+          id: 'spent',
+          name: 'Spent',
+          slot: 0,
+          start: 0,
+          values: series.values,
+          steps: series.added,
+          counts: series.counts,
+          noun: 'purchase',
+          projection: series.projection ? { values: series.projection, name: 'At this pace' } : null,
+        }}
+        comparison={{ name: 'Even pace', values: series.even }}
+        label={`${row.name}: spent so far against an even pace to ${formatMoneyWhole(row.limit)}`}
+        legend={legend}
+        columns={columns}
+      />
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 lg:short:mt-2">
         <p className="min-w-0 text-sm text-foreground-muted">{facts.join(' · ')}</p>

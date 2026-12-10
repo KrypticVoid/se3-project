@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { LineKey } from '~/components/charts/LineKey'
 import type { PlotLine } from '~/components/charts/pace-line'
+import { PaceLegend, type LegendItem } from '~/components/charts/PaceLegend'
 import { PaceLine } from '~/components/charts/PaceLine'
+import { PaceTable, type PaceColumn } from '~/components/charts/PaceTable'
 import { Icon } from '~/components/ui/Icon'
 import { useChartLines } from '~/hooks/useChartLines'
 import { formatDay } from '~/lib/dates'
@@ -11,8 +13,6 @@ import type { Period } from '~/lib/spending/schema'
 import { balanceMove } from './balance-move'
 import { LinePicker } from './LinePicker'
 import { CHART_HEIGHT } from './pace-classes'
-import { PaceLegend, type LegendItem } from './PaceLegend'
-import { PaceTable, type PaceColumn } from './PaceTable'
 import type { PaneProps } from './pane-props'
 
 const LINE_NAMES: Record<Period, { current: string; previous: string }> = {
@@ -154,7 +154,14 @@ export function Pace({ dashboard: d, className = '' }: PaneProps) {
           </p>
         </div>
       ) : asTable ? (
-        <PaceTable dashboard={d} columns={columns} rows={rows} caption={allSpending ? `Spending so far, ${d.window.label}` : label} />
+        <PaceTable
+          buckets={d.series.buckets}
+          granularity={d.series.granularity}
+          columns={columns}
+          rows={rows}
+          caption={allSpending ? `Spending so far, ${d.window.label}` : label}
+          className={`mt-2 ${CHART_HEIGHT}`}
+        />
       ) : (
         <>
           <div className={`mt-2 w-full ${CHART_HEIGHT}`}>

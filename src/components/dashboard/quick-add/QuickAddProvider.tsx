@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Dialog } from '~/components/ui/Dialog'
 import { useSpending } from '~/hooks/useSpending'
 import { usePreferences } from '~/hooks/usePreferences'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { QuickAddContext, type OpenedPreset, type QuickAddPreset } from './quick-add-context'
 import { QuickAddFlow } from './QuickAddFlow'
 
@@ -49,7 +49,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
         open={preset !== null && ready}
         onClose={close}
         dirty={dirty}
-        title={m.quick_add_dialog_title()}
+        title={messages.quick_add_dialog_title()}
         size="md"
         quiet
         context={context || undefined}

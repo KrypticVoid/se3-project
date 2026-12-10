@@ -13,7 +13,7 @@ import { useSpending } from '~/hooks/useSpending'
 import { budgetName } from '~/lib/spending/insights'
 import { firstOf, goalSentence, planSentence } from '~/lib/spending/plan-words'
 import type { Budget, Goal } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { BudgetDetail } from './BudgetDetail'
 import { BudgetDialog } from './BudgetDialog'
 import { GoalDetail } from './GoalDetail'
@@ -84,9 +84,9 @@ export function PlanPage() {
     await changeBudgets({ op: 'upsert', items })
     const added = items.map((b) => b.id)
     notify({
-      message: m.plan_toast_suggested_added({ count: added.length }),
+      message: messages.plan_toast_suggested_added({ count: added.length }),
       // Undo removes just these, keeping any other edits made meanwhile.
-      action: { label: m.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'remove', ids: added })) },
+      action: { label: messages.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'remove', ids: added })) },
     })
   }
 
@@ -104,8 +104,8 @@ export function PlanPage() {
   async function deleteBudget(budget: Budget) {
     await changeBudgets({ op: 'remove', ids: [budget.id] })
     notify({
-      message: m.plan_toast_budget_deleted({ name: budgetName(budget) }),
-      action: { label: m.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'upsert', items: [budget] })) },
+      message: messages.plan_toast_budget_deleted({ name: budgetName(budget) }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => changeBudgets({ op: 'upsert', items: [budget] })) },
     })
   }
 
@@ -114,8 +114,8 @@ export function PlanPage() {
     const links = d.goalLinks
     await changeGoals({ op: 'remove', ids: [goal.id] })
     notify({
-      message: m.plan_toast_goal_deleted({ name: goal.name }),
-      action: { label: m.common_undo(), onClick: () => void safely(() => restoreGoal(goal, links)) },
+      message: messages.plan_toast_goal_deleted({ name: goal.name }),
+      action: { label: messages.common_undo(), onClick: () => void safely(() => restoreGoal(goal, links)) },
     })
   }
 
@@ -126,24 +126,24 @@ export function PlanPage() {
     view === 'budgets' ? (
       <EmptyState
         illustration="jar"
-        title={m.plan_budgets_empty_title()}
+        title={messages.plan_budgets_empty_title()}
         action={
           suggestions.length > 0 ? (
             <button type="button" onClick={() => setSuggesting(true)} className="btn btn-primary px-4 text-sm">
               <Icon name="sparkle" className="size-4" />
-              {m.plan_budgets_suggest_start()}
+              {messages.plan_budgets_suggest_start()}
             </button>
           ) : (
             <button type="button" onClick={() => setBudgetEditor({})} className="btn btn-primary px-4 text-sm">
               <Icon name="plus" className="size-4" />
-              {m.plan_budget_new()}
+              {messages.plan_budget_new()}
             </button>
           )
         }
       >
         {suggestions.length > 0 ? (
           <ParaglideMessage
-            message={m.plan_budgets_empty_body_suggest}
+            message={messages.plan_budgets_empty_body_suggest}
             markup={{
               action: ({ children }) => (
                 <button type="button" onClick={() => setBudgetEditor({})} className="inline-action text-accent-text underline-offset-2 hover:underline">
@@ -153,21 +153,21 @@ export function PlanPage() {
             }}
           />
         ) : (
-          m.plan_budgets_empty_body()
+          messages.plan_budgets_empty_body()
         )}
       </EmptyState>
     ) : (
       <EmptyState
         illustration="goal"
-        title={m.plan_goals_empty_title()}
+        title={messages.plan_goals_empty_title()}
         action={
           <button type="button" onClick={() => setGoalEditor({})} className="btn btn-secondary px-4 text-sm">
             <Icon name="plus" className="size-4" />
-            {m.plan_goal_new()}
+            {messages.plan_goal_new()}
           </button>
         }
       >
-        {m.plan_goals_empty_body()}
+        {messages.plan_goals_empty_body()}
       </EmptyState>
     )
 
@@ -217,7 +217,7 @@ export function PlanPage() {
               className="-ml-2 mb-3 inline-flex min-h-11 shrink-0 items-center gap-1 self-start rounded-control px-2 text-sm text-foreground-secondary hover:text-ink"
             >
               <Icon name="chevron-left" className="size-4" />
-              {view === 'budgets' ? m.plan_back_budgets() : m.plan_back_goals()}
+              {view === 'budgets' ? messages.plan_back_budgets() : messages.plan_back_goals()}
             </Link>
             {/* The way back stays put; the budget or goal scrolls under it. */}
             <div className="scroll-area min-h-0 flex-1 pb-6">{detail(true)}</div>
@@ -228,21 +228,21 @@ export function PlanPage() {
               <TabList
                 idPrefix="plan"
                 panelId="plan-panel"
-                label={m.plan_tabs_label()}
+                label={messages.plan_tabs_label()}
                 variant="segmented"
                 className={wide ? 'w-56' : 'w-full'}
                 value={view}
                 onChange={showView}
                 tabs={[
-                  { id: 'budgets', label: m.plan_tab_budgets() },
-                  { id: 'goals', label: m.plan_tab_goals() },
+                  { id: 'budgets', label: messages.plan_tab_budgets() },
+                  { id: 'goals', label: messages.plan_tab_goals() },
                 ]}
               />
               {/* An empty list's own invitation is the one call to act. */}
               {wide && !empty && (
                 <button type="button" onClick={newThing} className={`${QUIET_BUTTON} -mr-2`}>
                   <Icon name="plus" className="size-4" />
-                  {view === 'budgets' ? m.plan_budget_new() : m.plan_goal_new()}
+                  {view === 'budgets' ? messages.plan_budget_new() : messages.plan_goal_new()}
                 </button>
               )}
             </div>
@@ -265,7 +265,7 @@ export function PlanPage() {
                     groups={view === 'budgets' ? budgets : goals}
                     selectedId={view === 'budgets' ? shownBudget?.id : shownGoal?.goal.id}
                     compact={!wide}
-                    label={view === 'budgets' ? m.plan_list_budgets_label() : m.plan_list_goals_label()}
+                    label={view === 'budgets' ? messages.plan_list_budgets_label() : messages.plan_list_goals_label()}
                     onOpen={() => {
                       if (!wide) openedFrom.current = historyIndex()
                     }}
@@ -278,13 +278,13 @@ export function PlanPage() {
                   {!wide && (
                     <button type="button" onClick={newThing} className={`${QUIET_BUTTON} -ml-2`}>
                       <Icon name="plus" className="size-4" />
-                      {view === 'budgets' ? m.plan_budget_new() : m.plan_goal_new()}
+                      {view === 'budgets' ? messages.plan_budget_new() : messages.plan_goal_new()}
                     </button>
                   )}
                   {view === 'budgets' && suggestions.length > 0 && (
                     <button type="button" onClick={() => setSuggesting(true)} className={`${QUIET_BUTTON} ${wide ? '-ml-2' : ''}`}>
                       <Icon name="sparkle" className="size-4" />
-                      {m.plan_budgets_suggest_more()}
+                      {messages.plan_budgets_suggest_more()}
                     </button>
                   )}
                 </div>
@@ -296,7 +296,7 @@ export function PlanPage() {
         {wide && (
           <section
             aria-labelledby={empty ? undefined : 'plan-detail-title'}
-            aria-label={empty ? (view === 'budgets' ? m.plan_budgets_empty_title() : m.plan_goals_empty_title()) : undefined}
+            aria-label={empty ? (view === 'budgets' ? messages.plan_budgets_empty_title() : messages.plan_goals_empty_title()) : undefined}
             className="glass flex min-h-0 min-w-0 flex-col px-7 py-6 lg:short:px-6 lg:short:py-4"
           >
             {empty ? <div className="m-auto">{emptyState}</div> : detail(false)}

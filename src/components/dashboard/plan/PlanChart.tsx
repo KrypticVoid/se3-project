@@ -5,7 +5,7 @@ import { PaceTable, type PaceColumn } from '~/components/charts/PaceTable'
 import type { ChartStep, Comparison, PlotLine, Target } from '~/components/charts/pace-line'
 import { Icon } from '~/components/ui/Icon'
 import type { Granularity } from '~/lib/spending/periods'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 type PlanChartProps = {
   compact: boolean
@@ -39,11 +39,11 @@ export function PlanChart({ compact, buckets, granularity, line, comparison = nu
         <button
           type="button"
           className="btn btn-ghost min-h-8 shrink-0 px-2 text-xs whitespace-nowrap max-lg:min-h-11"
-          aria-label={asTable ? m.plan_chart_view_chart_label() : m.plan_chart_view_table_label()}
+          aria-label={asTable ? messages.plan_chart_view_chart_label() : messages.plan_chart_view_table_label()}
           onClick={() => setAsTable((v) => !v)}
         >
           <Icon name={asTable ? 'chart' : 'table'} className="size-4" />
-          {asTable ? m.plan_chart_view_chart() : m.plan_chart_view_table()}
+          {asTable ? messages.plan_chart_view_chart() : messages.plan_chart_view_table()}
         </button>
       </div>
       {asTable ? (

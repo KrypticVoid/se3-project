@@ -2,7 +2,7 @@ import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { FieldError } from '~/components/ui/FieldError'
 import { Icon } from '~/components/ui/Icon'
 import { SelectField } from '~/components/ui/SelectField'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { AccountField } from './AccountField'
 import { DateField } from './DateField'
 import { MAX_NOTE } from './quick-add-flow'
@@ -41,10 +41,10 @@ export function DetailsStep({
             id={`${ids}-budget`}
             focusKey="budget"
             className=""
-            label={m.quick_add_budget_select_label()}
+            label={messages.quick_add_budget_select_label()}
             value={draft.budgetId}
             onChange={(budgetId) => update({ budgetId })}
-            options={[{ value: '', label: m.quick_add_budget_select_none() }, ...ctx.customBudgets.map((b) => ({ value: b.id, label: b.name }))]}
+            options={[{ value: '', label: messages.quick_add_budget_select_none() }, ...ctx.customBudgets.map((b) => ({ value: b.id, label: b.name }))]}
           />
         )}
         {received && ctx.savingsGoals.length > 0 && (
@@ -52,17 +52,17 @@ export function DetailsStep({
             id={`${ids}-income-goal`}
             focusKey="income-goal"
             className=""
-            label={m.quick_add_income_goal_label()}
+            label={messages.quick_add_income_goal_label()}
             value={draft.incomeGoalId}
             onChange={(incomeGoalId) => update({ incomeGoalId })}
-            options={[{ value: '', label: m.quick_add_income_goal_none() }, ...ctx.savingsGoals.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[{ value: '', label: messages.quick_add_income_goal_none() }, ...ctx.savingsGoals.map((g) => ({ value: g.id, label: g.name }))]}
           />
         )}
         {noteOpen || draft.note ? (
           <div>
             <label htmlFor={`${ids}-note`} className={STEP_LABEL}>
               <ParaglideMessage
-                message={m.quick_add_note_label}
+                message={messages.quick_add_note_label}
                 markup={{ optional: ({ children }) => <span className="text-foreground-muted">{children}</span> }}
               />
             </label>
@@ -72,7 +72,7 @@ export function DetailsStep({
               maxLength={MAX_NOTE}
               enterKeyHint="next"
               autoComplete="off"
-              placeholder={m.quick_add_note_placeholder()}
+              placeholder={messages.quick_add_note_placeholder()}
               value={draft.note}
               onChange={(e) => update({ note: e.target.value })}
               aria-invalid={errors.note ? true : undefined}
@@ -88,7 +88,7 @@ export function DetailsStep({
             className="-my-2 inline-flex min-h-10 items-center gap-1.5 self-start rounded-control text-sm text-accent-text hover:underline"
           >
             <Icon name="pencil" className="size-4" />
-            {m.quick_add_note_add()}
+            {messages.quick_add_note_add()}
           </button>
         )}
       </div>

@@ -19,7 +19,7 @@ import {
   type LineId,
   type Slot,
 } from '~/lib/spending/chart-lines'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { LineChoice } from './LineChoice'
 
 const PANEL_GAP = 6
@@ -174,7 +174,7 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
         createPortal(
           <>
             <span id={hintId} hidden>
-              {m.overview_lines_hint()}
+              {messages.overview_lines_hint()}
             </span>
             {supported && (
               // popover="auto" owned by the trigger: the browser handles outside press, Escape and focus return.
@@ -183,17 +183,17 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
                 id={panelId}
                 popover="auto"
                 role="dialog"
-                aria-label={m.overview_lines_panel_label()}
+                aria-label={messages.overview_lines_panel_label()}
                 className="fixed inset-auto z-60 m-0 overflow-y-auto overscroll-contain rounded-[14px] border border-border-light bg-card p-2 text-sm text-foreground shadow-[var(--shadow-pop)] transition-[opacity,translate] duration-150 ease-out [scrollbar-width:thin] starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
               >
                 <fieldset>
-                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{m.overview_lines_totals_legend()}</legend>
+                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{messages.overview_lines_totals_legend()}</legend>
                   {totals.map((id) => row(id))}
                   {categories.length > 0 && (
                     <details open={categoriesOpen} onToggle={(event) => setCategoriesOpen(event.currentTarget.open)} className="group">
                       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2.5 rounded-control px-2 text-foreground-secondary select-none hover:bg-surface sm:min-h-8 [&::-webkit-details-marker]:hidden">
                         <Icon name="chevron-right" className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-open:rotate-90" />
-                        {m.overview_lines_categories()}
+                        {messages.overview_lines_categories()}
                       </summary>
                       <div className="pb-1">
                         {categories.map((id) => {
@@ -207,23 +207,23 @@ export function LinePicker({ dashboard: d, value, slots, onChange }: LinePickerP
 
                 <div aria-hidden="true" className="mx-2 my-1.5 h-px bg-border-light" />
                 <fieldset>
-                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{m.overview_lines_balances_legend()}</legend>
+                  <legend className="px-2 pt-1 pb-1.5 text-xs text-foreground-muted">{messages.overview_lines_balances_legend()}</legend>
                   {balances.map((id) => row(id))}
                   {balances.length < 2 && (
                     <p className="px-2 pt-0.5 pb-1.5 text-xs leading-relaxed text-foreground-secondary">
                       {balances.length === 0 ? (
-                        <ParaglideMessage message={m.overview_lines_track_either} markup={createLinks} />
+                        <ParaglideMessage message={messages.overview_lines_track_either} markup={createLinks} />
                       ) : balances[0] === 'owed' ? (
-                        <ParaglideMessage message={m.overview_lines_track_save} markup={{ save: createLinks.save }} />
+                        <ParaglideMessage message={messages.overview_lines_track_save} markup={{ save: createLinks.save }} />
                       ) : (
-                        <ParaglideMessage message={m.overview_lines_track_debt} markup={{ debt: createLinks.debt }} />
+                        <ParaglideMessage message={messages.overview_lines_track_debt} markup={{ debt: createLinks.debt }} />
                       )}
                     </p>
                   )}
                 </fieldset>
 
                 <p id={noteId} aria-live="polite" className="px-2 pt-1 pb-0.5 text-xs text-foreground-muted">
-                  {full ? m.overview_lines_limit() : ''}
+                  {full ? messages.overview_lines_limit() : ''}
                 </p>
               </div>
             )}

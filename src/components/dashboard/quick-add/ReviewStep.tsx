@@ -2,7 +2,7 @@ import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { Fragment } from 'react'
 import { Icon } from '~/components/ui/Icon'
 import type { Dashboard } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import {
   buildLink,
   buildTransaction,
@@ -27,17 +27,17 @@ const EFFECT_TONE_TEXT: Record<EffectTone, string> = {
 }
 
 const ANSWER_NAMES: Record<ReviewAnswer, () => string> = {
-  type: m.quick_add_review_answer_type,
-  amount: m.quick_add_review_answer_amount,
-  where: m.quick_add_review_answer_where,
-  payer: m.quick_add_review_answer_payer,
-  category: m.quick_add_review_answer_category,
-  budget: m.quick_add_review_answer_budget,
-  account: m.quick_add_review_answer_account,
-  date: m.quick_add_review_answer_date,
-  transaction: m.quick_add_review_answer_transaction,
-  goal: m.quick_add_review_answer_goal,
-  debt: m.quick_add_review_answer_debt,
+  type: messages.quick_add_review_answer_type,
+  amount: messages.quick_add_review_answer_amount,
+  where: messages.quick_add_review_answer_where,
+  payer: messages.quick_add_review_answer_payer,
+  category: messages.quick_add_review_answer_category,
+  budget: messages.quick_add_review_answer_budget,
+  account: messages.quick_add_review_answer_account,
+  date: messages.quick_add_review_answer_date,
+  transaction: messages.quick_add_review_answer_transaction,
+  goal: messages.quick_add_review_answer_goal,
+  debt: messages.quick_add_review_answer_debt,
 }
 
 /** The answers read back as quiet underlined words that open their step again. */
@@ -69,7 +69,7 @@ export function ReviewStep({
       <button
         type="button"
         onClick={() => onEdit(step, part.focus)}
-        aria-label={part.what && m.quick_add_review_change({ what: ANSWER_NAMES[part.what](), answer: part.text })}
+        aria-label={part.what && messages.quick_add_review_change({ what: ANSWER_NAMES[part.what](), answer: part.text })}
         className={className}
       >
         {part.text}
@@ -102,10 +102,10 @@ export function ReviewStep({
             <button
               type="button"
               onClick={() => onEdit('details', 'note')}
-              aria-label={m.quick_add_review_change_note({ note })}
+              aria-label={messages.quick_add_review_change_note({ note })}
               className={`${ANSWER} text-left text-md text-foreground-secondary`}
             >
-              {m.quick_add_review_note({ note })}
+              {messages.quick_add_review_note({ note })}
             </button>
           ) : (
             <button
@@ -114,7 +114,7 @@ export function ReviewStep({
               className="inline-flex min-h-9 items-center gap-1.5 rounded-control text-sm text-foreground-muted transition-colors hover:text-accent-text"
             >
               <Icon name="pencil" className="size-4" />
-              {m.quick_add_note_add()}
+              {messages.quick_add_note_add()}
             </button>
           )}
         </div>
@@ -128,7 +128,7 @@ export function ReviewStep({
               {effects.slice(0, 2).map((e) => (
                 <li key={e.key}>
                   <ParaglideMessage
-                    message={m.quick_add_effect_change}
+                    message={messages.quick_add_effect_change}
                     inputs={{ label: e.label, from: e.from, to: e.to }}
                     markup={{
                       before: ({ children }) => <span className="num">{children}</span>,
@@ -137,7 +137,7 @@ export function ReviewStep({
                   />
                 </li>
               ))}
-              {effects.length > 2 && <li className="text-foreground-muted">{m.quick_add_effect_more({ count: effects.length - 2 })}</li>}
+              {effects.length > 2 && <li className="text-foreground-muted">{messages.quick_add_effect_more({ count: effects.length - 2 })}</li>}
               {linked?.spending && <li>{linked.spending}</li>}
             </ul>
           )}

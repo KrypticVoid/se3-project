@@ -2,7 +2,7 @@ import { QUICK_ADD_KINDS } from '~/components/dashboard/quick-add/quick-add-flow
 import { Icon } from '~/components/ui/Icon'
 import { useQuickAdd } from '~/hooks/useQuickAdd'
 import { usePreferences } from '~/hooks/usePreferences'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 const ADD_KEY = 'N'
 
@@ -11,7 +11,7 @@ export function AddTile({ className = '' }: { className?: string }) {
   const { openQuickAdd } = useQuickAdd()
   const { shortcuts } = usePreferences()
   return (
-    <section aria-label={m.overview_add_label()} className={`glass min-w-0 flex-col justify-between gap-4 p-4 lg:short:gap-3 lg:short:p-3.5 ${className}`}>
+    <section aria-label={messages.overview_add_label()} className={`glass min-w-0 flex-col justify-between gap-4 p-4 lg:short:gap-3 lg:short:p-3.5 ${className}`}>
       <button
         type="button"
         onClick={() => openQuickAdd()}
@@ -22,9 +22,9 @@ export function AddTile({ className = '' }: { className?: string }) {
           <Icon name="plus" className="size-5" />
         </span>
         <span className="min-w-0">
-          <span className="block text-md font-medium text-ink group-hover:underline">{m.overview_add_title()}</span>
+          <span className="block text-md font-medium text-ink group-hover:underline">{messages.overview_add_title()}</span>
           <span className="mt-0.5 block truncate text-sm text-foreground-muted">
-            {m.overview_add_hint()}
+            {messages.overview_add_hint()}
             {shortcuts && (
               <>
                 {' · '}

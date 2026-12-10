@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAiRead } from '~/hooks/useAiRead'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { InsightItem, type Note } from './InsightItem'
 import { PaneHeading } from './PaneHeading'
 import type { PaneProps } from './pane-props'
@@ -56,7 +56,7 @@ export function Insights({
           )
         }
       >
-        {m.overview_insights_title()}
+        {messages.overview_insights_title()}
       </PaneHeading>
       <div
         ref={listRef}
@@ -72,7 +72,7 @@ export function Insights({
           {read && <p className="pt-1.5 pb-3 font-display text-[1.0625rem] leading-snug text-ink lg:short:pb-2 lg:short:text-md">{read.headline}</p>}
           {notes.length === 0 ? (
             <p className="pt-1 pb-3 text-md text-foreground-secondary">
-              {quiet ? m.overview_insights_empty_quiet() : m.overview_insights_empty_steady()}
+              {quiet ? messages.overview_insights_empty_quiet() : messages.overview_insights_empty_steady()}
             </p>
           ) : (
             <>
@@ -98,7 +98,7 @@ export function Insights({
                   }}
                   className="inline-action mt-1 mb-1 text-sm font-medium text-accent-text hover:underline"
                 >
-                  {m.overview_insights_show_all({ count: notes.length })}
+                  {messages.overview_insights_show_all({ count: notes.length })}
                 </button>
               )}
             </>

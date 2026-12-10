@@ -2,7 +2,7 @@ import { FieldError } from '~/components/ui/FieldError'
 import { Icon } from '~/components/ui/Icon'
 import { Segmented } from '~/components/ui/Segmented'
 import { MANUAL_ACCOUNT_LABEL } from '~/lib/spending/accounts'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { accountLabel } from './quick-add-flow'
 import { STEP_LABEL } from './step-classes'
 import type { StepProps } from './step-props'
@@ -16,12 +16,12 @@ export function AccountField({
   error,
 }: Pick<StepProps, 'draft' | 'ctx' | 'update' | 'ids'> & { error?: string }) {
   const into = draft.kind === 'received'
-  const label = into ? m.quick_add_account_label_into() : m.quick_add_account_label_paid()
+  const label = into ? messages.quick_add_account_label_into() : messages.quick_add_account_label_paid()
   if (ctx.payable.length <= 1) {
     const name = ctx.payable.length ? accountLabel(draft.accountId, ctx) : MANUAL_ACCOUNT_LABEL().toLowerCase()
     return (
       <p className="text-sm text-foreground-muted">
-        {into ? m.quick_add_account_only_into({ account: name }) : m.quick_add_account_only_paid({ account: name })}
+        {into ? messages.quick_add_account_only_into({ account: name }) : messages.quick_add_account_only_paid({ account: name })}
       </p>
     )
   }

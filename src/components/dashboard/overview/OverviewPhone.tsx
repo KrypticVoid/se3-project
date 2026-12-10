@@ -3,7 +3,7 @@ import { tabPanel } from '~/components/ui/tab-panel'
 import { TabList } from '~/components/ui/TabList'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Period } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { Glance } from './Glance'
 import { Insights } from './Insights'
 import { Pace } from './Pace'
@@ -12,9 +12,9 @@ import { WhereItWent } from './WhereItWent'
 type Story = 'summary' | 'notes' | 'where'
 
 const STORIES: { id: Story; label: () => string }[] = [
-  { id: 'summary', label: m.overview_story_summary },
-  { id: 'notes', label: m.overview_story_notes },
-  { id: 'where', label: m.overview_story_where },
+  { id: 'summary', label: messages.overview_story_summary },
+  { id: 'notes', label: messages.overview_story_notes },
+  { id: 'where', label: messages.overview_story_where },
 ]
 
 /** One story at a time under fixed tabs; all stay mounted so ORORA's read carries on whichever shows. */
@@ -29,11 +29,11 @@ export function OverviewPhone({ dashboard, period }: { dashboard: Dashboard; per
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <h2 className="sr-only">{m.overview_heading({ range: dashboard.window.label })}</h2>
+      <h2 className="sr-only">{messages.overview_heading({ range: dashboard.window.label })}</h2>
       {/* Tabs sized to their words, so "Worth knowing" never gets cut off. */}
       <TabList
         idPrefix="story"
-        label={m.overview_stories_label()}
+        label={messages.overview_stories_label()}
         value={story}
         onChange={show}
         tabs={STORIES.map((s) => ({ id: s.id, label: s.label() }))}

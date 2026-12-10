@@ -5,14 +5,14 @@ import { Icon, type IconName } from '~/components/ui/Icon'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
 import type { Insight, InsightTone } from '~/lib/spending/insights'
 import type { Period } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 export type Note = Insight & { followUp?: string }
 
 const INSIGHT_TONE_ICON: Record<InsightTone, { icon: IconName; label: () => string; className: string }> = {
-  warning: { icon: 'alert', label: m.overview_note_tone_warning, className: 'text-warning-text' },
-  positive: { icon: 'check', label: m.overview_note_tone_positive, className: 'text-success-text' },
-  neutral: { icon: 'sparkle', label: m.overview_note_tone_neutral, className: 'text-accent-text' },
+  warning: { icon: 'alert', label: messages.overview_note_tone_warning, className: 'text-warning-text' },
+  positive: { icon: 'check', label: messages.overview_note_tone_positive, className: 'text-success-text' },
+  neutral: { icon: 'sparkle', label: messages.overview_note_tone_neutral, className: 'text-accent-text' },
 }
 
 export function InsightItem({ insight, period, fromRead }: { insight: Note; period: Period | undefined; fromRead: boolean }) {
@@ -32,7 +32,7 @@ export function InsightItem({ insight, period, fromRead }: { insight: Note; peri
               className="inline-action font-medium whitespace-nowrap text-accent-text hover:underline"
             >
               <ParaglideMessage
-                message={m.overview_note_see_purchases}
+                message={messages.overview_note_see_purchases}
                 inputs={{ category: CATEGORY_LABELS[insight.category] }}
                 markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }}
               />
@@ -46,13 +46,13 @@ export function InsightItem({ insight, period, fromRead }: { insight: Note; peri
           {canAsk && (
             <button
               type="button"
-              onClick={() => ask(insight.followUp ?? m.overview_note_ask_question({ title: insight.title }), fromRead ? 'read' : 'insight')}
+              onClick={() => ask(insight.followUp ?? messages.overview_note_ask_question({ title: insight.title }), fromRead ? 'read' : 'insight')}
               onPointerEnter={preload}
               onFocus={preload}
               className="inline-action font-medium whitespace-nowrap text-accent-text hover:underline"
             >
               <ParaglideMessage
-                message={m.overview_note_ask}
+                message={messages.overview_note_ask}
                 inputs={{ title: insight.title }}
                 markup={{ sr: ({ children }) => <span className="sr-only">{children}</span> }}
               />

@@ -8,7 +8,7 @@ import { AUTO_PICK, suggestCategories, type MerchantHint, type Suggestion } from
 import { linkStatus, statusLine } from '~/lib/spending/goal-links'
 import { countsToward, goalEffect, withGoalLink, type BudgetRow, type Dashboard, type DashboardTransaction } from '~/lib/spending/insights'
 import { transactionSchema, type Account, type Goal, type Transaction } from '~/lib/spending/schema'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import type { MessagePart } from '~/paraglide/runtime.js'
 import type { Direction, QuickAddKind, QuickAddPreset } from './quick-add-context'
 
@@ -31,20 +31,20 @@ const kindInfoOf = (id: QuickAddKind, icon: IconName, label: () => string, hint:
   get question() { return question() },
 })
 
-const SPENT = kindInfoOf('spent', 'shopping', m.quick_add_kind_spent_label, m.quick_add_kind_spent_hint, m.quick_add_question_amount_spent)
+const SPENT = kindInfoOf('spent', 'shopping', messages.quick_add_kind_spent_label, messages.quick_add_kind_spent_hint, messages.quick_add_question_amount_spent)
 
 export const QUICK_ADD_KINDS: readonly KindInfo[] = [
   SPENT,
-  kindInfoOf('received', 'income', m.quick_add_kind_received_label, m.quick_add_kind_received_hint, m.quick_add_question_amount_received),
-  kindInfoOf('saved', 'savings', m.quick_add_kind_saved_label, m.quick_add_kind_saved_hint, m.quick_add_question_amount_saved),
-  kindInfoOf('debt', 'debt', m.quick_add_kind_debt_label, m.quick_add_kind_debt_hint, m.quick_add_question_amount_debt),
+  kindInfoOf('received', 'income', messages.quick_add_kind_received_label, messages.quick_add_kind_received_hint, messages.quick_add_question_amount_received),
+  kindInfoOf('saved', 'savings', messages.quick_add_kind_saved_label, messages.quick_add_kind_saved_hint, messages.quick_add_question_amount_saved),
+  kindInfoOf('debt', 'debt', messages.quick_add_kind_debt_label, messages.quick_add_kind_debt_hint, messages.quick_add_question_amount_debt),
 ]
 
 export const kindInfo = (kind: QuickAddKind) => QUICK_ADD_KINDS.find((k) => k.id === kind) ?? SPENT
 
 export const DIRECTION_LABELS: Record<'saved' | 'debt', Record<Direction, () => string>> = {
-  saved: { toward: m.quick_add_direction_saved_toward, away: m.quick_add_direction_saved_away },
-  debt: { toward: m.quick_add_direction_debt_toward, away: m.quick_add_direction_debt_away },
+  saved: { toward: messages.quick_add_direction_saved_toward, away: messages.quick_add_direction_saved_away },
+  debt: { toward: messages.quick_add_direction_debt_toward, away: messages.quick_add_direction_debt_away },
 }
 
 /** Limits from transactionSchema, checked as the customer goes rather than at the end. */
@@ -232,7 +232,7 @@ export function pickFromHistory(hint: MerchantHint, draft: Pick<QuickAddDraft, '
   return {
     merchant: hint.merchant,
     pickedCategory: hint.category,
-    pickReason: m.quick_add_category_reason_history({ count: hint.count, merchant: hint.merchant }),
+    pickReason: messages.quick_add_category_reason_history({ count: hint.count, merchant: hint.merchant }),
     ...(draft.amountText.trim() ? {} : { amountText: formatMoneyInput(hint.lastAmount) }),
   }
 }
@@ -284,35 +284,35 @@ export function stepBefore(step: StepId, path: readonly StepId[], kind: QuickAdd
 }
 
 const DETAILS_QUESTIONS: Record<QuickAddKind, () => string> = {
-  spent: m.quick_add_question_details_spent,
-  received: m.quick_add_question_details_received,
-  saved: m.quick_add_question_details_date,
-  debt: m.quick_add_question_details_date,
+  spent: messages.quick_add_question_details_spent,
+  received: messages.quick_add_question_details_received,
+  saved: messages.quick_add_question_details_date,
+  debt: messages.quick_add_question_details_date,
 }
 
 const AMOUNT_QUESTIONS: Record<'saved' | 'debt', Record<Direction, () => string>> = {
-  saved: { toward: m.quick_add_question_amount_saved_in, away: m.quick_add_question_amount_saved_out },
-  debt: { toward: m.quick_add_question_amount_debt_paid, away: m.quick_add_question_amount_debt_borrowed },
+  saved: { toward: messages.quick_add_question_amount_saved_in, away: messages.quick_add_question_amount_saved_out },
+  debt: { toward: messages.quick_add_question_amount_debt_paid, away: messages.quick_add_question_amount_debt_borrowed },
 }
 
 export function questionFor(step: StepId, draft: QuickAddDraft, ctx: FlowContext): string {
   switch (step) {
     case 'kind':
-      return m.quick_add_question_kind()
+      return messages.quick_add_question_kind()
     case 'amount':
       return draft.kind === 'saved' || draft.kind === 'debt' ? AMOUNT_QUESTIONS[draft.kind][draft.direction]() : kindInfo(draft.kind).question
     case 'link':
-      return m.quick_add_question_link()
+      return messages.quick_add_question_link()
     case 'where':
-      return draft.kind === 'received' ? m.quick_add_question_where_received() : m.quick_add_question_where_spent()
+      return draft.kind === 'received' ? messages.quick_add_question_where_received() : messages.quick_add_question_where_spent()
     case 'category':
-      return m.quick_add_question_category()
+      return messages.quick_add_question_category()
     case 'goal':
-      return draft.kind === 'debt' ? m.quick_add_question_goal_debt() : m.quick_add_question_goal_saved()
+      return draft.kind === 'debt' ? messages.quick_add_question_goal_debt() : messages.quick_add_question_goal_saved()
     case 'details':
-      return (draft.kind === 'spent' || draft.kind === 'received') && ctx.payable.length > 1 ? DETAILS_QUESTIONS[draft.kind]() : m.quick_add_question_details_date()
+      return (draft.kind === 'spent' || draft.kind === 'received') && ctx.payable.length > 1 ? DETAILS_QUESTIONS[draft.kind]() : messages.quick_add_question_details_date()
     case 'review':
-      return m.quick_add_question_review()
+      return messages.quick_add_question_review()
   }
 }
 
@@ -321,37 +321,37 @@ export function validateStep(step: StepId, draft: QuickAddDraft, ctx: FlowContex
   switch (step) {
     case 'amount': {
       const cents = parseRandsToCents(draft.amountText)
-      if (cents === null || cents <= 0) errors.amount = m.quick_add_error_amount_invalid()
-      else if (cents > MAX_AMOUNT) errors.amount = m.quick_add_error_amount_too_large()
+      if (cents === null || cents <= 0) errors.amount = messages.quick_add_error_amount_invalid()
+      else if (cents > MAX_AMOUNT) errors.amount = messages.quick_add_error_amount_too_large()
       break
     }
     case 'where':
-      if (draft.merchant.trim().length > MAX_MERCHANT) errors.merchant = m.quick_add_error_merchant_long({ max: MAX_MERCHANT })
+      if (draft.merchant.trim().length > MAX_MERCHANT) errors.merchant = messages.quick_add_error_merchant_long({ max: MAX_MERCHANT })
       break
     case 'category':
-      if (draft.kind === 'spent' && !categoryFor(draft, ctx).category) errors.category = m.quick_add_error_category_required()
+      if (draft.kind === 'spent' && !categoryFor(draft, ctx).category) errors.category = messages.quick_add_error_category_required()
       break
     case 'goal':
-      if ((draft.kind === 'saved' || draft.kind === 'debt') && !goalOf(draft, ctx)) errors.goal = m.quick_add_error_goal_required()
+      if ((draft.kind === 'saved' || draft.kind === 'debt') && !goalOf(draft, ctx)) errors.goal = messages.quick_add_error_goal_required()
       break
     case 'link': {
       if (!asksLink(draft, ctx)) break
       const picked = draft.linkId ? ctx.transactions.find((t) => t.id === draft.linkId) : undefined
       const goal = goalOf(draft, ctx)
-      if (!draft.linkId && !draft.linkAnswered) errors.link = m.quick_add_error_link_required()
-      else if (draft.linkId && !picked) errors.link = m.quick_add_error_link_gone()
+      if (!draft.linkId && !draft.linkAnswered) errors.link = messages.quick_add_error_link_required()
+      else if (draft.linkId && !picked) errors.link = messages.quick_add_error_link_gone()
       else if (picked && goal) {
         const status = linkStatus(picked, goal, ctx.goals, ctx.transactions)
-        if (!status.ok) errors.link = m.quick_add_error_link_blocked({ reason: statusLine(status) ?? '' })
+        if (!status.ok) errors.link = messages.quick_add_error_link_blocked({ reason: statusLine(status) ?? '' })
       }
       break
     }
     case 'details':
-      if (!isoDateSchema.safeParse(draft.date).success) errors.date = m.quick_add_error_date_required()
-      else if (draft.date > ctx.today) errors.date = m.quick_add_error_date_future()
-      else if (ctx.historyFrom && draft.date < ctx.historyFrom) errors.date = m.quick_add_error_date_before_history({ date: formatDayYear(ctx.historyFrom) })
-      if (!accountOk(draft.accountId, ctx)) errors.account = m.quick_add_error_account_required()
-      if (draft.note.trim().length > MAX_NOTE) errors.note = m.quick_add_error_note_long({ max: MAX_NOTE })
+      if (!isoDateSchema.safeParse(draft.date).success) errors.date = messages.quick_add_error_date_required()
+      else if (draft.date > ctx.today) errors.date = messages.quick_add_error_date_future()
+      else if (ctx.historyFrom && draft.date < ctx.historyFrom) errors.date = messages.quick_add_error_date_before_history({ date: formatDayYear(ctx.historyFrom) })
+      if (!accountOk(draft.accountId, ctx)) errors.account = messages.quick_add_error_account_required()
+      if (draft.note.trim().length > MAX_NOTE) errors.note = messages.quick_add_error_note_long({ max: MAX_NOTE })
       break
   }
   return errors
@@ -406,8 +406,8 @@ export function buildTransaction(draft: QuickAddDraft, ctx: FlowContext): Transa
       const target = ctx.savingsGoals.find((g) => g.id === draft.incomeGoalId)
       return {
         ...base,
-        merchant: draft.merchant.trim() || m.quick_add_received_merchant_default(),
-        description: note || (target ? m.quick_add_received_goal_description({ goal: target.name }) : ''),
+        merchant: draft.merchant.trim() || messages.quick_add_received_merchant_default(),
+        description: note || (target ? messages.quick_add_received_goal_description({ goal: target.name }) : ''),
         category: 'income',
         amount,
         ...(target ? { goalId: target.id } : {}),
@@ -447,14 +447,14 @@ export function summarize(t: Transaction, goalName?: string): string {
   switch (t.category) {
     case 'income':
       return t.goalId && goalName
-        ? m.quick_add_toast_received_goal({ amount: money, merchant: t.merchant, goal: goalName })
-        : m.quick_add_toast_received({ amount: money, merchant: t.merchant })
+        ? messages.quick_add_toast_received_goal({ amount: money, merchant: t.merchant, goal: goalName })
+        : messages.quick_add_toast_received({ amount: money, merchant: t.merchant })
     case 'savings':
-      return t.amount < 0 ? m.quick_add_toast_saved_in({ amount: money, goal: t.merchant }) : m.quick_add_toast_saved_out({ amount: money, goal: t.merchant })
+      return t.amount < 0 ? messages.quick_add_toast_saved_in({ amount: money, goal: t.merchant }) : messages.quick_add_toast_saved_out({ amount: money, goal: t.merchant })
     case 'debt':
-      return t.amount < 0 ? m.quick_add_toast_debt_paid({ amount: money, debt: t.merchant }) : m.quick_add_toast_debt_borrowed({ amount: money, debt: t.merchant })
+      return t.amount < 0 ? messages.quick_add_toast_debt_paid({ amount: money, debt: t.merchant }) : messages.quick_add_toast_debt_borrowed({ amount: money, debt: t.merchant })
     default:
-      return m.quick_add_toast_spent({ amount: money, merchant: t.merchant, category: CATEGORY_LABELS[t.category] })
+      return messages.quick_add_toast_spent({ amount: money, merchant: t.merchant, category: CATEGORY_LABELS[t.category] })
   }
 }
 
@@ -464,7 +464,7 @@ export type Effect = { key: string; icon: IconName; label: string; from: string;
 
 // Whole rands unless that would read 'R 0', so a 30-cent overspend still says what it is.
 const leftOrOver = (cents: number) =>
-  cents >= 0 ? m.quick_add_effect_left({ amount: formatMoneyWholeOrCents(cents) }) : m.quick_add_effect_over({ amount: formatMoneyWholeOrCents(-cents) })
+  cents >= 0 ? messages.quick_add_effect_left({ amount: formatMoneyWholeOrCents(cents) }) : messages.quick_add_effect_over({ amount: formatMoneyWholeOrCents(-cents) })
 
 /** What saving this transaction would do to every budget and goal it touches. */
 export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals'>): Effect[] {
@@ -475,7 +475,7 @@ export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals
     effects.push({
       key: `budget-${row.id}`,
       icon: row.category ?? 'flag',
-      label: m.quick_add_budget_label({ name: row.name }),
+      label: messages.quick_add_budget_label({ name: row.name }),
       from: leftOrOver(row.remaining),
       to: leftOrOver(after),
       tone: after < 0 ? 'bad' : after < row.limit * 0.1 ? 'warn' : 'neutral',
@@ -490,8 +490,8 @@ export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals
         key: `goal-${row.goal.id}`,
         icon: 'savings',
         label: row.goal.name,
-        from: m.quick_add_effect_saved({ amount: formatMoneyWhole(row.current) }),
-        to: m.quick_add_effect_saved({ amount: formatMoneyWhole(after) }),
+        from: messages.quick_add_effect_saved({ amount: formatMoneyWhole(row.current) }),
+        to: messages.quick_add_effect_saved({ amount: formatMoneyWhole(after) }),
         tone: move > 0 ? 'good' : 'warn',
       })
     } else {
@@ -500,8 +500,8 @@ export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals
         key: `goal-${row.goal.id}`,
         icon: 'debt',
         label: row.goal.name,
-        from: m.quick_add_effect_owed({ amount: formatMoneyWhole(row.current) }),
-        to: m.quick_add_effect_owed({ amount: formatMoneyWhole(after) }),
+        from: messages.quick_add_effect_owed({ amount: formatMoneyWhole(row.current) }),
+        to: messages.quick_add_effect_owed({ amount: formatMoneyWhole(after) }),
         tone: move > 0 ? 'good' : 'bad',
       })
     }
@@ -515,16 +515,16 @@ export function linkEffects(link: NonNullable<ReturnType<typeof buildLink>>, d: 
   const spent = transaction.amount < 0 && isSpendingCategory(transaction.category)
   return {
     effects: effectsOf(counted, d),
-    spending: spent ? m.quick_add_effect_stops_spending({ category: CATEGORY_LABELS[transaction.category].toLowerCase() }) : null,
+    spending: spent ? messages.quick_add_effect_stops_spending({ category: CATEGORY_LABELS[transaction.category].toLowerCase() }) : null,
   }
 }
 
 /** The quiet line on the review when nothing the customer tracks changes. */
 /** What adding it changes when no budget or goal moves; the category is already in the details above. */
 export function noEffectLine(tx: Transaction): string {
-  if (tx.category === 'income') return m.quick_add_effect_none_income()
-  if (tx.amount < 0 && tx.category !== 'savings' && tx.category !== 'debt') return m.quick_add_effect_none_budget()
-  return m.quick_add_effect_none_goal()
+  if (tx.category === 'income') return messages.quick_add_effect_none_income()
+  if (tx.amount < 0 && tx.category !== 'savings' && tx.category !== 'debt') return messages.quick_add_effect_none_budget()
+  return messages.quick_add_effect_none_goal()
 }
 
 /** The answers the review names for screen readers ("Change amount, R 250,00"). */
@@ -541,8 +541,8 @@ export type ReviewPart = {
 
 /** "today", "yesterday", "3 Nov", or "3 Nov 2025" for another year. */
 export function dayLabel(date: IsoDate, today: IsoDate): string {
-  if (date === today) return m.quick_add_day_today()
-  if (date === addDays(today, -1)) return m.quick_add_day_yesterday()
+  if (date === today) return messages.quick_add_day_today()
+  if (date === addDays(today, -1)) return messages.quick_add_day_yesterday()
   return date.slice(0, 4) === today.slice(0, 4) ? formatDay(date) : formatDayYear(date)
 }
 
@@ -583,16 +583,16 @@ function readSentence(parts: MessagePart[], goal: 'goal' | 'debt' = 'goal'): Rev
 
 export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSummary {
   const amount = parseRandsToCents(draft.amountText)
-  const money = amount ? formatMoney(amount) : m.quick_add_review_amount_missing()
+  const money = amount ? formatMoney(amount) : messages.quick_add_review_amount_missing()
   const goalWhat = draft.kind === 'saved' ? 'goal' : 'debt'
-  const goalName = () => goalOf(draft, ctx)?.name ?? (draft.kind === 'saved' ? m.quick_add_review_goal_missing() : m.quick_add_review_debt_missing())
+  const goalName = () => goalOf(draft, ctx)?.name ?? (draft.kind === 'saved' ? messages.quick_add_review_goal_missing() : messages.quick_add_review_debt_missing())
   const details: ReviewPart[] = []
   const detail = (t: string, step: StepId, what: ReviewAnswer, focus?: string) => details.push({ text: t, step, what, ...(focus ? { focus } : {}) })
 
   // A linked transaction brings its amount and day: only the two choices made here are answers.
   const linked = linkOf(draft, ctx)
   if (linked) {
-    const headline = readSentence(m.quick_add_review_link.parts({ merchant: linked.merchant, goal: goalName() }), goalWhat)
+    const headline = readSentence(messages.quick_add_review_link.parts({ merchant: linked.merchant, goal: goalName() }), goalWhat)
     details.push({ text: formatMoney(Math.abs(linked.amount)) }, { text: capitalize(dayLabel(linked.date, ctx.today)) })
     return { headline, details }
   }
@@ -604,18 +604,18 @@ export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSum
   switch (draft.kind) {
     case 'spent': {
       const { category } = categoryFor(draft, ctx)
-      headline = readSentence(merchant ? m.quick_add_review_spent_at.parts({ amount: money, merchant }) : m.quick_add_review_spent.parts({ amount: money }))
-      detail(category ? CATEGORY_LABELS[category] : m.quick_add_review_no_category(), 'category', 'category')
+      headline = readSentence(merchant ? messages.quick_add_review_spent_at.parts({ amount: money, merchant }) : messages.quick_add_review_spent.parts({ amount: money }))
+      detail(category ? CATEGORY_LABELS[category] : messages.quick_add_review_no_category(), 'category', 'category')
       const budget = ctx.customBudgets.find((b) => b.id === draft.budgetId)
-      if (budget) detail(m.quick_add_budget_label({ name: budget.name }), 'details', 'budget', 'budget')
+      if (budget) detail(messages.quick_add_budget_label({ name: budget.name }), 'details', 'budget', 'budget')
       if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
       break
     }
     case 'received': {
-      headline = readSentence(merchant ? m.quick_add_review_received_from.parts({ amount: money, merchant }) : m.quick_add_review_received.parts({ amount: money }))
+      headline = readSentence(merchant ? messages.quick_add_review_received_from.parts({ amount: money, merchant }) : messages.quick_add_review_received.parts({ amount: money }))
       if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
       const target = ctx.savingsGoals.find((g) => g.id === draft.incomeGoalId)
-      if (target) detail(m.quick_add_review_income_goal({ goal: target.name }), 'details', 'goal', 'income-goal')
+      if (target) detail(messages.quick_add_review_income_goal({ goal: target.name }), 'details', 'goal', 'income-goal')
       break
     }
     case 'saved':
@@ -624,11 +624,11 @@ export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSum
       const sentence =
         draft.kind === 'saved'
           ? toward
-            ? m.quick_add_review_saved_in
-            : m.quick_add_review_saved_out
+            ? messages.quick_add_review_saved_in
+            : messages.quick_add_review_saved_out
           : toward
-            ? m.quick_add_review_debt_paid
-            : m.quick_add_review_debt_borrowed
+            ? messages.quick_add_review_debt_paid
+            : messages.quick_add_review_debt_borrowed
       headline = readSentence(sentence.parts({ amount: money, goal: goalName() }), goalWhat)
       break
     }

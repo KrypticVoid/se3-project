@@ -1,5 +1,5 @@
 import { DialogFooter } from '~/components/ui/DialogFooter'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** Delete, asked twice: the first press turns the dialog's footer into the question. */
 export function DeleteFooter({
@@ -19,10 +19,10 @@ export function DeleteFooter({
         {question}
       </p>
       <button type="button" onClick={onKeep} className="btn btn-ghost px-4" autoFocus>
-        {m.plan_delete_keep()}
+        {messages.plan_delete_keep()}
       </button>
       <button type="button" onClick={onDelete} disabled={busy} className="btn btn-danger px-4">
-        {busy ? m.common_deleting() : m.common_delete()}
+        {busy ? messages.common_deleting() : messages.common_delete()}
       </button>
     </DialogFooter>
   )

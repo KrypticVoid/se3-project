@@ -1,7 +1,7 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import type { ReactNode, Ref } from 'react'
 import { Icon } from '~/components/ui/Icon'
-import type { m } from '~/paraglide/messages.js'
+import type * as messages from '~/paraglide/messages.js'
 
 type DetailHeadProps = {
   titleId: string
@@ -11,7 +11,7 @@ type DetailHeadProps = {
   sub: string
   onEdit: () => void
   /** "Edit", then the rest for screen readers: " the Groceries budget". */
-  editLabel: typeof m.plan_budget_edit
+  editLabel: typeof messages.plan_budget_edit
 }
 
 export function DetailHead({ titleId, headingRef, chip, title, sub, onEdit, editLabel }: DetailHeadProps) {

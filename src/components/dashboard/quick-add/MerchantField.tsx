@@ -4,7 +4,7 @@ import { CategoryIcon } from '~/components/ui/CategoryIcon'
 import { formatMoney } from '~/lib/money'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
 import { matchMerchants, type MerchantHint } from '~/lib/spending/classify'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { MAX_MERCHANT } from './quick-add-flow'
 import { ANSWERS } from './step-classes'
 import { FOCUS_HERE } from './step-focus'
@@ -87,7 +87,7 @@ export function MerchantField({
       />
       <FieldError id={`${id}-error`} message={error} />
       {showList && (
-        <ul id={listId} role="listbox" aria-label={m.quick_add_merchant_suggestions_label()} className="mt-2 flex flex-col gap-0.5">
+        <ul id={listId} role="listbox" aria-label={messages.quick_add_merchant_suggestions_label()} className="mt-2 flex flex-col gap-0.5">
           {options.map((hint, i) => (
             <li
               key={hint.merchant}
@@ -105,10 +105,10 @@ export function MerchantField({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-md text-ink">{hint.merchant}</span>
                 <span className="block truncate text-sm text-foreground-muted">
-                  {CATEGORY_LABELS[hint.category]} · {m.quick_add_merchant_times({ count: hint.count })}
+                  {CATEGORY_LABELS[hint.category]} · {messages.quick_add_merchant_times({ count: hint.count })}
                 </span>
               </span>
-              <span className="num shrink-0 text-sm text-foreground-muted">{m.quick_add_merchant_last_amount({ amount: formatMoney(hint.lastAmount) })}</span>
+              <span className="num shrink-0 text-sm text-foreground-muted">{messages.quick_add_merchant_last_amount({ amount: formatMoney(hint.lastAmount) })}</span>
             </li>
           ))}
         </ul>

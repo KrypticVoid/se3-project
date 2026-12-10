@@ -1,7 +1,7 @@
 import { addDays, formatDay } from '~/lib/dates'
 import { formatMoneyWholeOrCents } from '~/lib/money'
 import type { ChartLine, Dashboard } from '~/lib/spending/insights'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 
 /** "R 2 660 less since 31 Oct": how a lone balance moved across the chart. */
 export function balanceMove(line: ChartLine, d: Dashboard) {
@@ -15,7 +15,7 @@ export function balanceMove(line: ChartLine, d: Dashboard) {
   if (since === undefined) return null
   const day = formatDay(since)
   const change = now - base
-  if (change === 0) return m.overview_balance_unchanged({ date: day })
+  if (change === 0) return messages.overview_balance_unchanged({ date: day })
   const amount = formatMoneyWholeOrCents(Math.abs(change))
-  return change < 0 ? m.overview_balance_down({ amount, date: day }) : m.overview_balance_up({ amount, date: day })
+  return change < 0 ? messages.overview_balance_down({ amount, date: day }) : messages.overview_balance_up({ amount, date: day })
 }

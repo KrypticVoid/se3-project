@@ -1,6 +1,6 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import type { CategoryTint } from '~/lib/spending/categories'
-import { m } from '~/paraglide/messages.js'
+import * as messages from '~/paraglide/messages.js'
 import { Chip } from './Chip'
 import { ChoiceRow } from './ChoiceRow'
 import type { QuickAddKind } from './quick-add-context'
@@ -47,7 +47,7 @@ export function KindStep({
       {tip && (
         <p className="mt-5 hidden text-xs text-foreground-muted pointer-fine:sm:block">
           <ParaglideMessage
-            message={m.quick_add_kind_tip}
+            message={messages.quick_add_kind_tip}
             inputs={{ key: 'N' }}
             markup={{ kbd: ({ children }) => <kbd className="key">{children}</kbd> }}
           />

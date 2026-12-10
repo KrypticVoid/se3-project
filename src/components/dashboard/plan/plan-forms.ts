@@ -6,6 +6,7 @@ import type { Dashboard } from '~/lib/spending/insights'
 import { MAX_INTEREST_RATE } from '~/lib/spending/interest'
 import { BUDGET_MAX_DAYS, budgetDateBounds, latestGoalDate, newId, sameName } from '~/lib/spending/plan-rules'
 import type { Budget } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 
 /** Budget and goal names, as the schema stores them. */
 export const NAME_MAX = 40
@@ -16,8 +17,6 @@ export function amountProblem(text: string, empty: string, options: MoneyParseOp
   if (read.error && text.trim() === '') return { cents: null, error: empty }
   return read
 }
-
-export const SAVE_FAILED = 'That didn’t save. Please try again.'
 
 /** A saved amount as the text its field starts with, to the cent (1 234,56). */
 export const toRands = (cents: number) => formatMoneyInput(cents)
@@ -38,7 +37,7 @@ export function removerFor<T>(
       await onDelete(initial)
       onClose()
     } catch (error) {
-      setError(errorText(error, SAVE_FAILED))
+      setError(errorText(error, m.plan_form_save_failed()))
     } finally {
       setBusy(false)
     }
@@ -72,29 +71,29 @@ export function checkBudget(draft: BudgetDraft, ctx: BudgetContext): { errors: B
   const name = draft.name.trim()
 
   if (draft.repeat === 'monthly' && draft.category && ctx.categoryTaken) {
-    errors.category = `${CATEGORY_LABELS[draft.category]} already has a monthly budget.`
+    errors.category = m.plan_budget_category_taken({ category: CATEGORY_LABELS[draft.category] })
   }
 
-  if (!draft.category && !name) errors.name = 'Name it, e.g. “Date nights”, or pick a category.'
-  else if (name.length > NAME_MAX) errors.name = `Keep the name to ${NAME_MAX} characters.`
+  if (!draft.category && !name) errors.name = m.plan_budget_error_name_required()
+  else if (name.length > NAME_MAX) errors.name = m.plan_form_error_name_max({ max: NAME_MAX })
 
-  const limit = amountProblem(draft.amount, 'Enter a limit, like 3 000.')
+  const limit = amountProblem(draft.amount, m.plan_budget_error_limit_required())
   if (limit.error) errors.amount = limit.error
 
   if (draft.repeat === 'dates') {
     const { earliest, latest } = budgetDateBounds(ctx.today)
     const kept = ctx.initialDates
-    if (ctx.unfinished?.from) errors.from = 'Finish the start date: day, month and year.'
-    else if (!isIsoDate(draft.from)) errors.from = 'Pick a start date.'
-    else if (draft.from < earliest && draft.from !== kept?.from) errors.from = `Pick a start date from ${formatDayYear(earliest)} on.`
+    if (ctx.unfinished?.from) errors.from = m.plan_budget_error_from_unfinished()
+    else if (!isIsoDate(draft.from)) errors.from = m.plan_budget_error_from_required()
+    else if (draft.from < earliest && draft.from !== kept?.from) errors.from = m.plan_budget_error_from_early({ date: formatDayYear(earliest) })
 
-    if (ctx.unfinished?.to) errors.to = 'Finish the end date: day, month and year.'
-    else if (!isIsoDate(draft.to)) errors.to = 'Pick an end date.'
-    else if (draft.to > latest && draft.to !== kept?.to) errors.to = `Pick an end date by ${formatDayYear(latest)}.`
+    if (ctx.unfinished?.to) errors.to = m.plan_budget_error_to_unfinished()
+    else if (!isIsoDate(draft.to)) errors.to = m.plan_budget_error_to_required()
+    else if (draft.to > latest && draft.to !== kept?.to) errors.to = m.plan_budget_error_to_late({ date: formatDayYear(latest) })
 
     if (!errors.from && !errors.to) {
-      if (draft.to < draft.from) errors.to = 'The end date can’t be before the start date.'
-      else if (daysBetween(draft.from, draft.to) > BUDGET_MAX_DAYS) errors.to = 'Keep it to a year or less. For longer, a monthly budget fits better.'
+      if (draft.to < draft.from) errors.to = m.plan_budget_error_to_before_from()
+      else if (daysBetween(draft.from, draft.to) > BUDGET_MAX_DAYS) errors.to = m.plan_budget_error_too_long()
     }
   }
 
@@ -136,9 +135,9 @@ export const tidyRate = (text: string) => text.replace(/[^\d.,]/g, '').replace(/
 export function rateProblem(text: string): { rate: number | undefined; error?: string } {
   const clean = text.trim().replace('%', '').replace(',', '.')
   if (!clean) return { rate: undefined }
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return { rate: undefined, error: 'Enter the rate as a number, like 20.75.' }
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return { rate: undefined, error: m.plan_goal_error_rate_invalid() }
   const rate = Number(clean)
-  if (rate > MAX_INTEREST_RATE) return { rate: undefined, error: `Rates go up to ${MAX_INTEREST_RATE}% a year.` }
+  if (rate > MAX_INTEREST_RATE) return { rate: undefined, error: m.plan_goal_error_rate_max({ max: MAX_INTEREST_RATE }) }
   return { rate }
 }
 
@@ -150,11 +149,11 @@ export function checkGoal(
   const saving = draft.kind === 'save'
   const name = draft.name.trim()
 
-  if (!name) errors.name = saving ? 'Name it, e.g. “Holiday fund”.' : 'Name it, e.g. “Credit card”.'
-  else if (name.length > NAME_MAX) errors.name = `Keep the name to ${NAME_MAX} characters.`
-  else if (ctx.otherNames.some((other) => sameName(other, name))) errors.name = `You already have a goal called “${name}”.`
+  if (!name) errors.name = saving ? m.plan_goal_error_name_required_save() : m.plan_goal_error_name_required_debt()
+  else if (name.length > NAME_MAX) errors.name = m.plan_form_error_name_max({ max: NAME_MAX })
+  else if (ctx.otherNames.some((other) => sameName(other, name))) errors.name = m.plan_goal_error_name_taken({ name })
 
-  const target = amountProblem(draft.target, saving ? 'How much do you want to save?' : 'How much do you owe right now?')
+  const target = amountProblem(draft.target, saving ? m.plan_goal_error_target_required_save() : m.plan_goal_error_target_required_debt())
   if (target.error) errors.target = target.error
 
   let start = 0
@@ -162,21 +161,21 @@ export function checkGoal(
     const read = parseMoneyInput(draft.start, { required: false, allowZero: true })
     if (read.error) errors.start = read.error
     else if (read.cents !== null && target.cents !== null && !target.error && read.cents > target.cents)
-      errors.start = `That’s more than the goal of ${formatMoney(target.cents)}.`
+      errors.start = m.plan_goal_error_start_over({ amount: formatMoney(target.cents) })
     else start = read.cents ?? 0
   }
 
-  if (ctx.dueUnfinished) errors.due = 'Finish the date (day, month and year), or clear it.'
+  if (ctx.dueUnfinished) errors.due = m.plan_goal_error_due_unfinished()
   else if (draft.dueDate !== '') {
     const latest = latestGoalDate(ctx.today)
     const kept = draft.dueDate === ctx.initialDueDate
-    if (!isIsoDate(draft.dueDate)) errors.due = 'Pick a real date, or leave it empty.'
-    else if (draft.dueDate <= ctx.today && !kept) errors.due = `Pick a date from ${formatDayYear(addDays(ctx.today, 1))} on.`
-    else if (draft.dueDate > latest && !kept) errors.due = `Pick a date by ${formatDayYear(latest)}.`
+    if (!isIsoDate(draft.dueDate)) errors.due = m.plan_goal_error_due_invalid()
+    else if (draft.dueDate <= ctx.today && !kept) errors.due = m.plan_goal_error_due_early({ date: formatDayYear(addDays(ctx.today, 1)) })
+    else if (draft.dueDate > latest && !kept) errors.due = m.plan_goal_error_due_late({ date: formatDayYear(latest) })
   }
 
   if (!saving && draft.accountId && !ctx.accountIds.includes(draft.accountId)) {
-    errors.account = 'That card isn’t connected any more. Pick another, or don’t link one.'
+    errors.account = m.plan_goal_error_account_gone()
   }
 
   let rate: number | undefined
@@ -194,7 +193,7 @@ export function checkGoal(
 }
 
 /** One suggested budget's amount: required and above R 0 once it's ticked. */
-export const suggestionProblem = (text: string) => amountProblem(text, 'Enter a limit, like 3 000.')
+export const suggestionProblem = (text: string) => amountProblem(text, m.plan_budget_error_limit_required())
 
 /** Another monthly budget (not `self`) on this category: one per category keeps the totals honest. */
 export function monthlyBudgetFor(d: Pick<Dashboard, 'budgets'>, category: SpendingCategory | '', self?: string): Budget | undefined {

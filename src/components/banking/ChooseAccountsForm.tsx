@@ -6,6 +6,7 @@ import { linkAccounts } from '~/lib/banking/client'
 import type { Connection } from '~/lib/banking/schema'
 import { errorText } from '~/lib/error-text'
 import type { Goal } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import { AccountChoices } from './AccountChoices'
 import { goalsFollowing } from './bank-removal'
 import { ConfirmRemoveBankFooter } from './ConfirmRemoveBankFooter'
@@ -65,22 +66,22 @@ export function ChooseAccountsForm({
       <DialogBody>
         <FormAlert message={error} />
         <AccountChoices accounts={c.available} selected={selected} onChange={setSelected}>
-          Tick the {bank} accounts to bring into ORORA.
+          {m.banking_choose_accounts_legend({ bank })}
         </AccountChoices>
         <div aria-live="polite" className="mt-4">
           {selected.size === 0 ? (
             <p className="text-sm text-foreground-secondary">
-              To stop syncing {c.available.length === 1 ? 'it' : 'all of them'}, remove {bank} instead.{' '}
+              {m.banking_choose_accounts_remove_instead({ count: c.available.length, bank })}{' '}
               {!removing && (
                 <button type="button" onClick={() => setRemoving(true)} className="font-medium text-accent-text underline-offset-2 hover:underline">
-                  Remove {bank}
+                  {m.banking_remove_bank_button({ bank })}
                 </button>
               )}
             </p>
           ) : (
             names.length > 0 && (
               <p className="text-sm text-foreground-secondary">
-                Transactions from {names.join(' and ')} will leave ORORA. Anything you added or imported stays.
+                {m.banking_choose_accounts_leaving({ accounts: names.reduce((list, name) => m.banking_choose_accounts_names_list({ list, name })) })}
               </p>
             )
           )}
@@ -93,10 +94,10 @@ export function ChooseAccountsForm({
         ) : (
           <>
             <button type="button" onClick={onClose} className="btn btn-ghost px-4">
-              Cancel
+              {m.common_cancel()}
             </button>
             <button type="button" disabled={busy || selected.size === 0 || !changed} onClick={() => void save()} className="btn btn-primary px-5">
-              {busy ? 'Saving…' : 'Save'}
+              {busy ? m.common_saving() : m.common_save()}
             </button>
           </>
         )}

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isoDateSchema } from '~/lib/dates'
 import { accountSchema, transactionSchema } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 
 export const institutionSchema = z.object({
   id: z.string().max(32),
@@ -38,10 +39,7 @@ export const connectionsResponseSchema = z.object({ connections: z.array(connect
 export const connectionResponseSchema = z.object({ connection: connectionSchema })
 
 /** What the customer may share, shown on the consent step. */
-export const CONSENT_SCOPES = [
-  'Account names, numbers (last 4 digits) and balances',
-  'Transactions from the last 12 months, and new ones as they happen',
-] as const
+export const CONSENT_SCOPES = [m.banking_consent_scope_accounts, m.banking_consent_scope_transactions] as const
 
 export const CONSENT_DAYS = 90
 

@@ -2,9 +2,17 @@ import { memo } from 'react'
 import { Amount } from '~/components/ui/Amount'
 import { Icon } from '~/components/ui/Icon'
 import { Select } from '~/components/ui/Select'
+import type { Confidence } from '~/lib/ai/sorting'
 import { formatDay } from '~/lib/dates'
 import { CATEGORY_LABELS } from '~/lib/spending/categories'
+import { m } from '~/paraglide/messages.js'
 import { CATEGORY_OPTIONS, isSure, type ReviewRow } from './review-rows'
+
+const AI_TITLES: Record<Confidence, () => string> = {
+  high: m.banking_statement_row_ai_high,
+  medium: m.banking_statement_row_ai_medium,
+  low: m.banking_statement_row_ai_low,
+}
 
 // Memoised: in a long statement, changing one line re-renders that line, not every dropdown.
 export const ReviewLine = memo(function ReviewLine({
@@ -24,7 +32,7 @@ export const ReviewLine = memo(function ReviewLine({
           type="checkbox"
           checked={r.include}
           onChange={(e) => onUpdate(r.key, { include: e.target.checked })}
-          aria-label={`Include ${r.merchant} on ${formatDay(r.date)}`}
+          aria-label={m.banking_statement_row_include_label({ merchant: r.merchant, date: formatDay(r.date) })}
           className="size-4 accent-[var(--color-accent)]"
         />
       </td>
@@ -33,7 +41,7 @@ export const ReviewLine = memo(function ReviewLine({
         <p className="truncate font-semibold text-ink">{r.merchant}</p>
         <p className="truncate text-xs text-foreground-muted">
           {r.duplicate ? (
-            <span className="font-semibold text-warning-text">Already in ORORA · skipped</span>
+            <span className="font-semibold text-warning-text">{m.banking_statement_row_duplicate()}</span>
           ) : (
             r.description
           )}
@@ -47,8 +55,8 @@ export const ReviewLine = memo(function ReviewLine({
             <Select
               variant="quiet"
               size="sm"
-              aria-label={`Category for ${r.merchant}`}
-              label="Categories"
+              aria-label={m.banking_statement_row_category_label({ merchant: r.merchant })}
+              label={m.banking_statement_row_category_picker_label()}
               value={r.category}
               onChange={(next) => onUpdate(r.key, { category: next, picked: 'you', confidence: undefined })}
               options={CATEGORY_OPTIONS}
@@ -58,7 +66,7 @@ export const ReviewLine = memo(function ReviewLine({
               <Icon
                 name="sparkle"
                 className="size-3.5 shrink-0 text-accent-text"
-                title={r.confidence === 'low' ? 'Sorted by AI, unsure: check it' : `Sorted by AI (${r.confidence} confidence)`}
+                title={AI_TITLES[r.confidence ?? 'low']()}
               />
             ) : (
               aiSlot && <span aria-hidden="true" className="size-3.5 shrink-0" />

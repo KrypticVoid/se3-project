@@ -100,6 +100,7 @@
   "auth_strength_weak": "Weak",
   "auth_strength_weak_hint": "Add another word or two.",
   "auth_switch_to_signin": "Sign in",
+  "banking_account_kind_cheque": "Everyday account",
   "banking_account_kind_cheque_short": "Everyday",
   "banking_account_kind_credit": "Credit card",
   "banking_account_kind_savings": "Savings",
@@ -124,7 +125,72 @@
       }
     }
   ],
+  "banking_choose_accounts_description": "ORORA syncs the ones you tick.",
+  "banking_choose_accounts_leaving": "Transactions from {accounts} will leave ORORA. Anything you added or imported stays.",
+  "banking_choose_accounts_legend": "Tick the {bank} accounts to bring into ORORA.",
+  "banking_choose_accounts_names_list": "{list} and {name}",
+  "banking_choose_accounts_remove_instead": [
+    {
+      "declarations": ["input count", "input bank", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "To stop syncing it, remove {bank} instead.",
+        "countPlural=other": "To stop syncing all of them, remove {bank} instead."
+      }
+    }
+  ],
+  "banking_choose_accounts_title": "Choose {bank} accounts",
+  "banking_choose_accounts_title_fallback": "Choose bank accounts",
+  "banking_connect_access_days": "Access lasts {days} days, then we’ll ask you to renew it.",
+  "banking_connect_access_note": "You can remove the bank at any time from Accounts. Imported transactions are encrypted on this device like the rest of your data.",
+  "banking_connect_access_own": "It’s your own bank, so access never needs renewing.",
+  "banking_connect_accounts_legend": "{bank} offered these accounts. Choose the ones to bring into ORORA.",
+  "banking_connect_accounts_required": "Choose at least one account to bring in.",
+  "banking_connect_agree_error": "Tick the box to agree, so ORORA can ask {bank} for access.",
+  "banking_connect_agree_label": "I agree to share this information with ORORA",
+  "banking_connect_approve_body": "In a live connection, you’d now approve this request in the {bank} app or on its website. You sign in there, never here: ORORA doesn’t see your banking password.",
+  "banking_connect_approve_button": "Approve read-only access",
+  "banking_connect_approve_request_days": "{#brand}ORORA{/brand} wants read-only access to your accounts for {days} days.",
+  "banking_connect_approve_request_own": "{#brand}ORORA{/brand} wants read-only access to your accounts.",
+  "banking_connect_approve_title": "{bank} · approve access",
+  "banking_connect_banks_loading": "Loading banks…",
   "banking_connect_button": "Connect a bank",
+  "banking_connect_cant_heading": "ORORA can’t",
+  "banking_connect_cant_move_money": "Move money, make payments or change anything at your bank",
+  "banking_connect_cant_see_password": "See your banking password or PIN",
+  "banking_connect_consent_subtitle": "ORORA is asking for read-only access.",
+  "banking_connect_consent_title": "Connect {bank}",
+  "banking_connect_contacting": "Contacting bank…",
+  "banking_connect_continue": "Continue to {bank}",
+  "banking_connect_continue_fallback": "Continue to bank",
+  "banking_connect_decline": "Decline",
+  "banking_connect_description": "Bring your accounts into ORORA with read-only access.",
+  "banking_connect_done_body": "We’re fetching 12 months of transactions and encrypting them on this device. They’ll show up across your dashboard in a moment.",
+  "banking_connect_done_title": "{bank} is connected",
+  "banking_connect_link_accounts": "Link accounts",
+  "banking_connect_link_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Link {count} account",
+        "countPlural=other": "Link {count} accounts"
+      }
+    }
+  ],
+  "banking_connect_linking": "Linking…",
+  "banking_connect_no_match": "No bank matches “{query}”.",
+  "banking_connect_search_label": "Find your bank",
+  "banking_connect_search_placeholder": "Find your bank",
+  "banking_connect_share_heading": "You’ll share",
+  "banking_connect_simulation_badge": "Simulation",
+  "banking_connect_step_accounts": "Accounts",
+  "banking_connect_step_approve": "Approve",
+  "banking_connect_step_bank": "Bank",
+  "banking_connect_step_consent": "Consent",
+  "banking_connect_steps_label": "Steps",
+  "banking_connect_title": "Connect a bank",
+  "banking_connect_waiting": "Waiting for the bank…",
   "banking_connection_choose_accounts": "Choose accounts",
   "banking_connection_finish": "Finish connecting",
   "banking_connection_orora_detail": "Your ORORA accounts · always in sync",
@@ -144,10 +210,75 @@
   "banking_connection_status_unfinished": "Not finished",
   "banking_connection_synced_detail": "Synced {when} · access until {until}",
   "banking_connection_unsynced_detail": "Not synced yet · access until {until}",
+  "banking_consent_scope_accounts": "Account names, numbers (last 4 digits) and balances",
+  "banking_consent_scope_transactions": "Transactions from the last 12 months, and new ones as they happen",
   "banking_goal_warning": "Your goal “{goal}” follows {account} and will stop updating.",
   "banking_goal_warning_card": "Your goal “{goal}” follows this card and will stop updating.",
   "banking_remove_bank_button": "Remove {bank}",
   "banking_remove_bank_confirm": "Remove {bank}? Its transactions leave ORORA. Anything you added or imported stays. You can connect it again any time.",
+  "banking_statement_account_name_label": "Account name",
+  "banking_statement_ai_always_label": "Do this for every statement",
+  "banking_statement_ai_done": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "AI sorted {count} purchase. Check it before importing.",
+        "countPlural=other": "AI sorted {count} purchases. Check them before importing."
+      }
+    }
+  ],
+  "banking_statement_ai_done_unsure": [
+    {
+      "declarations": ["input count", "input unsure", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "AI sorted {count} purchase and outlined {unsure} it wasn’t sure about. Check it before importing.",
+        "countPlural=other": "AI sorted {count} purchases and outlined {unsure} it wasn’t sure about. Check them before importing."
+      }
+    }
+  ],
+  "banking_statement_ai_pending": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} purchase is new to ORORA.",
+        "countPlural=other": "{count} purchases are new to ORORA."
+      }
+    }
+  ],
+  "banking_statement_ai_privacy_note": "Only their names and amounts are sent, to Claude from Anthropic. You still review every row.",
+  "banking_statement_ai_running": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sorting {count} purchase with AI…",
+        "countPlural=other": "Sorting {count} purchases with AI…"
+      }
+    }
+  ],
+  "banking_statement_ai_sort_button": "Sort with AI",
+  "banking_statement_ai_unavailable": "AI sorting isn’t available just now.",
+  "banking_statement_choose_another": "Choose another",
+  "banking_statement_column_amount": "Amount",
+  "banking_statement_column_category": "Category",
+  "banking_statement_column_date": "Date",
+  "banking_statement_column_description": "Description",
+  "banking_statement_dialog_description": "Import transactions from a CSV, OFX or PDF statement. You review everything before it’s saved.",
+  "banking_statement_dialog_title": "Upload a statement",
+  "banking_statement_drop_hint": "CSV, OFX/QFX or PDF · up to 5 MB",
+  "banking_statement_drop_title": "Drop a statement here, or choose a file",
+  "banking_statement_file_empty": "“{fileName}” is empty. Download the statement from your bank again and choose the new file.",
+  "banking_statement_file_too_big": "“{fileName}” is {size} MB, and statements can be up to {max} MB. Try a shorter date range.",
+  "banking_statement_file_unreadable": "“{fileName}” isn’t a statement file ORORA can read. Choose a CSV, OFX/QFX or PDF.",
+  "banking_statement_guess_note": "Categories outlined in amber were a guess. Check them before importing.",
+  "banking_statement_help_body": "In your bank’s online banking or app, look for {#em}Statements{/em} or {#em}Transaction history{/em} and choose CSV (best), OFX or PDF.",
+  "banking_statement_help_title": "Where to find one",
+  "banking_statement_import": "Import {count}",
+  "banking_statement_importing": "Importing…",
+  "banking_statement_include_all_label": "Include all",
   "banking_statement_item_detail": [
     {
       "declarations": ["input count", "input shown", "input format", "input when", "local countPlural = count: plural"],
@@ -158,6 +289,10 @@
       }
     }
   ],
+  "banking_statement_one_file": "One statement at a time, please: drop just one file.",
+  "banking_statement_read_error": "We couldn’t read that file.",
+  "banking_statement_reading_body": "Finding transactions and checking for ones you already have.",
+  "banking_statement_reading_title": "Reading your statement…",
   "banking_statement_remove_confirm": [
     {
       "declarations": ["input count", "input shown", "local countPlural = count: plural"],
@@ -170,7 +305,34 @@
   ],
   "banking_statement_remove_error": "Couldn’t remove {fileName}. Please try again.",
   "banking_statement_remove_label": "Remove {fileName}",
+  "banking_statement_row_ai_high": "Sorted by AI (high confidence)",
+  "banking_statement_row_ai_low": "Sorted by AI, unsure: check it",
+  "banking_statement_row_ai_medium": "Sorted by AI (medium confidence)",
+  "banking_statement_row_category_label": "Category for {merchant}",
+  "banking_statement_row_category_picker_label": "Categories",
+  "banking_statement_row_duplicate": "Already in ORORA · skipped",
+  "banking_statement_row_include_label": "Include {merchant} on {date}",
+  "banking_statement_save_error": "The import didn’t save. Please try again.",
+  "banking_statement_summary": "{selected} of {total} selected · {moneyOut} out · {moneyIn} in",
+  "banking_statement_table_caption": "Transactions found in {fileName}",
+  "banking_statement_try_sample": "Try a sample statement",
+  "banking_statement_unknown_description": "Unknown",
   "banking_statement_upload_button": "Upload a statement",
+  "banking_statement_warning_empty": "The file is empty.",
+  "banking_statement_warning_no_header": "Couldn’t find a header row with a date and an amount column.",
+  "banking_statement_warning_no_ofx_transactions": "No transactions found in this OFX file.",
+  "banking_statement_warning_skipped_line": "Skipped line {line}: no date or amount.",
+  "banking_statement_warning_skipped_total": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Skipped {count} line in total (balances, totals or blank values).",
+        "countPlural=other": "Skipped {count} lines in total (balances, totals or blank values)."
+      }
+    }
+  ],
+  "banking_statement_warning_skipped_transaction": "Skipped a transaction with no date or amount.",
   "banking_statements_empty_body": "Download a CSV, OFX or PDF statement from any bank and import it. You check every row first.",
   "banking_statements_empty_title": "No statements yet",
   "banking_statements_subtitle": "For banks you’d rather not connect.",
@@ -208,6 +370,16 @@
       "match": {
         "countPlural=one": "{shown} transaction is back in ORORA",
         "countPlural=other": "{shown} transactions are back in ORORA"
+      }
+    }
+  ],
+  "banking_toast_statement_imported": [
+    {
+      "declarations": ["input count", "input fileName", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Imported {count} transaction from {fileName}",
+        "countPlural=other": "Imported {count} transactions from {fileName}"
       }
     }
   ],
@@ -286,6 +458,7 @@
   "chart_table_day_header": "Day",
   "chart_table_month_header": "Month",
   "chart_table_week_header": "Week",
+  "common_back": "Back",
   "common_cancel": "Cancel",
   "common_close": "Close",
   "common_continue": "Continue",
@@ -294,10 +467,12 @@
   "common_delete": "Delete",
   "common_deleting": "Deleting…",
   "common_dismiss": "Dismiss",
+  "common_done": "Done",
   "common_download": "Download",
   "common_keep": "Keep",
   "common_remove": "Remove",
   "common_removing": "Removing…",
+  "common_save": "Save",
   "common_saving": "Saving…",
   "common_sign_out": "Sign out",
   "common_try_again": "Try again",

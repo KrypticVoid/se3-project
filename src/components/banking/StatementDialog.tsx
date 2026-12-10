@@ -1,6 +1,7 @@
 import { Dialog } from '~/components/ui/Dialog'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Statement } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import { StatementFlow } from './statement/StatementFlow'
 
 export function StatementDialog({
@@ -19,8 +20,8 @@ export function StatementDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Upload a statement"
-      description="Import transactions from a CSV, OFX or PDF statement. You review everything before it’s saved."
+      title={m.banking_statement_dialog_title()}
+      description={m.banking_statement_dialog_description()}
       size="wide"
     >
       {open && <StatementFlow dashboard={dashboard} onClose={onClose} onImported={onImported} />}

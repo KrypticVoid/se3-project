@@ -34,11 +34,14 @@ const COMMON_PASSWORDS = new Set([
 /** A blocklisted password, or one character over and over ("aaaaaaaa"). Case doesn't help. */
 export const isCommonPassword = (password: string) => COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/s.test(password)
 
+export const PASSWORD_MIN = 8
+export const PASSWORD_MAX = 128
+
 /** Checked only in the browser: the server only ever sees keys stretched from passwords. */
 export const passwordSchema = z
   .string()
-  .min(8, 'Use at least 8 characters')
-  .max(128, 'Keep it under 128 characters')
+  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`)
+  .max(PASSWORD_MAX, `Keep it under ${PASSWORD_MAX} characters`)
   .refine((p) => p.trim().length > 0, 'A password can’t be only spaces')
   .refine((p) => !isCommonPassword(p), 'That one is easy to guess. Try a short phrase you’ll remember.')
 

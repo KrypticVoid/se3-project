@@ -6,6 +6,7 @@ import { useAuthForm } from '~/hooks/useAuthForm'
 import { track } from '~/lib/analytics'
 import { registerFormSchema, type User } from '~/lib/auth'
 import { register, type RegisterStage } from '~/lib/auth-client'
+import { NewPasswordField } from './NewPasswordField'
 
 type RegisterProps = {
   onSuccess: (user: User) => void
@@ -89,13 +90,9 @@ export function Register({ onSuccess, onSwitchToLogin, onOpening }: RegisterProp
               )
             }
           />
-          <Field
+          <NewPasswordField
             id="password"
             label="Password"
-            type="password"
-            autoComplete="new-password"
-            revealable
-            required
             hint="8 or more characters. A short phrase is easiest to remember."
             error={errorFor('password')}
           />

@@ -1,13 +1,14 @@
+import { NewPasswordField } from '~/components/auth/NewPasswordField'
 import { DialogBody } from '~/components/ui/DialogBody'
 import { DialogFooter } from '~/components/ui/DialogFooter'
 import { Field } from '~/components/ui/Field'
 import { FormAlert } from '~/components/ui/FormAlert'
 import { useAuthForm } from '~/hooks/useAuthForm'
 import { useToast } from '~/hooks/useToast'
-import { passwordChangeFormSchema } from '~/lib/auth'
+import { passwordChangeFormSchema, type User } from '~/lib/auth'
 import { changePassword } from '~/lib/auth-client'
 
-export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
+export function ChangePasswordForm({ user, onDone }: { user: User; onDone: () => void }) {
   const { notify } = useToast()
   const { formProps, errorFor, formError, pending } = useAuthForm(
     passwordChangeFormSchema,
@@ -38,15 +39,12 @@ export function ChangePasswordForm({ onDone }: { onDone: () => void }) {
               error={errorFor('currentPassword')}
               data-autofocus
             />
-            <Field
+            <NewPasswordField
               id="newPassword"
               label="New password"
-              type="password"
-              autoComplete="new-password"
-              revealable
-              required
               hint="8 or more characters. A short phrase is easiest to remember."
               error={errorFor('newPassword')}
+              personal={[user.name, user.email]}
             />
             <Field id="confirmPassword" label="Retype new password" type="password" autoComplete="new-password" required error={errorFor('confirmPassword')} />
           </fieldset>

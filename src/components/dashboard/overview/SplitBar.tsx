@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { formatMoneyWhole } from '~/lib/money'
 import type { Period } from '~/lib/spending/schema'
+import { m } from '~/paraglide/messages.js'
 import type { Part } from './fold-parts'
 
 /** One bar split into its parts, biggest and deepest-tinted first, over a ranked two-column list. */
@@ -60,7 +61,7 @@ export function SplitBar({ parts, label, period, wideDetail }: { parts: Part[]; 
                   to="/dashboard/transactions"
                   search={{ period, category: p.category }}
                   className={`${itemClass} hover:bg-glass`}
-                  title={`${p.name} · ${formatMoneyWhole(p.amount)} · ${p.detail}. See the purchases.`}
+                  title={m.overview_split_bar_link_title({ name: p.name, amount: formatMoneyWhole(p.amount), detail: p.detail })}
                   {...handlers}
                 >
                   {body}

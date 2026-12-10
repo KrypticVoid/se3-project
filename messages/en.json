@@ -193,6 +193,12 @@
   "money_error_too_large": "Keep it to {max} or less.",
   "money_error_too_precise": "Amounts go to the cent, so two decimals at most.",
   "money_error_zero": "Enter an amount above R 0.",
+  "overview_add_hint": "Cash, a card or a transfer",
+  "overview_add_label": "Add a transaction",
+  "overview_add_title": "Add a transaction",
+  "overview_balance_down": "{amount} less since {date}",
+  "overview_balance_unchanged": "no change since {date}",
+  "overview_balance_up": "{amount} more since {date}",
   "overview_change_down_range": "{#change}{percent} less{/change} than {range}",
   "overview_change_down_same_days": "{#change}{percent} less{/change} than the same days last month",
   "overview_change_flat_range": "About the same as {range}.",
@@ -225,6 +231,25 @@
   "overview_glance_stat_recurring": "Recurring",
   "overview_glance_title": "At a glance",
   "overview_glance_title_period": "At a glance, {range}",
+  "overview_goals_all": "All {count}",
+  "overview_goals_empty": "Save up for something, or pay a debt down, and watch it move here.",
+  "overview_goals_open": "Open",
+  "overview_goals_start": "Start one",
+  "overview_goals_title": "Goals",
+  "overview_heading": "Overview for {range}",
+  "overview_insights_empty_quiet": "Nothing to read for this period yet.",
+  "overview_insights_empty_steady": "Nothing unusual. Your spending looks steady.",
+  "overview_insights_show_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Show all {count} note",
+        "countPlural=other": "Show all {count} notes"
+      }
+    }
+  ],
+  "overview_insights_title": "Worth knowing",
   "overview_line_food_hint": "Groceries and eating out",
   "overview_line_food_label": "Food",
   "overview_line_food_phrase": "food",
@@ -257,6 +282,8 @@
   "overview_lines_track_debt": "{#debt}Track a debt{/debt} to follow it here too.",
   "overview_lines_track_either": "Track a {#debt}debt{/debt} or a {#save}savings goal{/save} to follow it here.",
   "overview_lines_track_save": "{#save}Start a savings goal{/save} to follow it here too.",
+  "overview_note_ask": "Ask about this{#sr}: {title}{/sr}",
+  "overview_note_ask_question": "Tell me more about this: {title}",
   "overview_note_biggest_body": "{merchant} on {date}, in {category}.",
   "overview_note_biggest_title": "Biggest purchase: {amount}",
   "overview_note_budget_near_body": "At this pace you'll spend about {projected} by {date}, {over} more than your {limit} budget.",
@@ -363,6 +390,7 @@
     }
   ],
   "overview_note_safe_short_title": "Debit orders could take {account} below zero",
+  "overview_note_see_purchases": "See purchases{#sr} in {category}{/sr}",
   "overview_note_spending_down_title": "Spending is down {percent}",
   "overview_note_spending_less_range_body": "That's {amount} less than in {range}.",
   "overview_note_spending_less_same_days_body": "That's {amount} less than the same days last month.",
@@ -381,6 +409,9 @@
       }
     }
   ],
+  "overview_note_tone_neutral": "Insight",
+  "overview_note_tone_positive": "Good news",
+  "overview_note_tone_warning": "Heads up",
   "overview_note_weekends_body": "{percent} of your eating out, shopping, entertainment and travel spending happened on a Saturday or Sunday.",
   "overview_note_weekends_title": "Weekends cost the most",
   "overview_pace_column_change": "Change",
@@ -415,6 +446,49 @@
   "overview_pace_untracked_since": "You started tracking this on {date}, after this period.",
   "overview_pace_view_chart": "Chart",
   "overview_pace_view_table": "Table",
+  "overview_parts_more": "{count} more",
+  "overview_read_failed": "ORORA’s read didn’t arrive",
+  "overview_read_get": "Get ORORA’s read",
+  "overview_read_loading": "Reading this period…",
+  "overview_read_note_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} note",
+        "countPlural=other": "{count} notes"
+      }
+    }
+  ],
+  "overview_read_offer_accept": "Turn on",
+  "overview_read_offer_body": "Claude, from Anthropic, sums up what matters in the period you’re looking at and suggests what to do next. It’s sent this period’s totals, categories, top merchants, budgets and goals; ORORA keeps no copy. You can turn it off in Profile.",
+  "overview_read_offer_decline": "Not now",
+  "overview_read_offer_title": "Want ORORA’s read of this?",
+  "overview_read_ready": "ORORA’s read",
+  "overview_read_ready_title": "Written by Claude, from Anthropic, from this period’s summary",
+  "overview_split_bar_link_title": "{name} · {amount} · {detail}. See the purchases.",
+  "overview_start_add": "Add a transaction",
+  "overview_start_body": "Add what you spend, or bring in a statement. Notes and charts appear as soon as there’s something to read.",
+  "overview_start_connect": "Connect a bank",
+  "overview_start_title": "Your money story starts here",
+  "overview_start_upload": "Upload a statement",
+  "overview_stories_label": "Overview",
+  "overview_story_notes": "Worth knowing",
+  "overview_story_summary": "Summary",
+  "overview_story_where": "Where it went",
+  "overview_where_bar_categories": "Spending by category",
+  "overview_where_bar_merchants": "Day-to-day spending by merchant",
+  "overview_where_bar_recurring": "Recurring payments, {amount} a month",
+  "overview_where_empty_categories": "No spending in this period yet.",
+  "overview_where_empty_merchants": "No purchases in this period.",
+  "overview_where_empty_recurring": "No regular debit orders or subscriptions found yet.",
+  "overview_where_empty_title": "No spending yet",
+  "overview_where_next_payment": "next {day}",
+  "overview_where_tab_categories": "Categories",
+  "overview_where_tab_merchants": "Merchants",
+  "overview_where_tab_recurring": "Recurring",
+  "overview_where_tabs_label": "Breakdown",
+  "overview_where_title": "Where it went",
   "period_last_month": "Last month",
   "period_last_months": [
     {

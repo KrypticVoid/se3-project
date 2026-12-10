@@ -1,5 +1,6 @@
 import type { ReadView } from '~/hooks/useAiRead'
 import { Icon } from '~/components/ui/Icon'
+import { m } from '~/paraglide/messages.js'
 
 /** Beside "Worth knowing": the offer of ORORA's read, how it's getting on, or the number of notes. */
 export function ReadStatus({
@@ -24,15 +25,15 @@ export function ReadStatus({
         className="inline-action flex items-center gap-1 rounded-full text-xs font-medium text-accent-text hover:underline"
       >
         <Icon name="sparkle" className="size-3.5" />
-        Get ORORA’s read
+        {m.overview_read_get()}
       </button>
     )
   }
   if (view.mode === 'ready') {
     return (
-      <span className="flex items-center gap-1 text-xs text-foreground-muted" title="Written by Claude, from Anthropic, from this period’s summary">
+      <span className="flex items-center gap-1 text-xs text-foreground-muted" title={m.overview_read_ready_title()}>
         <Icon name="sparkle" className="size-3.5 text-accent-text" />
-        ORORA’s read
+        {m.overview_read_ready()}
       </span>
     )
   }
@@ -40,7 +41,7 @@ export function ReadStatus({
     return (
       <span role="status" className="flex items-center gap-1 text-xs text-foreground-muted">
         <Icon name="sparkle" className="size-3.5 animate-pulse text-accent-text" />
-        Reading this period…
+        {m.overview_read_loading()}
       </span>
     )
   }
@@ -48,9 +49,9 @@ export function ReadStatus({
     return (
       <button type="button" onClick={onRetry} className="inline-action flex items-center gap-1 text-xs text-foreground-muted hover:text-ink" title={view.message}>
         <Icon name="refresh" className="size-3.5" />
-        ORORA’s read didn’t arrive · <span className="font-medium text-accent-text">Try again</span>
+        {m.overview_read_failed()} · <span className="font-medium text-accent-text">{m.common_try_again()}</span>
       </button>
     )
   }
-  return count > 1 ? <span className="num text-xs text-foreground-muted">{count} notes</span> : null
+  return count > 1 ? <span className="num text-xs text-foreground-muted">{m.overview_read_note_count({ count })}</span> : null
 }

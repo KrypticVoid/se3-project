@@ -218,7 +218,7 @@ export const appSettings = (theme: ThemePreference, prefs: Pick<Preferences, 'de
   addShortcut: prefs.shortcuts,
 })
 
-export function accountsAndSettings(dashboard: Dashboard, settings: AppSettings) {
+export function accountsAndStatements(dashboard: Dashboard) {
   return {
     accounts: dashboard.accounts.map((account) => ({
       id: account.id,
@@ -238,6 +238,12 @@ export function accountsAndSettings(dashboard: Dashboard, settings: AppSettings)
       transactions: statement.imported,
       uploaded: statement.uploadedAt.slice(0, 10),
     })),
+  }
+}
+
+export function accountsAndSettings(dashboard: Dashboard, settings: AppSettings) {
+  return {
+    ...accountsAndStatements(dashboard),
     settings: { ...settings, defaultPeriod: PERIOD_OPTIONS.find((option) => option.id === settings.defaultPeriod)?.label ?? settings.defaultPeriod },
   }
 }

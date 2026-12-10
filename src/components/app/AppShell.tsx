@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AskWidget } from '~/components/ai/AskWidget'
 import type { User } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 import { BottomNav } from './shell/BottomNav'
 import { Masthead } from './shell/Masthead'
 import { SiteFooter } from './SiteFooter'
@@ -11,7 +12,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
     // overflow-clip, not hidden: clipped areas can't be scrolled by focus or script either.
     <div className="aurora flex h-dvh flex-col overflow-clip">
       <a href="#main" className="skip-link">
-        Skip to main content
+        {m.shell_skip_link()}
       </a>
       <Masthead user={user} />
       {/* safe-x keeps clear of the notch in landscape (viewport-fit=cover). */}

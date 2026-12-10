@@ -28,13 +28,14 @@ import {
 } from '~/lib/spending/client'
 import type { Period } from '~/lib/spending/schema'
 import { vaultDb } from '~/lib/vault-db'
+import { m } from '~/paraglide/messages.js'
 import { SpendingContext, type BackupStatus, type SpendingState } from './spending-context'
 
 // How often returning to the app, or rebuilding the dashboard, checks the backup for other devices' changes.
 const BACKUP_CHECK_MS = 60_000
 
 const messageFor = (error: unknown) =>
-  error instanceof Error && error.message ? error.message : 'Something went wrong while loading your spending.'
+  error instanceof Error && error.message ? error.message : m.shell_load_error_fallback()
 
 /** Owns the decrypted dashboard, in memory only; the last one stays on screen while the next loads. */
 export function SpendingProvider({ user, period, children }: { user: User; period: Period; children: ReactNode }) {

@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { AccountsPage } from '~/components/banking/AccountsPage'
+import { m } from '~/paraglide/messages.js'
 
 export const Route = createFileRoute('/dashboard/accounts')({
-  head: () => ({ meta: [{ title: 'Accounts · ORORA' }] }),
+  head: () => ({ meta: [{ title: m.shell_meta_accounts_title() }] }),
   validateSearch: z.object({
     // From a transaction's details: opens that account's bank to choose accounts, this one unticked.
     account: z.string().max(64).optional().catch(undefined),

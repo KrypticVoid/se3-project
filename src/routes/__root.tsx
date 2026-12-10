@@ -4,6 +4,7 @@ import { NotFound } from '~/components/app/NotFound'
 import { RootDocument } from '~/components/app/RootDocument'
 import { RootError } from '~/components/app/RootError'
 import { RootLayout } from '~/components/app/RootLayout'
+import { m } from '~/paraglide/messages.js'
 import appCss from '~/styles/app.css?url'
 
 export const Route = createRootRoute({
@@ -13,11 +14,8 @@ export const Route = createRootRoute({
       // resizes-content keeps sheet footers above Android's keyboard; viewport-fit=cover reaches the notch.
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
       { name: 'color-scheme', content: 'light dark' },
-      { title: 'ORORA Bank — Spending insights' },
-      {
-        name: 'description',
-        content: 'See where your money goes: categories, trends, budgets and subscriptions, encrypted on your device.',
-      },
+      { title: m.shell_meta_title() },
+      { name: 'description', content: m.shell_meta_description() },
     ],
     links: [
       // The latin DM Sans subset renders the header wordmark and most UI text.

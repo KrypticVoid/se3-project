@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { m } from '~/paraglide/messages.js'
 import { CURVE, CURVE_DOT, LOGO_BOX, MARK_TRANSFORM, RAYS, SPARKS, WORDMARK } from './logo-shapes'
 
 /** The ORORA logo: rays rising into a curve beside the wordmark, in greys that follow the theme. */
@@ -6,7 +7,7 @@ export function OroraLogo({ className }: { className?: string }) {
   // One gradient per logo, so two on a page (masthead and footer) never share an id.
   const ray = `${useId()}-ray`
   return (
-    <svg viewBox={LOGO_BOX} className={className} role="img" aria-label="ORORA" focusable="false">
+    <svg viewBox={LOGO_BOX} className={className} role="img" aria-label={m.brand_logo_label()} focusable="false">
       <defs>
         <linearGradient id={ray} x1="0" y1="1" x2="0" y2="0">
           <stop offset="0" style={{ stopColor: 'var(--color-logo-ray)' }} />

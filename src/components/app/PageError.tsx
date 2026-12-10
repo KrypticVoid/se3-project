@@ -1,6 +1,7 @@
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { Illustration } from '~/components/ui/Illustration'
+import { m } from '~/paraglide/messages.js'
 
 /** The router's default error, in the page's place, so the frame, data and unsaved work around it stay. */
 export function PageError({ error, reset }: ErrorComponentProps) {
@@ -17,10 +18,10 @@ export function PageError({ error, reset }: ErrorComponentProps) {
     <div role="alert" className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
       <Illustration name="compass" className="w-28" />
       <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-xl text-ink outline-none">
-        This page hit a snag
+        {m.shell_page_error_title()}
       </h2>
       <p className="mt-1 max-w-sm text-sm text-foreground-secondary">
-        Everything else is fine, and your data is safe on this device. Try again, or pick another page.
+        {m.shell_page_error_body()}
       </p>
       <button
         type="button"
@@ -30,7 +31,7 @@ export function PageError({ error, reset }: ErrorComponentProps) {
           void router.invalidate()
         }}
       >
-        Try again
+        {m.common_try_again()}
       </button>
     </div>
   )

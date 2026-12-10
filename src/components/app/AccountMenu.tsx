@@ -5,6 +5,7 @@ import { Icon } from '~/components/ui/Icon'
 import { useAuth } from '~/hooks/useAuth'
 import { useDismiss } from '~/hooks/useDismiss'
 import type { User } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 
 /** Who's signed in, the page's own rows and Sign out; a disclosure, so links and buttons keep their keys. */
 export function AccountMenu({ user, children }: { user: User; children?: (close: () => void) => ReactNode }) {
@@ -46,7 +47,7 @@ export function AccountMenu({ user, children }: { user: User; children?: (close:
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`Account: ${user.name}`}
+        aria-label={m.shell_account_menu_label({ name: user.name })}
         className="flex items-center gap-1 rounded-full p-1 pr-1.5 text-foreground-secondary hover:bg-glass hover:text-ink"
       >
         <Avatar name={user.name} className="size-9 text-sm" />
@@ -69,7 +70,7 @@ export function AccountMenu({ user, children }: { user: User; children?: (close:
         {children?.(() => setOpen(false))}
         <button type="button" className="menu-item" onClick={() => void signOut()}>
           <Icon name="logout" className="size-4.5 text-foreground-muted" />
-          Sign out
+          {m.common_sign_out()}
         </button>
       </div>
     </div>

@@ -6,4 +6,4 @@ export const removeBankMessage = (bank: string) => messages.banking_remove_bank_
 
 /** Debt goals that follow one of these accounts, and so stop updating once it stops syncing. */
 export const goalsFollowing = (goals: Goal[], accountIds: readonly string[]) =>
-  goals.filter((g) => g.kind === 'debt' && g.accountId !== undefined && accountIds.includes(g.accountId))
+  goals.filter((goal) => goal.kind === 'debt' && goal.accountId !== undefined && accountIds.includes(goal.accountId))

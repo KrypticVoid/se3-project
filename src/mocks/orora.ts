@@ -23,7 +23,7 @@ export const ororaLinkFor = (user: Pick<User, 'createdAt' | 'demo'>, stored: Oro
 /** The ORORA accounts that sync, out of the ones the bank holds (ids it no longer holds drop out). */
 export function linkedOroraIds(link: OroraLink, accounts: Pick<Account, 'id'>[]): Set<string> {
   if (!link.linked) return new Set()
-  const all = accounts.map((a) => a.id)
+  const all = accounts.map((account) => account.id)
   const chosen = link.linkedAccountIds
   return new Set(chosen ? all.filter((id) => chosen.includes(id)) : all)
 }

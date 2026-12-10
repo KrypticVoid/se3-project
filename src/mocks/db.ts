@@ -46,9 +46,9 @@ function save(db: MockDb) {
   }
 }
 
-function mutate<T>(fn: (db: MockDb) => T): T {
+function mutate<T>(change: (db: MockDb) => T): T {
   const db = load()
-  const result = fn(db)
+  const result = change(db)
   save(db)
   return result
 }
@@ -61,14 +61,14 @@ export const mockDb = {
   saveConnection(userId: string, connection: Connection) {
     mutate((db) => {
       const list = db.connections[userId] ?? []
-      db.connections[userId] = [...list.filter((c) => c.id !== connection.id), connection]
+      db.connections[userId] = [...list.filter((existing) => existing.id !== connection.id), connection]
     })
     return connection
   },
 
   deleteConnection(userId: string, connectionId: string) {
     mutate((db) => {
-      db.connections[userId] = (db.connections[userId] ?? []).filter((c) => c.id !== connectionId)
+      db.connections[userId] = (db.connections[userId] ?? []).filter((connection) => connection.id !== connectionId)
     })
   },
 

@@ -127,7 +127,7 @@ export const bankingHandlers = [
     const body = z.object({ institutionId: z.string() }).safeParse(await readJson(request))
     // Nothing is stored for ORORA Bank until the customer approves.
     if (body.data?.institutionId === ORORA_INSTITUTION.id) return json({ connection: ororaRequest() }, { status: 201 })
-    const institution = INSTITUTIONS.find((i) => i.id === body.data?.institutionId)
+    const institution = INSTITUTIONS.find((candidate) => candidate.id === body.data?.institutionId)
     if (!institution) return apiError(400, 'validation_error', 'Choose a bank to connect.')
     const now = new Date()
     const connection: Connection = {
@@ -156,8 +156,8 @@ export const bankingHandlers = [
       mockDb.saveOroraLink(user.id, { linked: true, linkedAccountIds: [], since })
       return json({ connection: orora(user) })
     }
-    const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
-    const institution = INSTITUTIONS.find((i) => i.id === connection?.institutionId)
+    const connection = mockDb.connections(user.id).find((candidate) => candidate.id === params.id)
+    const institution = INSTITUTIONS.find((candidate) => candidate.id === connection?.institutionId)
     if (!connection || !institution) return apiError(404, 'not_found', 'That connection request no longer exists.')
     return json({
       connection: mockDb.saveConnection(user.id, {
@@ -173,11 +173,11 @@ export const bankingHandlers = [
     await delay(LATENCY_MS)
     const user = requestUser(request)
     if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-    const connection = params.id === ORORA_CONNECTION_ID ? orora(user) : mockDb.connections(user.id).find((c) => c.id === params.id)
+    const connection = params.id === ORORA_CONNECTION_ID ? orora(user) : mockDb.connections(user.id).find((candidate) => candidate.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
     const body = linkSchema.safeParse(await readJson(request))
     if (!body.success) return apiError(400, 'validation_error', body.error.issues[0]?.message ?? 'Pick at least one account.')
-    const offered = new Set(connection.available.map((a) => a.id))
+    const offered = new Set(connection.available.map((account) => account.id))
     if (connection.id === ORORA_CONNECTION_ID) {
       const chosen = body.data.linkedAccountIds.filter((id) => offered.has(id))
       if (!chosen.length) return apiError(400, 'validation_error', 'Pick at least one account.')
@@ -203,7 +203,7 @@ export const bankingHandlers = [
       const own = orora(user)
       return own ? json({ connection: own }) : apiError(404, 'not_found', 'That connection no longer exists.')
     }
-    const connection = mockDb.connections(user.id).find((c) => c.id === params.id)
+    const connection = mockDb.connections(user.id).find((candidate) => candidate.id === params.id)
     if (!connection) return apiError(404, 'not_found', 'That connection no longer exists.')
     return json({
       connection: mockDb.saveConnection(user.id, {
@@ -273,7 +273,7 @@ export const bankingHandlers = [
     const last = rows.at(-1)
     if (!first || !last) return apiError(422, 'no_transactions', 'We couldn’t find any transactions in that file.')
     const institution =
-      INSTITUTIONS.find((i) => `${file.name} ${head}`.toLowerCase().includes(i.name.toLowerCase()))?.name ?? 'Other bank'
+      INSTITUTIONS.find((candidate) => `${file.name} ${head}`.toLowerCase().includes(candidate.name.toLowerCase()))?.name ?? 'Other bank'
     // Last four digits from the file's header lines or its name, else a stable stand-in.
     const accountNumber = head.match(/\b\d{8,16}\b/)?.[0] ?? file.name.match(/\d{4,}/)?.[0]
     const mask = accountNumber?.slice(-4) ?? String(1000 + (hash(file.name) % 9000))
@@ -307,10 +307,10 @@ function simulatedPdfRows(name: string, size: number): StatementRow[] {
     institution: 'Other bank',
     origin: 'statement',
   }
-  const rows = generateExternalTransactions(account, from, to).map((t) => ({
-    date: t.date,
-    description: `POS PURCHASE ${t.merchant.toUpperCase()}`,
-    amount: t.amount,
+  const rows = generateExternalTransactions(account, from, to).map((transaction) => ({
+    date: transaction.date,
+    description: `POS PURCHASE ${transaction.merchant.toUpperCase()}`,
+    amount: transaction.amount,
   }))
   // Every statement has a few debit orders and a salary-type credit too.
   rows.push({ date: addDays(from, 0), description: 'DEBIT ORDER GYM MEMBERSHIP', amount: -45_900 })

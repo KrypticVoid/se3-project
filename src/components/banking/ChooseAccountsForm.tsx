@@ -13,7 +13,7 @@ import { ConfirmRemoveBankFooter } from './ConfirmRemoveBankFooter'
 import { GoalWarnings } from './GoalWarnings'
 
 export function ChooseAccountsForm({
-  connection: c,
+  connection,
   initiallyOff,
   goals,
   onClose,
@@ -27,8 +27,8 @@ export function ChooseAccountsForm({
   onSaved: (connection: Connection, turnedOff: string[]) => void
   onRemoveBank: () => Promise<void>
 }) {
-  const bank = c.institutionName
-  const linked = c.linkedAccountIds
+  const bank = connection.institutionName
+  const linked = connection.linkedAccountIds
   const [selected, setSelected] = useState(() => new Set(linked.filter((id) => id !== initiallyOff)))
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -37,17 +37,17 @@ export function ChooseAccountsForm({
   const turningOff = linked.filter((id) => !selected.has(id))
   const changed = turningOff.length > 0 || [...selected].some((id) => !linked.includes(id))
   // Every account would go: that's removing the bank, so the warnings cover all of them.
-  const leaving = selected.size === 0 ? c.available.map((a) => a.id) : turningOff
+  const leaving = selected.size === 0 ? connection.available.map((account) => account.id) : turningOff
   const followed = goalsFollowing(goals, leaving)
-  const names = c.available.filter((a) => turningOff.includes(a.id)).map((a) => a.name)
+  const names = connection.available.filter((account) => turningOff.includes(account.id)).map((account) => account.name)
 
   async function run(task: () => Promise<void>) {
     setBusy(true)
     setError(null)
     try {
       await task()
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
       setBusy(false)
     }
   }
@@ -55,8 +55,8 @@ export function ChooseAccountsForm({
   const save = () =>
     run(async () => {
       // In the bank's own order, so the list reads the same next time.
-      const chosen = c.available.map((a) => a.id).filter((id) => selected.has(id))
-      const updated = await linkAccounts(c.id, chosen)
+      const chosen = connection.available.map((account) => account.id).filter((id) => selected.has(id))
+      const updated = await linkAccounts(connection.id, chosen)
       onSaved(updated, turningOff)
       onClose()
     })
@@ -65,13 +65,13 @@ export function ChooseAccountsForm({
     <>
       <DialogBody>
         <FormAlert message={error} />
-        <AccountChoices accounts={c.available} selected={selected} onChange={setSelected}>
+        <AccountChoices accounts={connection.available} selected={selected} onChange={setSelected}>
           {messages.banking_choose_accounts_legend({ bank })}
         </AccountChoices>
         <div aria-live="polite" className="mt-4">
           {selected.size === 0 ? (
             <p className="text-sm text-foreground-secondary">
-              {messages.banking_choose_accounts_remove_instead({ count: c.available.length, bank })}{' '}
+              {messages.banking_choose_accounts_remove_instead({ count: connection.available.length, bank })}{' '}
               {!removing && (
                 <button type="button" onClick={() => setRemoving(true)} className="font-medium text-accent-text underline-offset-2 hover:underline">
                   {messages.banking_remove_bank_button({ bank })}
@@ -85,7 +85,7 @@ export function ChooseAccountsForm({
               </p>
             )
           )}
-          <GoalWarnings goals={followed} accounts={c.available} />
+          <GoalWarnings goals={followed} accounts={connection.available} />
         </div>
       </DialogBody>
       <DialogFooter>

@@ -30,7 +30,7 @@ const shortId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'bank'
 
 export function StatementFlow({
-  dashboard: d,
+  dashboard,
   onClose,
   onImported,
 }: {
@@ -63,11 +63,11 @@ export function StatementFlow({
     setAi({ status: 'idle' })
   }, [aiOn])
 
-  const included = useMemo(() => rows.filter((r) => r.include), [rows])
+  const included = useMemo(() => rows.filter((row) => row.include), [rows])
   const totals = useMemo(
     () => ({
-      out: included.filter((r) => r.amount < 0).reduce((s, r) => s - r.amount, 0),
-      in: included.filter((r) => r.amount > 0).reduce((s, r) => s + r.amount, 0),
+      out: included.filter((row) => row.amount < 0).reduce((total, row) => total - row.amount, 0),
+      in: included.filter((row) => row.amount > 0).reduce((total, row) => total + row.amount, 0),
     }),
     [included],
   )
@@ -80,7 +80,7 @@ export function StatementFlow({
     try {
       const statement = await readStatement(file)
       const duplicates = await checkDuplicates(user.id, statement.rows)
-      const reviewed = classifyRows(statement.rows, d, duplicates)
+      const reviewed = classifyRows(statement.rows, dashboard, duplicates)
       generation.current += 1
       setParsed(statement)
       setAccountName(statement.accountName)
@@ -88,8 +88,8 @@ export function StatementFlow({
       setAi({ status: 'idle' })
       setStep('review')
       if (aiOn && aiSort && reviewed.some(sortable)) void sortRows(reviewed, true)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : messages.banking_statement_read_error())
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : messages.banking_statement_read_error())
       setStep('pick')
     }
   }
@@ -105,7 +105,7 @@ export function StatementFlow({
 
   // Stable, so a change to one row leaves the others alone (ReviewLine is memoised).
   const update = useCallback(
-    (key: number, patch: Partial<ReviewRow>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r))),
+    (key: number, patch: Partial<ReviewRow>) => setRows((previous) => previous.map((row) => (row.key === key ? { ...row, ...patch } : row))),
     [],
   )
 
@@ -116,22 +116,22 @@ export function StatementFlow({
     const mine = generation.current
     setAi({ status: 'running', asked: asked.length })
     try {
-      const answers = await sortWithAi(asked, d.merchantIndex)
+      const answers = await sortWithAi(asked, dashboard.merchantIndex)
       if (generation.current !== mine) return
-      const byKey = new Map(answers.map((a) => [a.key, a]))
-      setRows((prev) =>
-        prev.map((r) => {
-          const answer = byKey.get(r.key)
-          return answer && sortable(r) ? { ...r, category: answer.category, picked: 'ai', confidence: answer.confidence } : r
+      const byKey = new Map(answers.map((answer) => [answer.key, answer]))
+      setRows((previous) =>
+        previous.map((row) => {
+          const answer = byKey.get(row.key)
+          return answer && sortable(row) ? { ...row, category: answer.category, picked: 'ai', confidence: answer.confidence } : row
         }),
       )
       track('statement_ai_sorted', { automatic })
-      setAi({ status: 'done', sorted: answers.length, unsure: answers.filter((a) => a.confidence === 'low').length })
-    } catch (e) {
+      setAi({ status: 'done', sorted: answers.length, unsure: answers.filter((answer) => answer.confidence === 'low').length })
+    } catch (failure) {
       if (generation.current !== mine) return
       // Stopped because AI was turned off: nothing went wrong, so say nothing.
-      if (e instanceof ApiError && e.code === 'aborted') return setAi({ status: 'idle' })
-      setAi({ status: 'failed', message: e instanceof Error && e.message ? e.message : messages.banking_statement_ai_unavailable() })
+      if (failure instanceof ApiError && failure.code === 'aborted') return setAi({ status: 'idle' })
+      setAi({ status: 'failed', message: failure instanceof Error && failure.message ? failure.message : messages.banking_statement_ai_unavailable() })
     }
   }
 
@@ -161,13 +161,13 @@ export function StatementFlow({
       imported: included.length,
       uploadedAt: new Date().toISOString(),
     }
-    const transactions: Transaction[] = included.map((r, i) => ({
+    const transactions: Transaction[] = included.map((row, i) => ({
       id: `stm_${id.slice(3)}_${i}`,
-      date: r.date,
-      merchant: r.merchant,
-      description: r.description,
-      category: r.category,
-      amount: r.amount,
+      date: row.date,
+      merchant: row.merchant,
+      description: row.description,
+      category: row.category,
+      amount: row.amount,
       accountId: statement.account.id,
       source: 'statement',
       statementId: id,
@@ -181,8 +181,8 @@ export function StatementFlow({
         message: messages.banking_toast_statement_imported({ count: transactions.length, fileName: parsed.fileName }),
         action: { label: messages.common_undo(), onClick: () => void safely(() => removeStatement(id)) },
       })
-    } catch (e) {
-      setError(e instanceof Error ? e.message : messages.banking_statement_save_error())
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : messages.banking_statement_save_error())
       setSaving(false)
     }
   }
@@ -196,8 +196,8 @@ export function StatementFlow({
           <div>
             <label
               htmlFor={inputId}
-              onDragOver={(e) => {
-                e.preventDefault()
+              onDragOver={(event) => {
+                event.preventDefault()
                 setDragging(true)
               }}
               onDragLeave={() => setDragging(false)}
@@ -216,10 +216,10 @@ export function StatementFlow({
                 type="file"
                 accept={STATEMENT_ACCEPT}
                 className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
                   if (file) void read(file)
-                  e.target.value = ''
+                  event.target.value = ''
                 }}
               />
             </label>
@@ -248,7 +248,7 @@ export function StatementFlow({
             <div className="flex flex-wrap items-end gap-3">
               <label className="min-w-48 flex-1 text-sm font-semibold text-ink">
                 {messages.banking_statement_account_name_label()}
-                <input className="field-input mt-1 min-h-10 py-2" value={accountName} maxLength={60} onChange={(e) => setAccountName(e.target.value)} />
+                <input className="field-input mt-1 min-h-10 py-2" value={accountName} maxLength={60} onChange={(event) => setAccountName(event.target.value)} />
               </label>
               <p className="text-sm text-foreground-secondary">
                 {parsed.institution} ·· {parsed.mask}
@@ -258,10 +258,10 @@ export function StatementFlow({
             </div>
             {parsed.warnings.length > 0 && (
               <ul className="mt-3 rounded-control bg-warning-soft px-3 py-2 text-xs text-warning-text">
-                {parsed.warnings.map((w) => (
-                  <li key={w} className="flex gap-1.5">
+                {parsed.warnings.map((warning) => (
+                  <li key={warning} className="flex gap-1.5">
                     <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
-                    {w}
+                    {warning}
                   </li>
                 ))}
               </ul>
@@ -285,8 +285,8 @@ export function StatementFlow({
                     <input
                       type="checkbox"
                       aria-label={messages.banking_statement_include_all_label()}
-                      checked={rows.length > 0 && rows.every((r) => r.include)}
-                      onChange={(e) => setRows((prev) => prev.map((r) => ({ ...r, include: e.target.checked })))}
+                      checked={rows.length > 0 && rows.every((row) => row.include)}
+                      onChange={(event) => setRows((previous) => previous.map((row) => ({ ...row, include: event.target.checked })))}
                       className="size-4 accent-[var(--color-accent)]"
                     />
                   </th>
@@ -297,12 +297,12 @@ export function StatementFlow({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light">
-                {rows.map((r) => (
-                  <ReviewLine key={r.key} row={r} aiSlot={ai.status === 'done'} onUpdate={update} />
+                {rows.map((row) => (
+                  <ReviewLine key={row.key} row={row} aiSlot={ai.status === 'done'} onUpdate={update} />
                 ))}
               </tbody>
             </table>
-            {rows.some((r) => !isSure(r)) && (
+            {rows.some((row) => !isSure(row)) && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-warning-text">
                 <Icon name="alert" className="size-3.5" />
                 {messages.banking_statement_guess_note()}

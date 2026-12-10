@@ -24,28 +24,28 @@ import { apiError, LATENCY_MS, requestUser } from './http'
 
 /** 32-bit string hash (FNV-1a). */
 export function hash(input: string) {
-  let h = 0x811c9dc5
+  let digest = 0x811c9dc5
   for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
+    digest ^= input.charCodeAt(i)
+    digest = Math.imul(digest, 0x01000193)
   }
-  return h >>> 0
+  return digest >>> 0
 }
 
 /** Small seeded PRNG (mulberry32): same seed, same sequence. */
 export function seeded(seed: number) {
-  let a = seed
+  let state = seed
   return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
   }
 }
 
 type Rand = () => number
 const between = (rand: Rand, min: number, max: number) => min + rand() * (max - min)
-const chance = (rand: Rand, p: number) => rand() < p
+const chance = (rand: Rand, probability: number) => rand() < probability
 function pick<T>(rand: Rand, items: readonly T[]): T {
   return items[Math.floor(rand() * items.length) % items.length] as T
 }
@@ -138,9 +138,9 @@ function isPayday(day: IsoDate, salaryDay: number) {
   const date = toDate(day)
   let payday = Math.min(salaryDay, daysInMonth(date.getUTCFullYear(), date.getUTCMonth()))
   const target = `${day.slice(0, 8)}${String(payday).padStart(2, '0')}`
-  const wd = weekday(target)
-  if (wd === 5) payday -= 1
-  if (wd === 6) payday -= 2
+  const weekdayNumber = weekday(target)
+  if (weekdayNumber === 5) payday -= 1
+  if (weekdayNumber === 6) payday -= 2
   return dayOfMonth(day) === payday
 }
 
@@ -149,9 +149,9 @@ export function generateTransactions(userId: string, from: IsoDate, to: IsoDate)
   const [cheque, card] = accountsFor(userId)
   const anchor = monthKey(todayIso())
   const monthsAgo = (iso: IsoDate) => {
-    const [ay, am] = anchor.split('-').map(Number) as [number, number]
-    const [y, m] = iso.split('-').map(Number) as [number, number]
-    return (ay - y) * 12 + (am - m)
+    const [anchorYear, anchorMonth] = anchor.split('-').map(Number) as [number, number]
+    const [year, month] = iso.split('-').map(Number) as [number, number]
+    return (anchorYear - year) * 12 + (anchorMonth - month)
   }
   const out: Transaction[] = []
 
@@ -159,8 +159,8 @@ export function generateTransactions(userId: string, from: IsoDate, to: IsoDate)
     const rand = seeded(hash(`${userId}:${day}`))
     const dom = dayOfMonth(day)
     const month = toDate(day).getUTCMonth()
-    const wd = weekday(day)
-    const weekend = wd >= 5
+    const weekdayNumber = weekday(day)
+    const weekend = weekdayNumber >= 5
     const ago = monthsAgo(day)
     let index = 0
 
@@ -177,8 +177,8 @@ export function generateTransactions(userId: string, from: IsoDate, to: IsoDate)
       })
     }
     const spend = (merchants: Merchant[], category: Category, scale = 1, onCardOdds = 0.6) => {
-      const m = pick(rand, merchants)
-      add(m.name, category, Math.round(between(rand, m.min, m.max) * scale * 100) / 100, m.description, chance(rand, onCardOdds))
+      const merchant = pick(rand, merchants)
+      add(merchant.name, category, Math.round(between(rand, merchant.min, merchant.max) * scale * 100) / 100, merchant.description, chance(rand, onCardOdds))
     }
 
     // Money in
@@ -214,7 +214,7 @@ export function generateTransactions(userId: string, from: IsoDate, to: IsoDate)
     const diningBoost = ago <= 1 ? 1.35 : 1
 
     if (chance(rand, weekend ? 0.55 : 0.24)) spend(GROCERIES, 'groceries', holiday, 0.4)
-    const diningOdds = (wd === 4 ? 0.55 : wd === 5 ? 0.62 : wd === 6 ? 0.45 : 0.28) * diningBoost
+    const diningOdds = (weekdayNumber === 4 ? 0.55 : weekdayNumber === 5 ? 0.62 : weekdayNumber === 6 ? 0.45 : 0.28) * diningBoost
     if (chance(rand, Math.min(0.95, diningOdds))) spend(DINING, 'dining', holiday, 0.75)
     if (chance(rand, 0.18 * diningBoost)) spend(DINING.slice(2, 4), 'dining', 1, 0.75)
     if (chance(rand, weekend ? 0.3 : 0.22)) spend(RIDES, 'transport', 1, 0.8)
@@ -277,8 +277,8 @@ export function generateExternalTransactions(account: Account, from: IsoDate, to
       })
     }
     const spend = (merchants: Merchant[], category: Category) => {
-      const m = pick(rand, merchants)
-      add(m.name, category, Math.round(between(rand, m.min, m.max) * 100) / 100, m.description)
+      const merchant = pick(rand, merchants)
+      add(merchant.name, category, Math.round(between(rand, merchant.min, merchant.max) * 100) / 100, merchant.description)
     }
 
     if (account.kind === 'savings') {
@@ -307,7 +307,7 @@ function connectedTransactions(userId: string, from: IsoDate, to: IsoDate) {
   for (const connection of mockDb.connections(userId)) {
     if (connection.status !== 'active' && connection.status !== 'expired') continue
     const until = connection.consentExpiresAt.slice(0, 10) < to ? connection.consentExpiresAt.slice(0, 10) : to
-    for (const account of connection.available.filter((a) => connection.linkedAccountIds.includes(a.id))) {
+    for (const account of connection.available.filter((item) => connection.linkedAccountIds.includes(item.id))) {
       accounts.push(account)
       transactions.push(...generateExternalTransactions(account, from, until))
     }
@@ -337,11 +337,11 @@ export const bankHandlers = [
 
     // Only the accounts the customer added; the whole history is filtered, so ids never change.
     const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
-    const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((t) => ororaIds.has(t.accountId)) : []
+    const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((transaction) => ororaIds.has(transaction.accountId)) : []
     const connected = connectedTransactions(user.id, from, to)
     return json({
       transactions: [...orora, ...connected.transactions],
-      accounts: [...accountsFor(user.id).filter((a) => ororaIds.has(a.id)), ...connected.accounts],
+      accounts: [...accountsFor(user.id).filter((account) => ororaIds.has(account.id)), ...connected.accounts],
     })
   }),
 ]

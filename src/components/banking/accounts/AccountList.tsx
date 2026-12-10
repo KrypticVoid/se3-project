@@ -16,23 +16,23 @@ export function AccountList({
   if (!accounts.length) return null
   return (
     <ul className="mt-3 ml-[3.25rem] flex flex-col gap-2">
-      {accounts.map((a) => {
-        const removed = hidden.filter((h) => h.accountId === a.id)
-        const kind = KIND_LABELS[a.kind]()
+      {accounts.map((account) => {
+        const removed = hidden.filter((entry) => entry.accountId === account.id)
+        const kind = KIND_LABELS[account.kind]()
         return (
-          <li key={a.id}>
+          <li key={account.id}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               {/* Phones put the account type and number under the name instead of cutting both off. */}
               <span className="min-w-0 text-foreground sm:truncate">
-                <span className="block truncate sm:inline">{a.name}</span>{' '}
+                <span className="block truncate sm:inline">{account.name}</span>{' '}
                 <span className="block truncate text-xs text-foreground-muted sm:inline sm:text-sm">
                   <span className="hidden sm:inline">· </span>
-                  {a.name.toLowerCase().includes(kind.toLowerCase()) ? '' : `${kind} `}·· {a.mask}
+                  {account.name.toLowerCase().includes(kind.toLowerCase()) ? '' : `${kind} `}·· {account.mask}
                 </span>
               </span>
-              {a.balance !== null && (
+              {account.balance !== null && (
                 // A balance, so to the cent like the bank shows it.
-                <span className={`num shrink-0 ${a.balance < 0 ? 'text-danger-text' : 'text-ink'}`}>{formatMoney(a.balance)}</span>
+                <span className={`num shrink-0 ${account.balance < 0 ? 'text-danger-text' : 'text-ink'}`}>{formatMoney(account.balance)}</span>
               )}
             </div>
             {removed.length > 0 && (
@@ -40,9 +40,9 @@ export function AccountList({
                 {messages.banking_account_removed_count({ count: formatCount(removed.length) })} ·{' '}
                 <button
                   type="button"
-                  onClick={() => void onBringBack(removed.map((h) => h.id))}
+                  onClick={() => void onBringBack(removed.map((entry) => entry.id))}
                   className="inline-action text-accent-text underline-offset-2 hover:underline"
-                  aria-label={messages.banking_bring_back_label({ count: removed.length, shown: formatCount(removed.length), account: a.name })}
+                  aria-label={messages.banking_bring_back_label({ count: removed.length, shown: formatCount(removed.length), account: account.name })}
                 >
                   {messages.banking_bring_back_button()}
                 </button>

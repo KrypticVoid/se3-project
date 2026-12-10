@@ -41,7 +41,7 @@ export function ConnectFlow({
           id: resume.institutionId,
           name: resume.institutionName,
           initials: (resume.institutionName.includes(' ')
-            ? resume.institutionName.split(/\s+/).map((w) => w[0]).join('')
+            ? resume.institutionName.split(/\s+/).map((word) => word[0]).join('')
             : resume.institutionName
           )
             .slice(0, 2)
@@ -63,14 +63,14 @@ export function ConnectFlow({
     let cancelled = false
     listInstitutions()
       .then((list) => !cancelled && setInstitutions(list))
-      .catch((e: unknown) => !cancelled && setError(errorText(e)))
+      .catch((failure: unknown) => !cancelled && setError(errorText(failure)))
     return () => {
       cancelled = true
     }
   }, [])
 
   const filtered = useMemo(
-    () => (institutions ?? []).filter((i) => i.name.toLowerCase().includes(query.trim().toLowerCase())),
+    () => (institutions ?? []).filter((bank) => bank.name.toLowerCase().includes(query.trim().toLowerCase())),
     [institutions, query],
   )
 
@@ -79,22 +79,22 @@ export function ConnectFlow({
     setError(null)
     try {
       await task()
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     } finally {
       setBusy(false)
     }
   }
 
-  const stepIndex = STEPS.findIndex((s) => s.id === step)
+  const stepIndex = STEPS.findIndex((stepItem) => stepItem.id === step)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {step !== 'done' && (
         <ol className="flex shrink-0 gap-1 border-b border-border-light px-5 py-2.5 text-xs" aria-label={messages.banking_connect_steps_label()}>
-          {STEPS.map((s, i) => (
+          {STEPS.map((stepItem, i) => (
             <li
-              key={s.id}
+              key={stepItem.id}
               aria-current={i === stepIndex ? 'step' : undefined}
               className={`flex items-center gap-1.5 font-semibold ${i <= stepIndex ? 'text-accent-text' : 'text-foreground-muted'}`}
             >
@@ -105,7 +105,7 @@ export function ConnectFlow({
               >
                 {i < stepIndex ? <Icon name="check" className="size-3" /> : i + 1}
               </span>
-              {s.label()}
+              {stepItem.label()}
               {i < STEPS.length - 1 && <span className="mx-1 text-foreground-muted" aria-hidden="true">›</span>}
             </li>
           ))}
@@ -129,25 +129,25 @@ export function ConnectFlow({
                 className="field-input pl-9"
                 placeholder={messages.banking_connect_search_placeholder()}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(event) => setQuery(event.target.value)}
               />
             </label>
             {!institutions && !error ? (
               <p className="mt-4 text-sm text-foreground-secondary">{messages.banking_connect_banks_loading()}</p>
             ) : (
               <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {filtered.map((i) => (
-                  <li key={i.id}>
+                {filtered.map((bank) => (
+                  <li key={bank.id}>
                     <button
                       type="button"
                       onClick={() => {
-                        setInstitution(i)
+                        setInstitution(bank)
                         setStep('consent')
                       }}
                       className="flex w-full items-center gap-2.5 rounded-control border border-border-light p-2.5 text-left text-sm font-semibold text-ink hover:border-accent hover:bg-accent-bg"
                     >
-                      <BankBadge initials={i.initials} className="size-9 text-xs" />
-                      <span className="truncate">{i.name}</span>
+                      <BankBadge initials={bank.initials} className="size-9 text-xs" />
+                      <span className="truncate">{bank.name}</span>
                     </button>
                   </li>
                 ))}
@@ -179,10 +179,10 @@ export function ConnectFlow({
             </ul>
             <h3 className="mt-4 text-sm font-semibold text-ink">{messages.banking_connect_cant_heading()}</h3>
             <ul className="mt-1.5 flex flex-col gap-1.5 text-sm text-foreground-secondary">
-              {CANT.map((x, i) => (
+              {CANT.map((limitation, i) => (
                 <li key={i} className="flex gap-2">
                   <Icon name="close" className="mt-0.5 size-4 shrink-0 text-danger-text" />
-                  {x()}
+                  {limitation()}
                 </li>
               ))}
             </ul>
@@ -195,9 +195,9 @@ export function ConnectFlow({
                 ref={agreeBox}
                 type="checkbox"
                 checked={agreed}
-                onChange={(e) => {
-                  setAgreed(e.target.checked)
-                  if (e.target.checked) setNeeds(null)
+                onChange={(event) => {
+                  setAgreed(event.target.checked)
+                  if (event.target.checked) setNeeds(null)
                 }}
                 aria-invalid={needs === 'agree' ? true : undefined}
                 aria-describedby={needs === 'agree' ? agreeId : undefined}
@@ -322,7 +322,7 @@ export function ConnectFlow({
                   if (!connection) return
                   const approved = await approveConnection(connection.id)
                   setConnection(approved)
-                  setSelected(new Set(approved.available.map((a) => a.id)))
+                  setSelected(new Set(approved.available.map((account) => account.id)))
                   setStep('accounts')
                 })
               }

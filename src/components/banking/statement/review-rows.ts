@@ -33,25 +33,25 @@ export type ReviewRow = {
 }
 
 /** Rows whose category is a real choice, not a guess to check. */
-export const isSure = (r: ReviewRow) => r.amount > 0 || r.picked === 'history' || r.picked === 'rule' || r.picked === 'you' || (r.picked === 'ai' && r.confidence !== 'low')
+export const isSure = (row: ReviewRow) => row.amount > 0 || row.picked === 'history' || row.picked === 'rule' || row.picked === 'you' || (row.picked === 'ai' && row.confidence !== 'low')
 
 /** Purchases the AI may sort: not matched from the customer's own history, and not chosen by them. */
-export const sortable = (r: ReviewRow) => r.amount < 0 && (r.picked === 'rule' || r.picked === 'guess')
+export const sortable = (row: ReviewRow) => row.amount < 0 && (row.picked === 'rule' || row.picked === 'guess')
 
 /** Every spending category, in picker order: one list for every row's dropdown, its labels read when shown. */
-export const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((c) => ({
-  value: c,
+export const CATEGORY_OPTIONS = SPENDING_CATEGORIES.map((category) => ({
+  value: category,
   get label() {
-    return CATEGORY_LABELS[c]
+    return CATEGORY_LABELS[category]
   },
 }))
 
-export function classifyRows(rows: ParsedStatement['rows'], d: Dashboard, duplicates: Set<number>): ReviewRow[] {
+export function classifyRows(rows: ParsedStatement['rows'], dashboard: Dashboard, duplicates: Set<number>): ReviewRow[] {
   return rows.map((row, index) => {
     const merchant = merchantFromDescription(row.description)
     const base = { key: index, date: row.date, description: row.description, merchant, amount: row.amount, include: !duplicates.has(index), duplicate: duplicates.has(index) }
     if (row.amount > 0) return { ...base, category: 'income', picked: 'history' }
-    const [best] = suggestCategories(merchant, d.merchantIndex)
+    const [best] = suggestCategories(merchant, dashboard.merchantIndex)
     if (!best || best.confidence < 0.6) return { ...base, category: 'other', picked: 'guess' }
     return { ...base, category: best.category, picked: best.source === 'history' ? 'history' : 'rule' }
   })

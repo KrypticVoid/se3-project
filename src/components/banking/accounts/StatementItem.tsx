@@ -5,11 +5,11 @@ import { formatCount } from '~/lib/money'
 import type { Statement } from '~/lib/spending/schema'
 import * as messages from '~/paraglide/messages.js'
 
-export function StatementItem({ statement: s, onRemove }: { statement: Statement; onRemove: () => Promise<void> }) {
+export function StatementItem({ statement, onRemove }: { statement: Statement; onRemove: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const messageId = useId()
-  const transactions = { count: s.imported, shown: formatCount(s.imported) }
+  const transactions = { count: statement.imported, shown: formatCount(statement.imported) }
   return (
     <li className="py-3.5">
       <div className="flex items-start gap-3">
@@ -17,12 +17,12 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
           <Icon name="file" className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-ink">{s.fileName}</p>
+          <p className="truncate font-medium text-ink">{statement.fileName}</p>
           <p className="truncate text-xs text-foreground-muted">
-            {s.account.name} ·· {s.account.mask} · {formatRange({ from: s.from, to: s.to })}
+            {statement.account.name} ·· {statement.account.mask} · {formatRange({ from: statement.from, to: statement.to })}
           </p>
           <p className="text-xs text-foreground-secondary">
-            {messages.banking_statement_item_detail({ ...transactions, format: s.format.toUpperCase(), when: formatRelativeTime(s.uploadedAt) })}
+            {messages.banking_statement_item_detail({ ...transactions, format: statement.format.toUpperCase(), when: formatRelativeTime(statement.uploadedAt) })}
           </p>
         </div>
         {!confirming && (
@@ -30,7 +30,7 @@ export function StatementItem({ statement: s, onRemove }: { statement: Statement
             type="button"
             onClick={() => setConfirming(true)}
             className="btn btn-ghost size-8 min-h-8 p-0"
-            aria-label={messages.banking_statement_remove_label({ fileName: s.fileName })}
+            aria-label={messages.banking_statement_remove_label({ fileName: statement.fileName })}
           >
             <Icon name="trash" className="size-4" />
           </button>

@@ -6,11 +6,11 @@ export function GoalWarnings({ goals, accounts }: { goals: Goal[]; accounts: Acc
   if (!goals.length) return null
   return (
     <>
-      {goals.map((g) => {
-        const account = accounts.find((a) => a.id === g.accountId)
+      {goals.map((goal) => {
+        const account = accounts.find((candidate) => candidate.id === goal.accountId)
         return (
-          <p key={g.id} className="mt-1.5 text-sm text-foreground-secondary">
-            {account ? messages.banking_goal_warning({ goal: g.name, account: account.name }) : messages.banking_goal_warning_card({ goal: g.name })}
+          <p key={goal.id} className="mt-1.5 text-sm text-foreground-secondary">
+            {account ? messages.banking_goal_warning({ goal: goal.name, account: account.name }) : messages.banking_goal_warning_card({ goal: goal.name })}
           </p>
         )
       })}

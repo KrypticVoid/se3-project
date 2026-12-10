@@ -16,7 +16,7 @@ const AI_TITLES: Record<Confidence, () => string> = {
 
 // Memoised: in a long statement, changing one line re-renders that line, not every dropdown.
 export const ReviewLine = memo(function ReviewLine({
-  row: r,
+  row,
   aiSlot,
   onUpdate,
 }: {
@@ -26,47 +26,47 @@ export const ReviewLine = memo(function ReviewLine({
   onUpdate: (key: number, patch: Partial<ReviewRow>) => void
 }) {
   return (
-    <tr className={r.include ? '' : 'opacity-55'}>
+    <tr className={row.include ? '' : 'opacity-55'}>
       <td className="py-1.5">
         <input
           type="checkbox"
-          checked={r.include}
-          onChange={(e) => onUpdate(r.key, { include: e.target.checked })}
-          aria-label={messages.banking_statement_row_include_label({ merchant: r.merchant, date: formatDay(r.date) })}
+          checked={row.include}
+          onChange={(event) => onUpdate(row.key, { include: event.target.checked })}
+          aria-label={messages.banking_statement_row_include_label({ merchant: row.merchant, date: formatDay(row.date) })}
           className="size-4 accent-[var(--color-accent)]"
         />
       </td>
-      <td className="num py-1.5 text-xs text-foreground-secondary">{formatDay(r.date)}</td>
+      <td className="num py-1.5 text-xs text-foreground-secondary">{formatDay(row.date)}</td>
       <td className="py-1.5 pr-2">
-        <p className="truncate font-semibold text-ink">{r.merchant}</p>
+        <p className="truncate font-semibold text-ink">{row.merchant}</p>
         <p className="truncate text-xs text-foreground-muted">
-          {r.duplicate ? (
+          {row.duplicate ? (
             <span className="font-semibold text-warning-text">{messages.banking_statement_row_duplicate()}</span>
           ) : (
-            r.description
+            row.description
           )}
         </p>
       </td>
       <td className="py-1.5 pr-2">
-        {r.amount > 0 ? (
+        {row.amount > 0 ? (
           <span className="text-xs text-foreground-secondary">{CATEGORY_LABELS.income}</span>
         ) : (
           <div className="flex items-center gap-1">
             <Select
               variant="quiet"
               size="sm"
-              aria-label={messages.banking_statement_row_category_label({ merchant: r.merchant })}
+              aria-label={messages.banking_statement_row_category_label({ merchant: row.merchant })}
               label={messages.banking_statement_row_category_picker_label()}
-              value={r.category}
-              onChange={(next) => onUpdate(r.key, { category: next, picked: 'you', confidence: undefined })}
+              value={row.category}
+              onChange={(next) => onUpdate(row.key, { category: next, picked: 'you', confidence: undefined })}
               options={CATEGORY_OPTIONS}
-              className={`min-w-0 flex-1 ${isSure(r) ? '' : 'border-warning text-warning-text'}`}
+              className={`min-w-0 flex-1 ${isSure(row) ? '' : 'border-warning text-warning-text'}`}
             />
-            {r.picked === 'ai' ? (
+            {row.picked === 'ai' ? (
               <Icon
                 name="sparkle"
                 className="size-3.5 shrink-0 text-accent-text"
-                title={AI_TITLES[r.confidence ?? 'low']()}
+                title={AI_TITLES[row.confidence ?? 'low']()}
               />
             ) : (
               aiSlot && <span aria-hidden="true" className="size-3.5 shrink-0" />
@@ -74,7 +74,7 @@ export const ReviewLine = memo(function ReviewLine({
           </div>
         )}
       </td>
-      <Amount as="td" cents={r.amount} className="py-1.5 text-right font-semibold whitespace-nowrap" />
+      <Amount as="td" cents={row.amount} className="py-1.5 text-right font-semibold whitespace-nowrap" />
     </tr>
   )
 })

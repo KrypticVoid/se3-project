@@ -35,18 +35,18 @@ describe('ORORA Bank as a connection', () => {
 
   it('shows as an ordinary connection that never needs renewing, and not at all once removed', () => {
     const since = '2026-01-15T09:00:00.000Z'
-    const c = ororaConnection({ linked: true, linkedAccountIds: ['acc_x_cc'], since }, accounts, '2026-11-30T10:00:00.000Z')
-    assert.equal(c?.id, ORORA_CONNECTION_ID)
-    assert.equal(c?.status, 'active')
-    assert.equal(c?.institutionName, 'ORORA Bank')
-    assert.deepEqual(c?.available, accounts)
-    assert.deepEqual(c?.linkedAccountIds, ['acc_x_cc'])
-    assert.ok(Date.parse(c!.consentExpiresAt) > Date.parse('2100-01-01'))
+    const connection = ororaConnection({ linked: true, linkedAccountIds: ['acc_x_cc'], since }, accounts, '2026-11-30T10:00:00.000Z')
+    assert.equal(connection?.id, ORORA_CONNECTION_ID)
+    assert.equal(connection?.status, 'active')
+    assert.equal(connection?.institutionName, 'ORORA Bank')
+    assert.deepEqual(connection?.available, accounts)
+    assert.deepEqual(connection?.linkedAccountIds, ['acc_x_cc'])
+    assert.ok(Date.parse(connection!.consentExpiresAt) > Date.parse('2100-01-01'))
     assert.equal(ororaConnection({ linked: false, linkedAccountIds: null, since }, accounts), null)
   })
 
   it('is unfinished while approved with no accounts chosen yet', () => {
-    const c = ororaConnection({ linked: true, linkedAccountIds: [], since: '2026-11-30T10:00:00.000Z' }, accounts)
-    assert.deepEqual(c?.linkedAccountIds, [])
+    const connection = ororaConnection({ linked: true, linkedAccountIds: [], since: '2026-11-30T10:00:00.000Z' }, accounts)
+    assert.deepEqual(connection?.linkedAccountIds, [])
   })
 })

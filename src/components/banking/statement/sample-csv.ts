@@ -3,7 +3,7 @@ import { addMonths, startOfMonth, todayIso } from '~/lib/dates'
 /** A small, realistic CSV to try the importer with. */
 export function sampleCsv() {
   const start = startOfMonth(addMonths(todayIso(), -1))
-  const day = (n: number) => `${start.slice(0, 8)}${String(n).padStart(2, '0')}`
+  const day = (dayOfMonth: number) => `${start.slice(0, 8)}${String(dayOfMonth).padStart(2, '0')}`
   const lines = [
     'Account,Capitec Savings,1234567890',
     '',

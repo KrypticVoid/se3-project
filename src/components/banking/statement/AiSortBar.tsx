@@ -44,7 +44,7 @@ export function AiSortBar({
             <input
               type="checkbox"
               checked={always}
-              onChange={(e) => onAlways(e.target.checked)}
+              onChange={(event) => onAlways(event.target.checked)}
               className="size-3.5 accent-[var(--color-accent)]"
             />
             {messages.banking_statement_ai_always_label()}

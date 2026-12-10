@@ -25,7 +25,7 @@ import { ConnectBankDialog } from './ConnectBankDialog'
 const routeApi = getRouteApi('/dashboard/accounts')
 
 export function AccountsPage() {
-  const d = useDashboard()
+  const dashboard = useDashboard()
   const { sync, removeStatement, importStatement, unhideTransactions, forgetHiddenAccounts } = useSpending()
   const { notify } = useToast()
   const safely = useSafeAction()
@@ -43,8 +43,8 @@ export function AccountsPage() {
     try {
       setConnections(await listConnections())
       setLoadError(null)
-    } catch (e) {
-      setLoadError(errorText(e))
+    } catch (error) {
+      setLoadError(errorText(error))
     }
   }, [])
 
@@ -55,12 +55,12 @@ export function AccountsPage() {
   // From a transaction's details: open its bank's accounts with it unticked, then tidy the address.
   useEffect(() => {
     if (!deepAccount || connections === null) return
-    const owner = connections.find((c) => c.linkedAccountIds.length > 0 && c.available.some((a) => a.id === deepAccount))
+    const owner = connections.find((connection) => connection.linkedAccountIds.length > 0 && connection.available.some((account) => account.id === deepAccount))
     if (owner) {
       setPanel('banks')
       setChoosing({ connection: owner, off: deepAccount })
     }
-    void navigate({ search: (prev) => ({ ...prev, account: undefined }), replace: true })
+    void navigate({ search: (previous) => ({ ...previous, account: undefined }), replace: true })
   }, [deepAccount, connections, navigate])
 
   // From "Connect a bank" elsewhere; the address is tidied so Back or a refresh doesn't open it again.
@@ -68,7 +68,7 @@ export function AccountsPage() {
     if (!connectNow) return
     setPanel('banks')
     setConnect({})
-    void navigate({ search: (prev) => ({ ...prev, connect: undefined }), replace: true })
+    void navigate({ search: (previous) => ({ ...previous, connect: undefined }), replace: true })
   }, [connectNow, navigate])
 
   // From Ask ORORA's "Upload a statement", tidied the same way.
@@ -76,7 +76,7 @@ export function AccountsPage() {
     if (!uploadNow) return
     setPanel('statements')
     setUploading(true)
-    void navigate({ search: (prev) => ({ ...prev, upload: undefined }), replace: true })
+    void navigate({ search: (previous) => ({ ...previous, upload: undefined }), replace: true })
   }, [uploadNow, navigate])
 
   // After any change at a bank, re-sync so its transactions are added or removed.
@@ -88,14 +88,14 @@ export function AccountsPage() {
 
   // Lets a reconnect bring everything back; on failure "Bring back" still works, so it only warns.
   async function forgetRemovals(accountIds: string[]) {
-    if (!d.hidden.some((h) => accountIds.includes(h.accountId))) return
+    if (!dashboard.hidden.some((hidden) => accountIds.includes(hidden.accountId))) return
     await forgetHiddenAccounts(accountIds).catch((error: unknown) => console.warn('[accounts] couldn’t forget removed transactions', error))
   }
 
-  async function removeBank(c: Connection) {
-    await removeConnection(c.id)
-    await forgetRemovals(c.available.map((a) => a.id))
-    await afterChange(messages.banking_toast_bank_removed({ bank: c.institutionName }))
+  async function removeBank(connection: Connection) {
+    await removeConnection(connection.id)
+    await forgetRemovals(connection.available.map((account) => account.id))
+    await afterChange(messages.banking_toast_bank_removed({ bank: connection.institutionName }))
   }
 
   async function bringBack(ids: string[]) {
@@ -103,24 +103,24 @@ export function AccountsPage() {
     if (ok) notify({ message: messages.banking_toast_brought_back({ count: ids.length, shown: formatCount(ids.length) }) })
   }
 
-  async function removeWholeStatement(s: Statement) {
+  async function removeWholeStatement(statement: Statement) {
     let removed: RemovedStatement | null = null
     const ok = await safely(async () => {
-      removed = await removeStatement(s.id)
-    }, messages.banking_statement_remove_error({ fileName: s.fileName }))
+      removed = await removeStatement(statement.id)
+    }, messages.banking_statement_remove_error({ fileName: statement.fileName }))
     if (!ok) return
     const undo = removed as RemovedStatement | null
-    const count = undo?.rows.length ?? s.imported
+    const count = undo?.rows.length ?? statement.imported
     notify({
-      message: messages.banking_toast_statement_removed({ count, shown: formatCount(count), fileName: s.fileName }),
+      message: messages.banking_toast_statement_removed({ count, shown: formatCount(count), fileName: statement.fileName }),
       action: undo ? { label: messages.common_undo(), onClick: () => void safely(() => importStatement(undo.statement, undo.rows)) } : undefined,
     })
   }
 
-  const active = (connections ?? []).filter((c) => c.status !== 'revoked')
+  const active = (connections ?? []).filter((connection) => connection.status !== 'revoked')
   // No bank at all is a perfectly good way to use ORORA.
   const noBanks = connections !== null && !loadError && active.length === 0
-  const goals = d.goals.map((g) => g.goal)
+  const goals = dashboard.goals.map((goal) => goal.goal)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -132,7 +132,7 @@ export function AccountsPage() {
         onChange={setPanel}
         tabs={[
           { id: 'banks', label: messages.banking_banks_tab() },
-          { id: 'statements', label: d.statements.length ? messages.banking_statements_tab_count({ count: d.statements.length }) : messages.banking_statements_tab() },
+          { id: 'statements', label: dashboard.statements.length ? messages.banking_statements_tab_count({ count: dashboard.statements.length }) : messages.banking_statements_tab() },
         ]}
       />
 
@@ -170,19 +170,19 @@ export function AccountsPage() {
 
             {active.length > 0 && (
               <ul className="divide-y divide-border-light">
-                {active.map((c) => (
+                {active.map((connection) => (
                   <ConnectionItem
-                    key={c.id}
-                    connection={c}
+                    key={connection.id}
+                    connection={connection}
                     goals={goals}
-                    hidden={d.hidden}
-                    onResume={() => setConnect({ resume: c })}
+                    hidden={dashboard.hidden}
+                    onResume={() => setConnect({ resume: connection })}
                     onRenew={async () => {
-                      await renewConnection(c.id)
-                      await afterChange(messages.banking_toast_bank_renewed({ bank: c.institutionName }))
+                      await renewConnection(connection.id)
+                      await afterChange(messages.banking_toast_bank_renewed({ bank: connection.institutionName }))
                     }}
-                    onChoose={() => setChoosing({ connection: c })}
-                    onRemove={() => removeBank(c)}
+                    onChoose={() => setChoosing({ connection })}
+                    onRemove={() => removeBank(connection)}
                     onBringBack={bringBack}
                   />
                 ))}
@@ -217,7 +217,7 @@ export function AccountsPage() {
               </h2>
               <p className="text-sm text-foreground-secondary">{messages.banking_statements_subtitle()}</p>
             </div>
-            {d.statements.length > 0 && (
+            {dashboard.statements.length > 0 && (
               <button type="button" onClick={() => setUploading(true)} className="btn btn-primary px-3 text-sm">
                 <Icon name="upload" className="size-4" />
                 {messages.banking_statement_upload_button()}
@@ -225,7 +225,7 @@ export function AccountsPage() {
             )}
           </header>
           <div className="scroll-area min-h-0 flex-1 px-5 pb-4 sm:px-7 lg:px-10">
-            {d.statements.length === 0 ? (
+            {dashboard.statements.length === 0 ? (
               <EmptyState
                 illustration="receipt"
                 title={messages.banking_statements_empty_title()}
@@ -240,8 +240,8 @@ export function AccountsPage() {
               </EmptyState>
             ) : (
               <ul className="divide-y divide-border-light">
-                {d.statements.map((s) => (
-                  <StatementItem key={s.id} statement={s} onRemove={() => removeWholeStatement(s)} />
+                {dashboard.statements.map((statement) => (
+                  <StatementItem key={statement.id} statement={statement} onRemove={() => removeWholeStatement(statement)} />
                 ))}
               </ul>
             )}
@@ -256,8 +256,8 @@ export function AccountsPage() {
           setConnect(null)
           void refresh()
         }}
-        onConnected={(c) => {
-          void afterChange(messages.banking_toast_bank_connected({ bank: c.institutionName }))
+        onConnected={(connection) => {
+          void afterChange(messages.banking_toast_bank_connected({ bank: connection.institutionName }))
         }}
       />
       <ChooseAccountsDialog
@@ -274,13 +274,13 @@ export function AccountsPage() {
           })()
         }}
         onRemoveBank={async () => {
-          const c = choosing?.connection
-          if (!c) return
-          await removeBank(c)
+          const connection = choosing?.connection
+          if (!connection) return
+          await removeBank(connection)
           setChoosing(null)
         }}
       />
-      <StatementDialog open={uploading} dashboard={d} onClose={() => setUploading(false)} />
+      <StatementDialog open={uploading} dashboard={dashboard} onClose={() => setUploading(false)} />
     </div>
   )
 }

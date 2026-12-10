@@ -16,11 +16,11 @@ const DAY_MS = 86_400_000
 /** "Standard Bank" → SB, "Capitec" → CA. */
 const initialsOf = (name: string) => {
   const words = name.trim().split(/\s+/)
-  return (words.length > 1 ? words.map((w) => w[0]).join('') : name).slice(0, 2).toUpperCase()
+  return (words.length > 1 ? words.map((word) => word[0]).join('') : name).slice(0, 2).toUpperCase()
 }
 
 export function ConnectionItem({
-  connection: c,
+  connection,
   goals,
   hidden,
   onResume,
@@ -42,19 +42,19 @@ export function ConnectionItem({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const removeRef = useRef<HTMLButtonElement>(null)
-  const daysLeft = Math.ceil((Date.parse(c.consentExpiresAt) - Date.now()) / DAY_MS)
-  const linked = c.available.filter((a) => c.linkedAccountIds.includes(a.id))
-  const own = isOrora(c)
-  const unfinished = c.status === 'pending' || linked.length === 0
-  const until = formatDayYear(c.consentExpiresAt.slice(0, 10))
+  const daysLeft = Math.ceil((Date.parse(connection.consentExpiresAt) - Date.now()) / DAY_MS)
+  const linked = connection.available.filter((account) => connection.linkedAccountIds.includes(account.id))
+  const own = isOrora(connection)
+  const unfinished = connection.status === 'pending' || linked.length === 0
+  const until = formatDayYear(connection.consentExpiresAt.slice(0, 10))
 
   async function act(task: () => Promise<void>) {
     setBusy(true)
     setError(null)
     try {
       await task()
-    } catch (e) {
-      setError(errorText(e))
+    } catch (failure) {
+      setError(errorText(failure))
     } finally {
       setBusy(false)
     }
@@ -62,7 +62,7 @@ export function ConnectionItem({
 
   const status = unfinished
     ? { tone: 'neutral' as const, label: messages.banking_connection_status_unfinished() }
-    : c.status === 'expired'
+    : connection.status === 'expired'
       ? { tone: 'bad' as const, label: messages.banking_connection_status_expired() }
       : !own && daysLeft <= 14
         ? { tone: 'warn' as const, label: messages.banking_connection_status_renew({ days: daysLeft }) }
@@ -71,14 +71,14 @@ export function ConnectionItem({
   return (
     <li className="py-4">
       <div className="flex items-center gap-3">
-        <BankBadge initials={own ? 'OR' : initialsOf(c.institutionName)} />
+        <BankBadge initials={own ? 'OR' : initialsOf(connection.institutionName)} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-ink">{c.institutionName}</p>
+          <p className="truncate font-medium text-ink">{connection.institutionName}</p>
           <p className="truncate text-xs text-foreground-muted">
             {own
               ? messages.banking_connection_orora_detail()
-              : c.lastSyncedAt
-                ? messages.banking_connection_synced_detail({ when: formatRelativeTime(c.lastSyncedAt), until })
+              : connection.lastSyncedAt
+                ? messages.banking_connection_synced_detail({ when: formatRelativeTime(connection.lastSyncedAt), until })
                 : messages.banking_connection_unsynced_detail({ until })}
           </p>
         </div>
@@ -89,8 +89,8 @@ export function ConnectionItem({
       <div className="mt-3 ml-[3.25rem] flex flex-wrap items-center gap-x-5 gap-y-2">
         {confirming ? (
           <ConfirmRemoveBank
-            bank={c.institutionName}
-            goals={goalsFollowing(goals, linked.map((a) => a.id))}
+            bank={connection.institutionName}
+            goals={goalsFollowing(goals, linked.map((account) => account.id))}
             accounts={linked}
             busy={busy}
             onRemove={() => void act(onRemove)}
@@ -112,7 +112,7 @@ export function ConnectionItem({
                 {busy ? messages.banking_connection_renewing() : messages.banking_connection_renew()}
               </button>
             )}
-            {!unfinished && c.available.length > 1 && (
+            {!unfinished && connection.available.length > 1 && (
               <button type="button" onClick={onChoose} className="inline-action min-h-8 text-xs font-medium text-foreground-secondary hover:text-ink">
                 {messages.banking_connection_choose_accounts()}
               </button>

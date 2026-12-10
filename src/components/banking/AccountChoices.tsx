@@ -32,9 +32,9 @@ export function AccountChoices({
               <input
                 type="checkbox"
                 checked={selected.has(account.id)}
-                onChange={(e) => {
+                onChange={(event) => {
                   const next = new Set(selected)
-                  if (e.target.checked) next.add(account.id)
+                  if (event.target.checked) next.add(account.id)
                   else next.delete(account.id)
                   onChange(next)
                 }}

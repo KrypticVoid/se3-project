@@ -3,13 +3,14 @@ import { AccountMenu } from '~/components/app/AccountMenu'
 import { OroraLogo } from '~/components/brand/OroraLogo'
 import { ThemeToggle } from '~/components/ui/ThemeToggle'
 import type { User } from '~/lib/auth'
+import { m } from '~/paraglide/messages.js'
 
 /** The welcome's frame: the logo and Sign out around one column, with nowhere else to go yet. */
 export function WelcomeShell({ user, children }: { user: User; children: ReactNode }) {
   return (
     <div className="aurora safe-x flex h-dvh flex-col overflow-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <a href="#main" className="skip-link">
-        Skip to main content
+        {m.shell_skip_link()}
       </a>
       <header className="shrink-0">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:px-7 lg:h-[4.5rem] lg:px-10">

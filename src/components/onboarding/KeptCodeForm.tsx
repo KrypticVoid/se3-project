@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '~/lib/api'
 import { confirmRecoverySaved } from '~/lib/auth-client'
 import { parseRecoveryCode } from '~/lib/crypto/keys'
+import { errorText } from '~/lib/error-text'
+import { m } from '~/paraglide/messages.js'
 
 /** "I kept it": the code someone saved, checked against the account's current one. */
 export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
@@ -13,7 +15,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
     event.preventDefault()
     if (busy) return
     if (!parseRecoveryCode(code)) {
-      setError('That doesn’t look like a recovery code. It’s six groups of four letters and numbers.')
+      setError(m.welcome_kept_code_error_format())
       return
     }
     setBusy(true)
@@ -23,10 +25,8 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
     } catch (e) {
       setError(
         e instanceof ApiError && e.code === 'recovery_replaced'
-          ? 'That isn’t this account’s current code. Make a fresh one instead.'
-          : e instanceof Error && e.message
-            ? e.message
-            : 'That didn’t go through. Please try again.',
+          ? m.welcome_kept_code_error_replaced()
+          : errorText(e, m.welcome_error_generic()),
       )
     } finally {
       setBusy(false)
@@ -36,7 +36,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">
       <label htmlFor="kept-code" className="text-sm font-medium text-ink">
-        Your recovery code
+        {m.recovery_code_label()}
       </label>
       <input
         id="kept-code"
@@ -46,7 +46,7 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
-        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+        placeholder={m.auth_recover_code_placeholder()}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'kept-code-error' : undefined}
         className="field-input font-mono tracking-wide"
@@ -57,10 +57,10 @@ export function KeptCodeForm({ onFresh }: { onFresh: () => void }) {
         </p>
       )}
       <button type="submit" disabled={busy} className="btn btn-primary w-full px-5 py-3">
-        {busy ? 'Checking…' : 'Continue'}
+        {busy ? m.welcome_kept_code_checking() : m.common_continue()}
       </button>
       <button type="button" onClick={onFresh} className="text-sm text-accent-text hover:underline">
-        I don’t have it: make a fresh one with my password
+        {m.welcome_kept_code_make_fresh()}
       </button>
     </form>
   )

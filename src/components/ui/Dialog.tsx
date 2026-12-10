@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useKeyboardInset } from '~/hooks/useKeyboardInset'
 import { useSheetDrag } from '~/hooks/useSheetDrag'
+import { m } from '~/paraglide/messages.js'
 import { Icon } from './Icon'
 import { resetSheet } from './reset-sheet'
 
@@ -125,7 +126,7 @@ export function Dialog({
                   </p>
                 )}
                 {dismissible && (
-                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 ml-auto size-9 min-h-9 shrink-0 p-0" aria-label="Close">
+                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 ml-auto size-9 min-h-9 shrink-0 p-0" aria-label={m.common_close()}>
                     <Icon name="close" className="size-[1.125rem]" />
                   </button>
                 )}
@@ -143,7 +144,7 @@ export function Dialog({
                   )}
                 </div>
                 {dismissible && (
-                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 size-9 min-h-9 p-0" aria-label="Close">
+                  <button type="button" onClick={requestClose} className="btn btn-ghost -mr-2 size-9 min-h-9 p-0" aria-label={m.common_close()}>
                     <Icon name="close" className="size-5" />
                   </button>
                 )}
@@ -152,12 +153,12 @@ export function Dialog({
           </div>
           {confirming && (
             <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warning/40 bg-warning-soft px-5 py-2.5 text-sm text-warning-text">
-              <span className={`mr-auto ${quiet ? 'font-medium' : 'font-semibold'}`}>Discard what you’ve entered?</span>
+              <span className={`mr-auto ${quiet ? 'font-medium' : 'font-semibold'}`}>{m.ui_dialog_discard_prompt()}</span>
               <button type="button" onClick={onClose} className="btn btn-danger min-h-8 px-3 text-xs">
-                Discard
+                {m.ui_dialog_discard()}
               </button>
               <button type="button" onClick={keepEditing} className="btn btn-ghost min-h-8 px-3 text-xs" autoFocus>
-                Keep editing
+                {m.ui_dialog_keep_editing()}
               </button>
             </div>
           )}

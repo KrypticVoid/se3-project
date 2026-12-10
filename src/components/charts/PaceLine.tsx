@@ -3,6 +3,7 @@ import { useElementSize } from '~/hooks/useElementSize'
 import { formatCount, formatMoneyCompact, formatMoneyWhole, formatMoneyWholeOrCents } from '~/lib/money'
 import type { LineKind, Slot } from '~/lib/spending/chart-lines'
 import type { Granularity } from '~/lib/spending/periods'
+import { m } from '~/paraglide/messages.js'
 import { ChartTooltip } from './ChartTooltip'
 import { LineKey } from './LineKey'
 import { bucketLabel, CONTEXT_COLOR, SLOT_COLORS, type ChartStep, type Comparison, type PlotLine, type Target } from './pace-line'
@@ -11,7 +12,16 @@ import { balanceScale, niceScale } from './scale'
 const MARGIN = { top: 24, right: 6, bottom: 24, left: 50 }
 // The least gap between x-axis labels, by what they say ("12", "3 Nov", "Sept").
 const LABEL_SPACING: Record<Granularity, number> = { day: 40, week: 60, month: 40 }
-const UNIT: Record<Granularity, string> = { day: 'day', week: 'week', month: 'month' }
+const STEP_TOTAL: Record<Granularity, (inputs: { amount: string }) => string> = {
+  day: m.chart_step_total_day,
+  week: m.chart_step_total_week,
+  month: m.chart_step_total_month,
+}
+const STEP_COUNT: Record<NonNullable<PlotLine['noun']>, (inputs: { count: number; shown: string }) => string> = {
+  purchase: m.chart_step_purchases,
+  payment: m.chart_step_payments,
+  deposit: m.chart_step_deposits,
+}
 
 // The comparison is dotted as well as grey, and a projection long-dashed, so neither leans on colour alone.
 const COMPARISON_DASH = '0.5 3.5'
@@ -213,12 +223,15 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       const value = at(l.values, i)
       const projected = at(l.projection?.values, i)
       if (value !== null) rows.push({ key: l.id, name: l.name, value, slot: l.slot, tone: 'line' })
-      else if (projected !== null) rows.push({ key: `${l.id}-projection`, name: l.projection?.name ?? `${l.name}, at this pace`, value: projected, slot: l.slot, tone: 'projection' })
+      else if (projected !== null) rows.push({ key: `${l.id}-projection`, name: l.projection?.name ?? m.chart_projection_name({ name: l.name }), value: projected, slot: l.slot, tone: 'projection' })
     }
     const before = compare ? at(compare.values, i) : null
     if (compare && before !== null) rows.push({ key: 'comparison', name: compare.name, value: before, tone: 'context' })
     return rows
   }
+
+  const joinsAt = (i: number) =>
+    lines.flatMap((l) => (l.joins ?? []).filter((j) => j.index === i).map((j) => m.chart_started_tracking({ name: j.name })))
 
   const noteAt = (i: number) => {
     const notes: string[] = []
@@ -226,7 +239,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       if (kind === 'total' && single.noun && single.steps && single.counts) {
         const count = single.counts[i] ?? 0
         notes.push(
-          `${formatMoneyWhole(single.steps[i] ?? 0)} that ${UNIT[granularity]} · ${formatCount(count)} ${count === 1 ? single.noun : `${single.noun}s`}`,
+          `${STEP_TOTAL[granularity]({ amount: formatMoneyWhole(single.steps[i] ?? 0) })} · ${STEP_COUNT[single.noun]({ count, shown: formatCount(count) })}`,
         )
       } else if (kind === 'balance') {
         // Against where it stood the day before the chart, or where tracking began.
@@ -234,23 +247,23 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
         const first = single.start ?? single.values[firstIndex] ?? null
         const change = (single.values[i] ?? 0) - (first ?? 0)
         if (first !== null && (single.start !== null || i > firstIndex)) {
-          notes.push(change === 0 ? 'The same as at the start' : `${formatMoneyWholeOrCents(Math.abs(change))} ${change < 0 ? 'less' : 'more'} than at the start`)
+          const amount = formatMoneyWholeOrCents(Math.abs(change))
+          notes.push(change === 0 ? m.chart_balance_same() : change < 0 ? m.chart_balance_less({ amount }) : m.chart_balance_more({ amount }))
         }
       }
     }
-    for (const l of lines) for (const j of l.joins ?? []) if (j.index === i) notes.push(`Started tracking ${j.name}`)
-    return notes
+    return [...notes, ...joinsAt(i)]
   }
 
   const describe = (i: number) =>
     [
       ...(buckets[i] ? [bucketLabel(buckets[i], granularity)] : []),
-      ...rowsAt(i).map((r) =>
-        kind === 'total' && r.tone !== 'projection'
-          ? `${r.name}: ${formatMoneyWhole(r.value)} ${r.tone === 'context' ? 'by then' : 'so far'}`
-          : `${r.name}: ${formatMoneyWhole(r.value)}`,
-      ),
-      ...noteAt(i).filter((note) => note.startsWith('Started')),
+      ...rowsAt(i).map((r) => {
+        const inputs = { name: r.name, amount: formatMoneyWhole(r.value) }
+        if (kind !== 'total' || r.tone === 'projection') return m.chart_readout_value(inputs)
+        return r.tone === 'context' ? m.chart_readout_by_then(inputs) : m.chart_readout_so_far(inputs)
+      }),
+      ...joinsAt(i),
     ].join('. ')
 
   const activeX = active === null ? 0 : x(active)
@@ -265,7 +278,7 @@ export function PaceLine({ buckets, granularity, kind = 'total', lines, comparis
       className="relative h-full min-h-28 touch-pan-y rounded-control focus-visible:outline-offset-4"
       tabIndex={0}
       role="group"
-      aria-label={`${label}. Use the arrow keys to read each value.`}
+      aria-label={m.chart_pace_line_label({ label })}
       aria-describedby={liveId}
       data-lines={many ? 'many' : undefined}
       onKeyDown={onKeyDown}

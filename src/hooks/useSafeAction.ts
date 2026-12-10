@@ -1,12 +1,13 @@
 import { useCallback } from 'react'
 import { errorText } from '~/lib/error-text'
+import { m } from '~/paraglide/messages.js'
 import { useToast } from './useToast'
 
 /** Runs an async action and reports a failure as an error toast instead of failing silently. */
 export function useSafeAction() {
   const { notify } = useToast()
   return useCallback(
-    async (task: () => Promise<unknown>, failure = 'That didn’t save. Please try again.') => {
+    async (task: () => Promise<unknown>, failure: string = m.shell_action_failed()) => {
       try {
         await task()
         return true

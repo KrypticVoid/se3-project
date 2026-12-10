@@ -30,17 +30,17 @@ export function KindStep({
       <Question id={questionId}>{question}</Question>
       {/* Buttons rather than radios: arrow keys on radios would choose, and choosing moves on. */}
       <div role="group" aria-labelledby={questionId} className={`${ANSWERS} grid gap-2.5 sm:grid-cols-2`}>
-        {QUICK_ADD_KINDS.map((k) => (
+        {QUICK_ADD_KINDS.map((kind) => (
           <ChoiceRow
-            key={k.id}
+            key={kind.id}
             roomy
-            pressed={chosen === k.id}
+            pressed={chosen === kind.id}
             // Focus starts on the kind in the draft (Spent on a fresh start), so N then Enter starts a spend.
-            focus={draft.kind === k.id}
-            onClick={() => onPick(k.id)}
-            chip={<Chip icon={k.icon} tint={KIND_TINT[k.id]} />}
-            title={k.label}
-            detail={k.hint}
+            focus={draft.kind === kind.id}
+            onClick={() => onPick(kind.id)}
+            chip={<Chip icon={kind.icon} tint={KIND_TINT[kind.id]} />}
+            title={kind.label}
+            detail={kind.hint}
           />
         ))}
       </div>

@@ -12,7 +12,7 @@ import type { StepProps } from './step-props'
 
 export function DetailsStep({
   draft,
-  ctx,
+  context,
   errors,
   update,
   ids,
@@ -31,12 +31,12 @@ export function DetailsStep({
           id={`${ids}-date`}
           value={draft.date}
           onChange={(date) => update({ date })}
-          min={ctx.historyFrom}
-          max={ctx.today}
+          min={context.historyFrom}
+          max={context.today}
           error={errors.date}
         />
-        {(spent || received) && <AccountField draft={draft} ctx={ctx} update={update} ids={ids} error={errors.account} />}
-        {spent && ctx.customBudgets.length > 0 && (
+        {(spent || received) && <AccountField draft={draft} context={context} update={update} ids={ids} error={errors.account} />}
+        {spent && context.customBudgets.length > 0 && (
           <SelectField
             id={`${ids}-budget`}
             focusKey="budget"
@@ -44,10 +44,10 @@ export function DetailsStep({
             label={messages.quick_add_budget_select_label()}
             value={draft.budgetId}
             onChange={(budgetId) => update({ budgetId })}
-            options={[{ value: '', label: messages.quick_add_budget_select_none() }, ...ctx.customBudgets.map((b) => ({ value: b.id, label: b.name }))]}
+            options={[{ value: '', label: messages.quick_add_budget_select_none() }, ...context.customBudgets.map((budget) => ({ value: budget.id, label: budget.name }))]}
           />
         )}
-        {received && ctx.savingsGoals.length > 0 && (
+        {received && context.savingsGoals.length > 0 && (
           <SelectField
             id={`${ids}-income-goal`}
             focusKey="income-goal"
@@ -55,7 +55,7 @@ export function DetailsStep({
             label={messages.quick_add_income_goal_label()}
             value={draft.incomeGoalId}
             onChange={(incomeGoalId) => update({ incomeGoalId })}
-            options={[{ value: '', label: messages.quick_add_income_goal_none() }, ...ctx.savingsGoals.map((g) => ({ value: g.id, label: g.name }))]}
+            options={[{ value: '', label: messages.quick_add_income_goal_none() }, ...context.savingsGoals.map((goal) => ({ value: goal.id, label: goal.name }))]}
           />
         )}
         {noteOpen || draft.note ? (
@@ -74,7 +74,7 @@ export function DetailsStep({
               autoComplete="off"
               placeholder={messages.quick_add_note_placeholder()}
               value={draft.note}
-              onChange={(e) => update({ note: e.target.value })}
+              onChange={(event) => update({ note: event.target.value })}
               aria-invalid={errors.note ? true : undefined}
               aria-describedby={errors.note ? `${ids}-note-error` : undefined}
               className="field-input mt-1.5"

@@ -20,7 +20,7 @@ const GOAL_CHIP: Record<'saved' | 'debt', { icon: IconName; tint: CategoryTint }
 
 export function GoalStep({
   draft,
-  ctx,
+  context,
   errors,
   update,
   ids,
@@ -30,7 +30,7 @@ export function GoalStep({
   onPick,
 }: StepProps & { dashboard: Pick<Dashboard, 'goals'>; onPick: (goalId: string) => void }) {
   const kind: 'saved' | 'debt' = draft.kind === 'debt' ? 'debt' : 'saved'
-  const goals = goalsFor(kind, ctx)
+  const goals = goalsFor(kind, context)
   if (goals.length === 0) {
     return (
       <>
@@ -44,8 +44,8 @@ export function GoalStep({
       </>
     )
   }
-  const rows = new Map(dashboard.goals.map((g) => [g.goal.id, g]))
-  const chosen = goals.some((g) => g.id === draft.goalId) ? draft.goalId : null
+  const rows = new Map(dashboard.goals.map((goal) => [goal.goal.id, goal]))
+  const chosen = goals.some((goal) => goal.id === draft.goalId) ? draft.goalId : null
   return (
     <>
       <Question id={questionId} focus={!chosen}>
@@ -64,16 +64,16 @@ export function GoalStep({
         />
       </div>
       <div role="group" aria-labelledby={questionId} className="mt-3 flex flex-col gap-2">
-        {goals.map((g) => {
-          const row = rows.get(g.id)
+        {goals.map((goal) => {
+          const row = rows.get(goal.id)
           return (
             <ChoiceRow
-              key={g.id}
-              pressed={chosen === g.id}
-              focus={chosen === g.id}
-              onClick={() => onPick(g.id)}
+              key={goal.id}
+              pressed={chosen === goal.id}
+              focus={chosen === goal.id}
+              onClick={() => onPick(goal.id)}
               chip={<Chip {...GOAL_CHIP[kind]} />}
-              title={g.name}
+              title={goal.name}
               detail={row && goalLeft(row)}
             />
           )

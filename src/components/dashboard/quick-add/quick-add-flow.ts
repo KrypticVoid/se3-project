@@ -40,7 +40,7 @@ export const QUICK_ADD_KINDS: readonly KindInfo[] = [
   kindInfoOf('debt', 'debt', messages.quick_add_kind_debt_label, messages.quick_add_kind_debt_hint, messages.quick_add_question_amount_debt),
 ]
 
-export const kindInfo = (kind: QuickAddKind) => QUICK_ADD_KINDS.find((k) => k.id === kind) ?? SPENT
+export const kindInfo = (kind: QuickAddKind) => QUICK_ADD_KINDS.find((info) => info.id === kind) ?? SPENT
 
 export const DIRECTION_LABELS: Record<'saved' | 'debt', Record<Direction, () => string>> = {
   saved: { toward: messages.quick_add_direction_saved_toward, away: messages.quick_add_direction_saved_away },
@@ -111,48 +111,48 @@ export type FieldKey = 'amount' | 'merchant' | 'category' | 'goal' | 'link' | 'd
 export type FieldErrors = Partial<Record<FieldKey, string>>
 
 export function flowContext(
-  d: Pick<Dashboard, 'accounts' | 'goals' | 'budgets' | 'merchantIndex'> & Partial<Pick<Dashboard, 'allTransactions'>>,
+  dashboard: Pick<Dashboard, 'accounts' | 'goals' | 'budgets' | 'merchantIndex'> & Partial<Pick<Dashboard, 'allTransactions'>>,
   historyFrom?: IsoDate,
   today: IsoDate = todayIso(),
 ): FlowContext {
   return {
-    payable: d.accounts.filter((a) => a.origin !== 'statement'),
-    savingsGoals: d.goals.filter((g) => g.goal.kind === 'save').map((g) => g.goal),
-    debtGoals: d.goals.filter((g) => g.goal.kind === 'debt').map((g) => g.goal),
-    customBudgets: d.budgets.rows.filter((r) => r.category === null && r.phase !== 'ended'),
-    merchantIndex: d.merchantIndex,
+    payable: dashboard.accounts.filter((account) => account.origin !== 'statement'),
+    savingsGoals: dashboard.goals.filter((goal) => goal.goal.kind === 'save').map((goal) => goal.goal),
+    debtGoals: dashboard.goals.filter((goal) => goal.goal.kind === 'debt').map((goal) => goal.goal),
+    customBudgets: dashboard.budgets.rows.filter((budget) => budget.category === null && budget.phase !== 'ended'),
+    merchantIndex: dashboard.merchantIndex,
     today,
     historyFrom,
-    goals: d.goals.map((g) => g.goal),
-    transactions: d.allTransactions ?? [],
-    accounts: d.accounts,
+    goals: dashboard.goals.map((goal) => goal.goal),
+    transactions: dashboard.allTransactions ?? [],
+    accounts: dashboard.accounts,
   }
 }
 
 export function defaultAccountId(payable: Account[]): string {
-  return payable.find((a) => a.kind === 'cheque')?.id ?? payable[0]?.id ?? MANUAL_ACCOUNT_ID
+  return payable.find((account) => account.kind === 'cheque')?.id ?? payable[0]?.id ?? MANUAL_ACCOUNT_ID
 }
 
 /** "Everyday cheque ·· 2411", or "Cash or other". */
-export const accountLabel = (accountId: string, ctx: Pick<FlowContext, 'payable'>) => labelAccount(accountId, ctx.payable)
+export const accountLabel = (accountId: string, context: Pick<FlowContext, 'payable'>) => labelAccount(accountId, context.payable)
 
-const accountOk = (accountId: string, ctx: FlowContext) =>
-  accountId === MANUAL_ACCOUNT_ID ? ctx.payable.length === 0 : ctx.payable.some((a) => a.id === accountId)
+const accountOk = (accountId: string, context: FlowContext) =>
+  accountId === MANUAL_ACCOUNT_ID ? context.payable.length === 0 : context.payable.some((account) => account.id === accountId)
 
 /** Falls back to the default account if the chosen one went away mid-flow (another tab, a sync). */
-export function withValidAccount(draft: QuickAddDraft, ctx: FlowContext): QuickAddDraft {
-  return accountOk(draft.accountId, ctx) ? draft : { ...draft, accountId: defaultAccountId(ctx.payable) }
+export function withValidAccount(draft: QuickAddDraft, context: FlowContext): QuickAddDraft {
+  return accountOk(draft.accountId, context) ? draft : { ...draft, accountId: defaultAccountId(context.payable) }
 }
 
-export function goalsFor(kind: QuickAddKind, ctx: Pick<FlowContext, 'savingsGoals' | 'debtGoals'>): Goal[] {
-  return kind === 'saved' ? ctx.savingsGoals : kind === 'debt' ? ctx.debtGoals : []
+export function goalsFor(kind: QuickAddKind, context: Pick<FlowContext, 'savingsGoals' | 'debtGoals'>): Goal[] {
+  return kind === 'saved' ? context.savingsGoals : kind === 'debt' ? context.debtGoals : []
 }
 
 /** Never guessed: the customer picks the goal, or arrives with it. */
-export const goalOf = (draft: QuickAddDraft, ctx: FlowContext) => goalsFor(draft.kind, ctx).find((g) => g.id === draft.goalId)
+export const goalOf = (draft: QuickAddDraft, context: FlowContext) => goalsFor(draft.kind, context).find((goal) => goal.id === draft.goalId)
 
-export function initialDraft(preset: QuickAddPreset, ctx: FlowContext): QuickAddDraft {
-  const presetGoal = [...ctx.savingsGoals, ...ctx.debtGoals].find((g) => g.id === preset.goalId)
+export function initialDraft(preset: QuickAddPreset, context: FlowContext): QuickAddDraft {
+  const presetGoal = [...context.savingsGoals, ...context.debtGoals].find((goal) => goal.id === preset.goalId)
   return {
     kind: preset.kind ?? (presetGoal ? (presetGoal.kind === 'save' ? 'saved' : 'debt') : 'spent'),
     amountText: '',
@@ -163,8 +163,8 @@ export function initialDraft(preset: QuickAddPreset, ctx: FlowContext): QuickAdd
     goalId: preset.goalId ?? '',
     incomeGoalId: '',
     budgetId: '',
-    accountId: defaultAccountId(ctx.payable),
-    date: ctx.today,
+    accountId: defaultAccountId(context.payable),
+    date: context.today,
     note: '',
     linkId: '',
     linkAnswered: false,
@@ -184,21 +184,21 @@ export function isDirty(draft: QuickAddDraft): boolean {
 }
 
 /** Whether to ask "Is it already in your transactions?": only for money into savings or off a debt. */
-export function asksLink(draft: Pick<QuickAddDraft, 'kind' | 'direction'>, ctx: Pick<FlowContext, 'transactions'>): boolean {
-  return (draft.kind === 'saved' || draft.kind === 'debt') && draft.direction === 'toward' && ctx.transactions.some((t) => t.goalId === undefined)
+export function asksLink(draft: Pick<QuickAddDraft, 'kind' | 'direction'>, context: Pick<FlowContext, 'transactions'>): boolean {
+  return (draft.kind === 'saved' || draft.kind === 'debt') && draft.direction === 'toward' && context.transactions.some((transaction) => transaction.goalId === undefined)
 }
 
 /** The transaction picked on the link step, while that step is asked and it still exists. */
-export function linkOf(draft: QuickAddDraft, ctx: Pick<FlowContext, 'transactions'>): DashboardTransaction | undefined {
-  if (!draft.linkId || !asksLink(draft, ctx)) return undefined
-  return ctx.transactions.find((t) => t.id === draft.linkId)
+export function linkOf(draft: QuickAddDraft, context: Pick<FlowContext, 'transactions'>): DashboardTransaction | undefined {
+  if (!draft.linkId || !asksLink(draft, context)) return undefined
+  return context.transactions.find((transaction) => transaction.id === draft.linkId)
 }
 
 /** The picked transaction, and how it would count towards the goal once linked. */
-export function buildLink(draft: QuickAddDraft, ctx: FlowContext): { transaction: DashboardTransaction; goal: Goal; counted: DashboardTransaction } | null {
-  const transaction = linkOf(draft, ctx)
-  const goal = goalOf(draft, ctx)
-  if (!transaction || !goal || !linkStatus(transaction, goal, ctx.goals, ctx.transactions).ok) return null
+export function buildLink(draft: QuickAddDraft, context: FlowContext): { transaction: DashboardTransaction; goal: Goal; counted: DashboardTransaction } | null {
+  const transaction = linkOf(draft, context)
+  const goal = goalOf(draft, context)
+  if (!transaction || !goal || !linkStatus(transaction, goal, context.goals, context.transactions).ok) return null
   return { transaction, goal, counted: withGoalLink(transaction, goal) }
 }
 
@@ -212,9 +212,9 @@ export type CategoryGuess = {
   suggestions: Suggestion[]
 }
 
-export function categoryFor(draft: QuickAddDraft, ctx: Pick<FlowContext, 'merchantIndex'>): CategoryGuess {
+export function categoryFor(draft: QuickAddDraft, context: Pick<FlowContext, 'merchantIndex'>): CategoryGuess {
   if (draft.kind !== 'spent') return { category: null, reason: null, confident: false, suggestions: [] }
-  const suggestions = suggestCategories(draft.merchant, ctx.merchantIndex)
+  const suggestions = suggestCategories(draft.merchant, context.merchantIndex)
   if (draft.pickedCategory) {
     return { category: draft.pickedCategory, reason: draft.pickReason, confident: draft.pickReason !== null, suggestions }
   }
@@ -238,27 +238,27 @@ export function pickFromHistory(hint: MerchantHint, draft: Pick<QuickAddDraft, '
 }
 
 /** The steps where the customer actually has a choice; obvious answers are skipped. */
-export function pathFor(draft: QuickAddDraft, ctx: FlowContext, preset: QuickAddPreset = {}): StepId[] {
+export function pathFor(draft: QuickAddDraft, context: FlowContext, preset: QuickAddPreset = {}): StepId[] {
   // Kind stays in the path even when an entry point chose it, so Back reaches it.
   const path: StepId[] = ['kind']
-  const choosesAccount = ctx.payable.length > 1
+  const choosesAccount = context.payable.length > 1
   switch (draft.kind) {
     case 'spent':
       path.push('amount', 'where')
-      if (!categoryFor(draft, ctx).confident) path.push('category')
-      if (choosesAccount || ctx.customBudgets.length > 0) path.push('details')
+      if (!categoryFor(draft, context).confident) path.push('category')
+      if (choosesAccount || context.customBudgets.length > 0) path.push('details')
       break
     case 'received':
       path.push('amount', 'where')
-      if (choosesAccount || ctx.savingsGoals.length > 0) path.push('details')
+      if (choosesAccount || context.savingsGoals.length > 0) path.push('details')
       break
     case 'saved':
     case 'debt': {
-      const arrivedWithGoal = Boolean(preset.goalId && preset.direction && draft.goalId === preset.goalId && goalOf(draft, ctx))
+      const arrivedWithGoal = Boolean(preset.goalId && preset.direction && draft.goalId === preset.goalId && goalOf(draft, context))
       if (!arrivedWithGoal) path.push('goal')
-      if (asksLink(draft, ctx)) path.push('link')
+      if (asksLink(draft, context)) path.push('link')
       // A transaction that's already here brings its own amount and date.
-      if (!linkOf(draft, ctx)) path.push('amount')
+      if (!linkOf(draft, context)) path.push('amount')
       break
     }
   }
@@ -267,20 +267,20 @@ export function pathFor(draft: QuickAddDraft, ctx: FlowContext, preset: QuickAdd
 }
 
 /** The kind question, or the one after it when an entry point already chose the kind. */
-export function startStep(preset: QuickAddPreset, draft: QuickAddDraft, ctx: FlowContext): StepId {
+export function startStep(preset: QuickAddPreset, draft: QuickAddDraft, context: FlowContext): StepId {
   if (!preset.kind && !preset.goalId) return 'kind'
-  return stepAfter('kind', pathFor(draft, ctx, preset), draft.kind)
+  return stepAfter('kind', pathFor(draft, context, preset), draft.kind)
 }
 
 const rank = (step: StepId, kind: QuickAddKind) => STEP_ORDERS[kind].indexOf(step)
 
 /** Goes by the kind's order, not the path: the current step may be off it (opened from the review). */
 export function stepAfter(step: StepId, path: readonly StepId[], kind: QuickAddKind): StepId {
-  return path.find((s) => rank(s, kind) > rank(step, kind)) ?? 'review'
+  return path.find((later) => rank(later, kind) > rank(step, kind)) ?? 'review'
 }
 
 export function stepBefore(step: StepId, path: readonly StepId[], kind: QuickAddKind): StepId | null {
-  return [...path].reverse().find((s) => rank(s, kind) < rank(step, kind)) ?? null
+  return [...path].reverse().find((earlier) => rank(earlier, kind) < rank(step, kind)) ?? null
 }
 
 const DETAILS_QUESTIONS: Record<QuickAddKind, () => string> = {
@@ -295,7 +295,7 @@ const AMOUNT_QUESTIONS: Record<'saved' | 'debt', Record<Direction, () => string>
   debt: { toward: messages.quick_add_question_amount_debt_paid, away: messages.quick_add_question_amount_debt_borrowed },
 }
 
-export function questionFor(step: StepId, draft: QuickAddDraft, ctx: FlowContext): string {
+export function questionFor(step: StepId, draft: QuickAddDraft, context: FlowContext): string {
   switch (step) {
     case 'kind':
       return messages.quick_add_question_kind()
@@ -310,13 +310,13 @@ export function questionFor(step: StepId, draft: QuickAddDraft, ctx: FlowContext
     case 'goal':
       return draft.kind === 'debt' ? messages.quick_add_question_goal_debt() : messages.quick_add_question_goal_saved()
     case 'details':
-      return (draft.kind === 'spent' || draft.kind === 'received') && ctx.payable.length > 1 ? DETAILS_QUESTIONS[draft.kind]() : messages.quick_add_question_details_date()
+      return (draft.kind === 'spent' || draft.kind === 'received') && context.payable.length > 1 ? DETAILS_QUESTIONS[draft.kind]() : messages.quick_add_question_details_date()
     case 'review':
       return messages.quick_add_question_review()
   }
 }
 
-export function validateStep(step: StepId, draft: QuickAddDraft, ctx: FlowContext): FieldErrors {
+export function validateStep(step: StepId, draft: QuickAddDraft, context: FlowContext): FieldErrors {
   const errors: FieldErrors = {}
   switch (step) {
     case 'amount': {
@@ -329,28 +329,28 @@ export function validateStep(step: StepId, draft: QuickAddDraft, ctx: FlowContex
       if (draft.merchant.trim().length > MAX_MERCHANT) errors.merchant = messages.quick_add_error_merchant_long({ max: MAX_MERCHANT })
       break
     case 'category':
-      if (draft.kind === 'spent' && !categoryFor(draft, ctx).category) errors.category = messages.quick_add_error_category_required()
+      if (draft.kind === 'spent' && !categoryFor(draft, context).category) errors.category = messages.quick_add_error_category_required()
       break
     case 'goal':
-      if ((draft.kind === 'saved' || draft.kind === 'debt') && !goalOf(draft, ctx)) errors.goal = messages.quick_add_error_goal_required()
+      if ((draft.kind === 'saved' || draft.kind === 'debt') && !goalOf(draft, context)) errors.goal = messages.quick_add_error_goal_required()
       break
     case 'link': {
-      if (!asksLink(draft, ctx)) break
-      const picked = draft.linkId ? ctx.transactions.find((t) => t.id === draft.linkId) : undefined
-      const goal = goalOf(draft, ctx)
+      if (!asksLink(draft, context)) break
+      const picked = draft.linkId ? context.transactions.find((transaction) => transaction.id === draft.linkId) : undefined
+      const goal = goalOf(draft, context)
       if (!draft.linkId && !draft.linkAnswered) errors.link = messages.quick_add_error_link_required()
       else if (draft.linkId && !picked) errors.link = messages.quick_add_error_link_gone()
       else if (picked && goal) {
-        const status = linkStatus(picked, goal, ctx.goals, ctx.transactions)
+        const status = linkStatus(picked, goal, context.goals, context.transactions)
         if (!status.ok) errors.link = messages.quick_add_error_link_blocked({ reason: statusLine(status) ?? '' })
       }
       break
     }
     case 'details':
       if (!isoDateSchema.safeParse(draft.date).success) errors.date = messages.quick_add_error_date_required()
-      else if (draft.date > ctx.today) errors.date = messages.quick_add_error_date_future()
-      else if (ctx.historyFrom && draft.date < ctx.historyFrom) errors.date = messages.quick_add_error_date_before_history({ date: formatDayYear(ctx.historyFrom) })
-      if (!accountOk(draft.accountId, ctx)) errors.account = messages.quick_add_error_account_required()
+      else if (draft.date > context.today) errors.date = messages.quick_add_error_date_future()
+      else if (context.historyFrom && draft.date < context.historyFrom) errors.date = messages.quick_add_error_date_before_history({ date: formatDayYear(context.historyFrom) })
+      if (!accountOk(draft.accountId, context)) errors.account = messages.quick_add_error_account_required()
       if (draft.note.trim().length > MAX_NOTE) errors.note = messages.quick_add_error_note_long({ max: MAX_NOTE })
       break
   }
@@ -358,7 +358,7 @@ export function validateStep(step: StepId, draft: QuickAddDraft, ctx: FlowContex
 }
 
 /** Every step whose answers the kind needs, skipped or not. */
-function stepsToCheck(draft: QuickAddDraft, ctx: FlowContext): StepId[] {
+function stepsToCheck(draft: QuickAddDraft, context: FlowContext): StepId[] {
   switch (draft.kind) {
     case 'spent':
       return ['amount', 'where', 'category', 'details']
@@ -367,32 +367,32 @@ function stepsToCheck(draft: QuickAddDraft, ctx: FlowContext): StepId[] {
     case 'saved':
     case 'debt':
       // A transaction that's already here needs no amount or date of its own.
-      return linkOf(draft, ctx) ? ['goal', 'link'] : ['goal', 'link', 'amount', 'details']
+      return linkOf(draft, context) ? ['goal', 'link'] : ['goal', 'link', 'amount', 'details']
   }
 }
 
 /** The first step with a problem, or null when the transaction (or the link) can be added as it is. */
-export function validateAll(draft: QuickAddDraft, ctx: FlowContext): { step: StepId; errors: FieldErrors } | null {
-  for (const step of stepsToCheck(draft, ctx)) {
-    const errors = validateStep(step, draft, ctx)
+export function validateAll(draft: QuickAddDraft, context: FlowContext): { step: StepId; errors: FieldErrors } | null {
+  for (const step of stepsToCheck(draft, context)) {
+    const errors = validateStep(step, draft, context)
     if (Object.keys(errors).length) return { step, errors }
   }
   return null
 }
 
 /** Id 'draft' (the caller gives it a real one); null while something it needs is missing. */
-export function buildTransaction(draft: QuickAddDraft, ctx: FlowContext): Transaction | null {
+export function buildTransaction(draft: QuickAddDraft, context: FlowContext): Transaction | null {
   // A transaction that's already here is linked (buildLink), not added again.
-  if (linkOf(draft, ctx)) return null
+  if (linkOf(draft, context)) return null
   const amount = parseRandsToCents(draft.amountText)
   if (!amount || amount <= 0) return null
   const note = draft.note.trim()
   const base = { id: 'draft', date: draft.date, accountId: draft.accountId, source: 'manual' as const }
   switch (draft.kind) {
     case 'spent': {
-      const { category } = categoryFor(draft, ctx)
+      const { category } = categoryFor(draft, context)
       if (!category) return null
-      const budget = ctx.customBudgets.find((b) => b.id === draft.budgetId)
+      const budget = context.customBudgets.find((candidate) => candidate.id === draft.budgetId)
       return {
         ...base,
         merchant: draft.merchant.trim() || CATEGORY_LABELS[category],
@@ -403,7 +403,7 @@ export function buildTransaction(draft: QuickAddDraft, ctx: FlowContext): Transa
       }
     }
     case 'received': {
-      const target = ctx.savingsGoals.find((g) => g.id === draft.incomeGoalId)
+      const target = context.savingsGoals.find((goal) => goal.id === draft.incomeGoalId)
       return {
         ...base,
         merchant: draft.merchant.trim() || messages.quick_add_received_merchant_default(),
@@ -415,7 +415,7 @@ export function buildTransaction(draft: QuickAddDraft, ctx: FlowContext): Transa
     }
     case 'saved':
     case 'debt': {
-      const goal = goalOf(draft, ctx)
+      const goal = goalOf(draft, context)
       if (!goal) return null
       return {
         ...base,
@@ -430,8 +430,8 @@ export function buildTransaction(draft: QuickAddDraft, ctx: FlowContext): Transa
 }
 
 /** The step to revisit if the stored schema would reject it: one bad entry hides them all on load. */
-export function invalidStepOf(tx: Transaction): StepId | null {
-  const result = transactionSchema.safeParse(tx)
+export function invalidStepOf(transaction: Transaction): StepId | null {
+  const result = transactionSchema.safeParse(transaction)
   if (result.success) return null
   const field = result.error.issues[0]?.path[0]
   if (field === 'amount') return 'amount'
@@ -442,19 +442,19 @@ export function invalidStepOf(tx: Transaction): StepId | null {
 }
 
 /** The toast after adding. */
-export function summarize(t: Transaction, goalName?: string): string {
-  const money = formatMoney(Math.abs(t.amount))
-  switch (t.category) {
+export function summarize(transaction: Transaction, goalName?: string): string {
+  const money = formatMoney(Math.abs(transaction.amount))
+  switch (transaction.category) {
     case 'income':
-      return t.goalId && goalName
-        ? messages.quick_add_toast_received_goal({ amount: money, merchant: t.merchant, goal: goalName })
-        : messages.quick_add_toast_received({ amount: money, merchant: t.merchant })
+      return transaction.goalId && goalName
+        ? messages.quick_add_toast_received_goal({ amount: money, merchant: transaction.merchant, goal: goalName })
+        : messages.quick_add_toast_received({ amount: money, merchant: transaction.merchant })
     case 'savings':
-      return t.amount < 0 ? messages.quick_add_toast_saved_in({ amount: money, goal: t.merchant }) : messages.quick_add_toast_saved_out({ amount: money, goal: t.merchant })
+      return transaction.amount < 0 ? messages.quick_add_toast_saved_in({ amount: money, goal: transaction.merchant }) : messages.quick_add_toast_saved_out({ amount: money, goal: transaction.merchant })
     case 'debt':
-      return t.amount < 0 ? messages.quick_add_toast_debt_paid({ amount: money, debt: t.merchant }) : messages.quick_add_toast_debt_borrowed({ amount: money, debt: t.merchant })
+      return transaction.amount < 0 ? messages.quick_add_toast_debt_paid({ amount: money, debt: transaction.merchant }) : messages.quick_add_toast_debt_borrowed({ amount: money, debt: transaction.merchant })
     default:
-      return messages.quick_add_toast_spent({ amount: money, merchant: t.merchant, category: CATEGORY_LABELS[t.category] })
+      return messages.quick_add_toast_spent({ amount: money, merchant: transaction.merchant, category: CATEGORY_LABELS[transaction.category] })
   }
 }
 
@@ -467,11 +467,11 @@ const leftOrOver = (cents: number) =>
   cents >= 0 ? messages.quick_add_effect_left({ amount: formatMoneyWholeOrCents(cents) }) : messages.quick_add_effect_over({ amount: formatMoneyWholeOrCents(-cents) })
 
 /** What saving this transaction would do to every budget and goal it touches. */
-export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals'>): Effect[] {
+export function effectsOf(transaction: Transaction, dashboard: Pick<Dashboard, 'budgets' | 'goals'>): Effect[] {
   const effects: Effect[] = []
-  for (const row of d.budgets.rows) {
-    if (!inRange(tx.date, row.window) || !countsToward(tx, row.budget)) continue
-    const after = row.remaining - Math.abs(tx.amount)
+  for (const row of dashboard.budgets.rows) {
+    if (!inRange(transaction.date, row.window) || !countsToward(transaction, row.budget)) continue
+    const after = row.remaining - Math.abs(transaction.amount)
     effects.push({
       key: `budget-${row.id}`,
       icon: row.category ?? 'flag',
@@ -481,8 +481,8 @@ export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals
       tone: after < 0 ? 'bad' : after < row.limit * 0.1 ? 'warn' : 'neutral',
     })
   }
-  for (const row of d.goals) {
-    const move = goalEffect(tx, row.goal)
+  for (const row of dashboard.goals) {
+    const move = goalEffect(transaction, row.goal)
     if (!move) continue
     if (row.goal.kind === 'save') {
       const after = Math.max(0, row.current + move)
@@ -510,20 +510,20 @@ export function effectsOf(tx: Transaction, d: Pick<Dashboard, 'budgets' | 'goals
 }
 
 /** What linking would do: the goal it moves, and the spending it stops counting as, if any. */
-export function linkEffects(link: NonNullable<ReturnType<typeof buildLink>>, d: Pick<Dashboard, 'budgets' | 'goals'>): { effects: Effect[]; spending: string | null } {
+export function linkEffects(link: NonNullable<ReturnType<typeof buildLink>>, dashboard: Pick<Dashboard, 'budgets' | 'goals'>): { effects: Effect[]; spending: string | null } {
   const { transaction, counted } = link
   const spent = transaction.amount < 0 && isSpendingCategory(transaction.category)
   return {
-    effects: effectsOf(counted, d),
+    effects: effectsOf(counted, dashboard),
     spending: spent ? messages.quick_add_effect_stops_spending({ category: CATEGORY_LABELS[transaction.category].toLowerCase() }) : null,
   }
 }
 
 /** The quiet line on the review when nothing the customer tracks changes. */
 /** What adding it changes when no budget or goal moves; the category is already in the details above. */
-export function noEffectLine(tx: Transaction): string {
-  if (tx.category === 'income') return messages.quick_add_effect_none_income()
-  if (tx.amount < 0 && tx.category !== 'savings' && tx.category !== 'debt') return messages.quick_add_effect_none_budget()
+export function noEffectLine(transaction: Transaction): string {
+  if (transaction.category === 'income') return messages.quick_add_effect_none_income()
+  if (transaction.amount < 0 && transaction.category !== 'savings' && transaction.category !== 'debt') return messages.quick_add_effect_none_budget()
   return messages.quick_add_effect_none_goal()
 }
 
@@ -581,40 +581,40 @@ function readSentence(parts: MessagePart[], goal: 'goal' | 'debt' = 'goal'): Rev
   return read
 }
 
-export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSummary {
+export function reviewSummary(draft: QuickAddDraft, context: FlowContext): ReviewSummary {
   const amount = parseRandsToCents(draft.amountText)
   const money = amount ? formatMoney(amount) : messages.quick_add_review_amount_missing()
   const goalWhat = draft.kind === 'saved' ? 'goal' : 'debt'
-  const goalName = () => goalOf(draft, ctx)?.name ?? (draft.kind === 'saved' ? messages.quick_add_review_goal_missing() : messages.quick_add_review_debt_missing())
+  const goalName = () => goalOf(draft, context)?.name ?? (draft.kind === 'saved' ? messages.quick_add_review_goal_missing() : messages.quick_add_review_debt_missing())
   const details: ReviewPart[] = []
-  const detail = (t: string, step: StepId, what: ReviewAnswer, focus?: string) => details.push({ text: t, step, what, ...(focus ? { focus } : {}) })
+  const detail = (text: string, step: StepId, what: ReviewAnswer, focus?: string) => details.push({ text, step, what, ...(focus ? { focus } : {}) })
 
   // A linked transaction brings its amount and day: only the two choices made here are answers.
-  const linked = linkOf(draft, ctx)
+  const linked = linkOf(draft, context)
   if (linked) {
     const headline = readSentence(messages.quick_add_review_link.parts({ merchant: linked.merchant, goal: goalName() }), goalWhat)
-    details.push({ text: formatMoney(Math.abs(linked.amount)) }, { text: capitalize(dayLabel(linked.date, ctx.today)) })
+    details.push({ text: formatMoney(Math.abs(linked.amount)) }, { text: capitalize(dayLabel(linked.date, context.today)) })
     return { headline, details }
   }
 
   const merchant = draft.merchant.trim()
-  const choosesAccount = ctx.payable.length > 1
+  const choosesAccount = context.payable.length > 1
   let headline: ReviewPart[] = []
 
   switch (draft.kind) {
     case 'spent': {
-      const { category } = categoryFor(draft, ctx)
+      const { category } = categoryFor(draft, context)
       headline = readSentence(merchant ? messages.quick_add_review_spent_at.parts({ amount: money, merchant }) : messages.quick_add_review_spent.parts({ amount: money }))
       detail(category ? CATEGORY_LABELS[category] : messages.quick_add_review_no_category(), 'category', 'category')
-      const budget = ctx.customBudgets.find((b) => b.id === draft.budgetId)
+      const budget = context.customBudgets.find((candidate) => candidate.id === draft.budgetId)
       if (budget) detail(messages.quick_add_budget_label({ name: budget.name }), 'details', 'budget', 'budget')
-      if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
+      if (choosesAccount) detail(accountLabel(draft.accountId, context), 'details', 'account', 'account')
       break
     }
     case 'received': {
       headline = readSentence(merchant ? messages.quick_add_review_received_from.parts({ amount: money, merchant }) : messages.quick_add_review_received.parts({ amount: money }))
-      if (choosesAccount) detail(accountLabel(draft.accountId, ctx), 'details', 'account', 'account')
-      const target = ctx.savingsGoals.find((g) => g.id === draft.incomeGoalId)
+      if (choosesAccount) detail(accountLabel(draft.accountId, context), 'details', 'account', 'account')
+      const target = context.savingsGoals.find((goal) => goal.id === draft.incomeGoalId)
       if (target) detail(messages.quick_add_review_income_goal({ goal: target.name }), 'details', 'goal', 'income-goal')
       break
     }
@@ -633,26 +633,26 @@ export function reviewSummary(draft: QuickAddDraft, ctx: FlowContext): ReviewSum
       break
     }
   }
-  detail(capitalize(dayLabel(draft.date, ctx.today)), 'details', 'date', 'date')
+  detail(capitalize(dayLabel(draft.date, context.today)), 'details', 'date', 'date')
   return { headline, details }
 }
 
 /** The answers before this step ("Spent · R 250,00 · Woolworths"), in place of a progress bar. */
-export function answerTrail(draft: QuickAddDraft, ctx: FlowContext, step: StepId): string[] {
+export function answerTrail(draft: QuickAddDraft, context: FlowContext, step: StepId): string[] {
   if (step === 'review') return []
-  const before = (s: StepId) => rank(s, draft.kind) >= 0 && rank(s, draft.kind) < rank(step, draft.kind)
+  const before = (other: StepId) => rank(other, draft.kind) >= 0 && rank(other, draft.kind) < rank(step, draft.kind)
   const trail: string[] = []
   if (before('kind')) trail.push(kindInfo(draft.kind).label)
   const spentOrReceived = draft.kind === 'spent' || draft.kind === 'received'
   if (!spentOrReceived && before('goal')) {
-    const goal = goalOf(draft, ctx)
+    const goal = goalOf(draft, context)
     if (goal) trail.push(goal.name)
   }
   const amount = parseRandsToCents(draft.amountText)
   if (before('amount') && amount && amount > 0) trail.push(formatMoney(amount))
   if (spentOrReceived && before('where') && draft.merchant.trim()) trail.push(draft.merchant.trim())
   if (draft.kind === 'spent' && before('category')) {
-    const { category } = categoryFor(draft, ctx)
+    const { category } = categoryFor(draft, context)
     if (category) trail.push(CATEGORY_LABELS[category])
   }
   return trail

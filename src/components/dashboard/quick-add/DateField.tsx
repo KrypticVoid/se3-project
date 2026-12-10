@@ -23,7 +23,7 @@ export function DateField({
     { label: messages.quick_add_date_today(), value: max },
     { label: messages.quick_add_date_yesterday(), value: addDays(max, -1) },
   ]
-  const onPreset = presets.some((p) => p.value === value)
+  const onPreset = presets.some((preset) => preset.value === value)
   return (
     <div>
       <label htmlFor={id} className={STEP_LABEL}>
@@ -54,7 +54,7 @@ export function DateField({
           value={value}
           min={min}
           max={max}
-          onChange={(e) => e.target.value && onChange(e.target.value)}
+          onChange={(event) => event.target.value && onChange(event.target.value)}
           {...focusHere(!onPreset)}
           data-focus-key={onPreset ? undefined : 'date'}
           aria-label={messages.quick_add_date_input_label({ date: formatDay(value) })}

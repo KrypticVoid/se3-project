@@ -5,10 +5,10 @@ import { categoryFor, pickFromHistory, typeMerchant } from './quick-add-flow'
 import { Question } from './Question'
 import type { StepProps } from './step-props'
 
-export function WhereStep({ draft, ctx, errors, update, ids, question, questionId }: StepProps) {
+export function WhereStep({ draft, context, errors, update, ids, question, questionId }: StepProps) {
   const id = `${ids}-merchant`
   const spent = draft.kind === 'spent'
-  const guess = categoryFor(draft, ctx)
+  const guess = categoryFor(draft, context)
   return (
     <>
       <Question id={questionId} htmlFor={id}>
@@ -19,7 +19,7 @@ export function WhereStep({ draft, ctx, errors, update, ids, question, questionI
         placeholder={spent ? messages.quick_add_where_placeholder_spent() : messages.quick_add_where_placeholder_received()}
         value={draft.merchant}
         onChange={(value) => update(typeMerchant(value, draft))}
-        merchants={spent ? ctx.merchantIndex : []}
+        merchants={spent ? context.merchantIndex : []}
         onPick={(hint) => update(pickFromHistory(hint, draft))}
         error={errors.merchant}
       />

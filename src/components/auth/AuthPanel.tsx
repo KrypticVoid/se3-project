@@ -5,6 +5,7 @@ import { Illustration } from '~/components/ui/Illustration'
 import { useAuth } from '~/hooks/useAuth'
 import { safeRedirectPath, type User } from '~/lib/auth'
 import { needsWelcome } from '~/lib/onboarding'
+import { m } from '~/paraglide/messages.js'
 import type { AuthMode } from './auth-modes'
 import { AuthPanelSkeleton } from './AuthPanelSkeleton'
 import { Avatar } from './Avatar'
@@ -51,8 +52,8 @@ export function AuthPanel() {
       return (
         <div role="status" className="flex flex-col items-center py-10 text-center">
           <Illustration name="padlock" className="w-24" />
-          <p className="mt-3 font-display text-xl text-ink">Setting things up…</p>
-          <p className="mt-1 text-sm text-foreground-secondary">Your account is ready and locked with your key.</p>
+          <p className="mt-3 font-display text-xl text-ink">{m.auth_opening_title()}</p>
+          <p className="mt-1 text-sm text-foreground-secondary">{m.auth_opening_body()}</p>
         </div>
       )
     }
@@ -62,17 +63,17 @@ export function AuthPanel() {
         <div className="flex items-center gap-3">
           <Avatar name={auth.user.name} className="size-12 text-lg" />
           <div className="min-w-0">
-            <p className="text-sm text-foreground-secondary">{settingUp ? 'Nearly there' : 'Welcome back'}</p>
+            <p className="text-sm text-foreground-secondary">{settingUp ? m.auth_greeting_setting_up() : m.auth_greeting_back()}</p>
             <p className="truncate font-display text-xl text-ink">{auth.user.name}</p>
           </div>
         </div>
         <div className="mt-6 flex flex-col gap-3">
           <Link to={settingUp ? '/dashboard/welcome' : '/dashboard'} className="btn btn-primary w-full px-5 py-3">
-            {settingUp ? 'Finish setting up' : 'Open your dashboard'}
+            {settingUp ? m.auth_finish_setup() : m.auth_open_dashboard()}
             <Icon name="arrow-right" className="size-4" />
           </Link>
           <button type="button" onClick={() => void auth.logout()} className="btn btn-secondary w-full px-5 py-3">
-            Sign out
+            {m.common_sign_out()}
           </button>
         </div>
       </div>

@@ -15,11 +15,17 @@ accounts.
   own pace. A debt can carry its interest rate, to show what it costs a month and what paying a little more
   saves.
 - **Bring your data in:** connect a bank (simulated open-banking consent), import a CSV, OFX or PDF statement
-  (you check every row first), or add transactions by hand. The bank is simulated in the page; a feature flag
-  (`live-bank`) sends an account to a real bank API instead, with no new build (ADR 0006).
+  (you check every row first), or add transactions by hand. A first bank link starts with the bank's identity
+  check (FICA, simulated): an SA ID number or passport checked as it's typed, an address, and four one-tap
+  declarations. Without a bank, an account still works from what you add and upload. The bank is simulated in
+  the page; a feature flag (`live-bank`) sends an account to a real bank API instead, with no new build
+  (ADR 0006).
 - **Ask ORORA** (optional, behind a feature flag): ask Claude about your own money from a small panel over any
   page, or ask it to do something (set a budget, track a debt, re-sort purchases). Every change waits for your
   yes on screen and can be undone. Only the figures it asks for leave the device.
+- **Your own AI agent:** a local MCP server lets Claude Desktop, Claude Code or any MCP client read your
+  spending, budgets and goals. It decrypts on your computer and can't change anything (ADR 0008,
+  [`src/mcp/README.md`](src/mcp/README.md)).
 - **Your data follows you:** an end-to-end encrypted backup syncs settings between devices. Signing out
   another device takes effect there within a second, and a session ends after 15 minutes without activity
   (with a minute's warning) or 12 hours after sign-in.
@@ -52,8 +58,9 @@ pnpm dev                                 # http://localhost:3000
 
 Then choose **Use demo account** on the sign-in form (`demo@orora.test` / `orora-demo-1`). Its bank history is
 generated: South African merchants, debit orders, payday on the 25th, and a few stories for the notes to find.
-You can also create your own account: the welcome steps walk you through keeping your recovery code, then
-connecting a bank, uploading a statement or starting empty.
+You can also create your own account. Sign-up asks whether to connect your bank now: yes leads to the bank's
+identity check and then to choosing a bank; not now starts you off adding spending or uploading statements,
+with connecting a bank always a tap away. Either way, the welcome first has you keep your recovery code.
 
 `pnpm dev` needs no `.env`. It uses a development server secret, keeps accounts in SQLite under `.data/`,
 and leaves AI and analytics off. To try Ask ORORA without an API key, copy `.env.example` to `.env` and set:
@@ -69,14 +76,18 @@ ORORA_AI_FAKE=true          # a scripted stand-in for Claude, `pnpm dev` only
 flowchart LR
   subgraph Browser
     UI[React UI] --> Vault[(Encrypted vault<br/>IndexedDB)]
-    UI --> Bank[Simulated bank<br/>answers in the page]
+    UI --> Bank[Simulated bank and<br/>identity check, in the page]
     Keys[PBKDF2 + HKDF<br/>auth key / wrap key] --> UI
   end
+  subgraph Computer["Your computer (optional)"]
+    Agent[AI agent<br/>Claude Desktop, Claude Code]
+    Agent -- MCP over stdio --> MCP[ORORA MCP server<br/>decrypts here, read-only]
+  end
   subgraph Server["Server (Nitro, Node 26)"]
-    Auth[Auth API<br/>sessions, scrypt]
+    Auth[Auth API<br/>sessions, scrypt,<br/>sign-out stream]
     Backup[Backup API<br/>sealed envelopes]
     AI[AI proxy]
-    Flags[Feature flags]
+    Flags[Feature flags<br/>evaluated here]
     Limits[Rate limits]
     LiveBank[Live bank proxy<br/>live-bank flag]
   end
@@ -84,8 +95,12 @@ flowchart LR
   UI -- AES-GCM envelopes --> Backup
   UI -- figures it asks for --> AI --> Claude[(Anthropic)]
   UI -. flag on .-> LiveBank --> BankAPI[(Bank API)]
+  UI -- which are on --> Flags
+  UI -. events, with consent .-> PostHog[(PostHog)]
+  MCP -- its own session --> Auth
+  MCP -- sealed envelopes --> Backup
   Auth & Backup & Limits --> DB[(Postgres or SQLite)]
-  Flags --> PostHog[(PostHog)]
+  Flags -- flag definitions --> PostHog
 ```
 
 - **Encryption happens in the browser.** The password is stretched with PBKDF2 (600 000 rounds) and split with
@@ -98,6 +113,12 @@ flowchart LR
   lives in plain `.ts` modules that run anywhere and are unit-tested.
 - **Scales past one instance.** With Postgres, rate limits are shared between instances and survive deploys
   (ADR 0002), and "you were signed out" reaches devices on every instance at once (ADR 0003).
+- **Agents read on your computer, not the server.** The MCP server signs in like a browser (password typed
+  in a terminal, never stored), holds its own session that ends like a tab's, and opens the sealed backup
+  locally. Bank and transaction text reaches the agent as data, never as instructions (ADR 0008).
+- **Small downloads.** Scripts, styles and SVGs are Brotli-compressed at build time, the fonts are trimmed to
+  the weights the app uses, and dialog flows load when they open: a first visit fell from 438 KB to 341 KB
+  (ADR 0009, `pnpm measure:transfer`).
 - **Money is integer cents**, with explicit rounding rules (`src/lib/money.ts`).
 
 ## Scripts
@@ -115,19 +136,28 @@ flowchart LR
 | `pnpm test:components` | Component tests (Vitest, jsdom, Testing Library) |
 | `pnpm test:e2e` | End-to-end tests with axe scans (Playwright); run `pnpm build` first |
 | `pnpm illustrations:dark` | Regenerates the dark-theme copies of the illustrations |
+| `pnpm icons` | Draws the favicon and app icons from the logo's mark |
+| `pnpm mcp:sign-in`, `pnpm mcp:sign-out` | Signs the local MCP server in (password typed hidden) and out ([`src/mcp/README.md`](src/mcp/README.md)) |
+| `pnpm mcp` | Runs the MCP server over stdio; an agent starts it for you |
+| `pnpm measure:transfer` | Walks one first visit against a running build and reports the bytes each step downloads (ADR 0009) |
+
+`python3 scripts/build-fonts.py` makes `public/fonts` from the originals in `scripts/font-sources` (it needs
+`pip install fonttools brotli`).
 
 ## Testing
 
 | Layer | Where | Covers |
 | --- | --- | --- |
-| Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks, the live bank proxy |
+| Unit | `src/**/*.test.ts` | Money, dates, insights, budgets and goals, statement parsing, crypto, auth, backup, rate limits, session events, the AI tasks, the live bank proxy, the identity check's ID number and passport rules, and the MCP server's sign-in, session and tools |
 | Postgres | `src/server/store.postgres.test.ts` | The Postgres store, migrations, shared rate limits and LISTEN/NOTIFY, against a real database (`ORORA_TEST_DATABASE_URL`; CI provides one) |
 | Component | `src/**/*.test.tsx` | Controls by role and name: the money field, select, tabs, sign-in form, and the idle sign-out prompt (fake timers) |
-| End to end | `e2e/*.spec.ts` | Sign-in and sign-up, quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
+| End to end | `e2e/*.spec.ts` | Sign-in and sign-up, both onboarding paths (the identity check and a bank, or no bank), quick add, connecting a bank, importing a statement, phone layout, **an axe WCAG 2.2 AA scan of every page** (light and dark, desktop and phone), and the live bank: the same build with `live-bank` on, against a stand-in bank API |
 
 **CI** (`.github/workflows/ci.yml`) runs all of it on every pull request, plus a Docker build that has to
 report healthy. Its actions are pinned to commit SHAs (a step fails the run otherwise), and Dependabot keeps
-them current. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to write each kind.
+them current. Rulesets on GitHub hold `dev` and `main` to it: changes arrive only through pull requests whose
+three CI checks pass, and neither branch can be force-pushed or deleted. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for how to write each kind.
 
 ## Running in production
 
@@ -169,23 +199,27 @@ src/
   lib/              isomorphic logic: money, dates, crypto, spending insights, API clients
     spending/dashboard/   the dashboard's parts: series, chart lines, budgets, goals, notes
   server/           server-only code: auth, backup, AI, flags, rate limits, store
-  mocks/            the mock bank, answered inside the page
+  mcp/              the local MCP server for AI agents (see its README)
+  mocks/            the mock bank and its identity check, answered inside the page
 messages/           every word the app shows, one file per language (ADR 0007)
 project.inlang/     the message settings: languages, file format, compiler options
 e2e/                Playwright journeys and accessibility scans
 docs/adr/           architecture decision records
-scripts/            the node:test loader and the illustration builder
+scripts/            the source loader (for node:test and the MCP server), the illustration, icon and font
+                    builders, and the transfer measurement
 ```
 
 ## Further reading
 
 - [`docs/adr/`](docs/adr/): why the important choices are the way they are: padding sealed records,
   rate limits and session events across instances, the server's hash cost, the in-page mock bank,
-  switching to a live bank, and keeping the copy in message files.
+  switching to a live bank, keeping the copy in message files, a local MCP server for agents, and sending
+  fewer bytes.
 - [`src/server/README.md`](src/server/README.md): the threat model, what the server stores, sign-in step by step,
   feature flags, analytics, and signing out other devices.
 - [`src/lib/README.md`](src/lib/README.md), [`src/components/README.md`](src/components/README.md),
-  [`src/mocks/README.md`](src/mocks/README.md): conventions and how each part works.
+  [`src/mocks/README.md`](src/mocks/README.md), [`src/mcp/README.md`](src/mcp/README.md): conventions and how
+  each part works.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): workflow, PR size, naming, tests, and writing copy.
 
 ## References and studies

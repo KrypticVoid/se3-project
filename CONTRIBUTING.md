@@ -6,7 +6,9 @@
 2. Make small commits in [Conventional Commits](https://www.conventionalcommits.org) style
    (`fix(money): …`). Each message says what changed and why.
 3. Run `pnpm check` (typecheck, lint, unit and component tests) and `pnpm build` before you push.
-4. Open a pull request into `dev` and fill in the template. CI must be green before it merges.
+4. Open a pull request into `dev` and fill in the template. CI must be green before it merges: rulesets on
+   GitHub accept changes to `dev` and `main` only through pull requests whose three CI checks pass, and
+   refuse force pushes and deleting either branch.
 5. `dev` deploys to Render on every merge (`render.yaml`), so `dev` must always be releasable. `main` follows
    `dev` through a release PR.
 

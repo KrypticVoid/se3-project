@@ -37,14 +37,25 @@ Mocked endpoints (≈150 ms simulated latency; 300 ms for transactions):
 | ------ | -------------------- | ------------------ | --------------------------------------- |
 | GET    | `/api/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{transactions,accounts}` (capped to 25 months, never future; only linked accounts, ORORA Bank's included; empty with no bank) | 400 `validation_error`, 401 `unauthorized` |
 | GET    | `/api/institutions`  | 200 `{institutions}` (ORORA Bank first while it isn't linked) | 401          |
-| GET/POST | `/api/connections` | 200 `{connections}` (ORORA Bank first while linked) / 201 `{connection}` (pending consent) | 400, 401 |
+| GET/POST | `/api/connections` | 200 `{connections}` (ORORA Bank first while linked) / 201 `{connection}` (pending consent) | 400, 401, 403 `identity_required` (POST, until verified) |
 | POST   | `/api/connections/:id/approve` | 200 `{connection}` (simulated approval at the bank; offers accounts) | 404 |
 | PATCH  | `/api/connections/:id` | 200 `{connection}` (body `{linkedAccountIds}`, at least one; works for `con_orora`) | 400, 404 |
 | POST   | `/api/connections/:id/renew` | 200 `{connection}` (another 90 days; `con_orora` never expires) | 404  |
 | DELETE | `/api/connections/:id` | 204 (revoke; `con_orora` unlinks ORORA Bank) | —                            |
 | POST   | `/api/statements`    | 200 `{statement}` (multipart `file`; CSV and OFX parsed for real, PDF simulated) | 400, 413, 415, 422 |
+| GET    | `/api/identity`      | 200 `{identity}`: `status` `none` or `verified` (verified too for anyone with a bank already linked, like the demo) | 401 |
+| POST   | `/api/identity`      | 200 `{identity}` (body: `identitySubmissionSchema` in `src/lib/identity/schema.ts`; ≈1.2 s, every check passes) | 400, 401 |
 
 Connecting a bank never asks for banking credentials: approval is simulated as the bank-side step of an
 open-banking consent flow.
+
+**Identity (FICA):** a bank links only people it has verified, so a first link asks for an SA ID number or a
+passport, a home address, a mobile number and four declarations (where the money comes from, tax residency
+elsewhere for FATCA/CRS, a prominent public role, consent). The form checks what it can in the browser (an ID
+number's date, citizenship digit and Luhn check digit; a passport's expiry; an SA mobile number; a 4-digit postal
+code). The details go to the bank only: this mock keeps the status, a reference and the document number's last
+three characters, never the rest. ORORA's server keeps none of it: for a live bank it passes the request straight
+through `/api/bank/identity` without storing or logging it. A bank that answers 404 here doesn't ask, and linking
+goes ahead.
 
 Amounts are integer cents: negative for money out, positive for money in.

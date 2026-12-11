@@ -24,11 +24,13 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
     onSuccess(user)
   })
 
-  function fillDemoAccount() {
+  /** One tap: fills the demo details and signs in. */
+  function signInWithDemo() {
     const form = formRef.current
-    if (!form) return
+    if (!form || pending) return
     ;(form.elements.namedItem('email') as HTMLInputElement).value = DEMO_CREDENTIALS.email
     ;(form.elements.namedItem('password') as HTMLInputElement).value = DEMO_CREDENTIALS.password
+    form.requestSubmit()
   }
 
   return (
@@ -57,6 +59,7 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
             autoCapitalize="none"
             spellCheck={false}
             defaultValue={defaultEmail}
+            enterKeyHint="next"
             required
             error={errorFor('email')}
           />
@@ -66,6 +69,7 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
               label={messages.auth_password_label()}
               type="password"
               autoComplete="current-password"
+              enterKeyHint="go"
               revealable
               required
               // From sign-up with the email filled in, the password is what's left.
@@ -90,11 +94,9 @@ export function Login({ onSuccess, onSwitchToRegister, onForgotPassword, default
       </p>
 
       {MOCKS_ENABLED && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3.5 py-2.5 text-xs text-foreground-secondary">
-          <span>
-            {messages.auth_signin_demo_label()} · <span className="font-mono">{DEMO_CREDENTIALS.email}</span>
-          </span>
-          <button type="button" onClick={fillDemoAccount} className="font-medium text-accent-text hover:underline">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-control bg-surface px-3.5 py-2.5 text-sm text-foreground-secondary short:mt-4">
+          <span>{messages.auth_signin_demo_label()}</span>
+          <button type="button" onClick={signInWithDemo} className="inline-action font-medium text-accent-text hover:underline">
             {messages.auth_signin_demo_use()}
           </button>
         </div>

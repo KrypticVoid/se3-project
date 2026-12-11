@@ -36,7 +36,11 @@ test.describe('signing in and out', () => {
     await page.getByRole('textbox', { name: 'Email' }).fill(email)
     await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password)
     await page.getByRole('textbox', { name: 'Retype password' }).fill(password)
-    await page.getByRole('button', { name: 'Create account' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    // Part 2 of sign-up: either answer creates the account.
+    await expect(page.getByRole('heading', { name: 'Connect your bank now?' })).toBeFocused()
+    await page.getByRole('button', { name: /^Not now/ }).click()
 
     // Step 1: the recovery code, shown once. Continue waits until it's kept.
     await expect(page).toHaveURL(/\/dashboard\/welcome/)
@@ -46,9 +50,9 @@ test.describe('signing in and out', () => {
     await page.getByRole('checkbox', { name: 'I’ve saved it somewhere safe' }).check()
     await page.getByRole('button', { name: 'Continue' }).click()
 
-    // Step 2: how to start.
-    await expect(page.getByRole('heading', { level: 1, name: 'How would you like to start?' })).toBeVisible()
-    await page.getByRole('button', { name: /^Not now/ }).click()
+    // Step 2: starting without a bank, as chosen on sign-up.
+    await expect(page.getByRole('heading', { level: 1, name: 'Start without a bank' })).toBeVisible()
+    await page.getByRole('button', { name: /^Start with a clean page/ }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
     await expect(page.getByRole('heading', { level: 1, name: /, Thandi$/ })).toBeVisible()
 

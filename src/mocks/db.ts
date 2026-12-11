@@ -1,4 +1,5 @@
 import type { Connection } from '~/lib/banking/schema'
+import type { IdentityStatus } from '~/lib/identity/schema'
 
 // MSW handlers run in the page, so plain memory would be wiped on reload: this lives in localStorage.
 
@@ -16,13 +17,15 @@ type MockDb = {
   connections: Record<string, Connection[]>
   /** User id -> their link to ORORA Bank, once they've changed it. */
   orora: Record<string, OroraLink>
+  /** User id -> the bank's identity check: a status and a reference, never the details sent. */
+  identity: Record<string, IdentityStatus>
 }
 
 const STORAGE_KEY = 'orora.mock.bank'
 /** Before sign-in moved to the server, the mock kept users (with plain-text passwords) here. */
 const LEGACY_KEY = 'orora.mock.db'
 
-const empty = (): MockDb => ({ connections: {}, orora: {} })
+const empty = (): MockDb => ({ connections: {}, orora: {}, identity: {} })
 
 function load(): MockDb {
   try {
@@ -30,7 +33,7 @@ function load(): MockDb {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MockDb>
-      return { connections: parsed.connections ?? {}, orora: parsed.orora ?? {} }
+      return { connections: parsed.connections ?? {}, orora: parsed.orora ?? {}, identity: parsed.identity ?? {} }
     }
   } catch {
     // Corrupt or unavailable storage: start empty.
@@ -84,11 +87,23 @@ export const mockDb = {
     return link
   },
 
-  /** A closed account's bank links go with it. */
+  identity(userId: string): IdentityStatus | undefined {
+    return load().identity[userId]
+  },
+
+  saveIdentity(userId: string, identity: IdentityStatus) {
+    mutate((db) => {
+      db.identity[userId] = identity
+    })
+    return identity
+  },
+
+  /** A closed account's bank links and identity check go with it. */
   forgetUser(userId: string) {
     mutate((db) => {
       delete db.connections[userId]
       delete db.orora[userId]
+      delete db.identity[userId]
     })
   },
 }

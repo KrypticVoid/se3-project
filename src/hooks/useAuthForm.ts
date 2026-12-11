@@ -147,6 +147,18 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     }
   }
 
+  /** For a form in parts: checks everything typed so far without sending it, and shows what's wrong. */
+  function check(form: HTMLFormElement): boolean {
+    formRef.current = form
+    const errors = problems(form)
+    for (const name of Object.keys(valuesOf(form))) touched.current.add(name)
+    setFieldErrors(errors)
+    setFormError(null)
+    const ready = !Object.values(errors).some((fieldMessages) => fieldMessages?.length)
+    if (!ready) focusFirst(form, errors)
+    return ready
+  }
+
   const errorFor = (field: string) => fieldErrors[field]?.[0]
 
   const formProps = {
@@ -157,5 +169,5 @@ export function useAuthForm<T>(schema: z.ZodType<T>, submit: (values: T) => Prom
     noValidate: true,
   }
 
-  return { formProps, formRef, handleSubmit, errorFor, errorCode, formError, pending }
+  return { formProps, formRef, handleSubmit, check, errorFor, errorCode, formError, pending }
 }

@@ -6,8 +6,8 @@ export const DEMO = { email: 'demo@orora.test', password: 'orora-demo-1' }
 /** Signs in with the shared demo account, whose bank data the mock bank always has. */
 export async function signInAsDemo(page: Page) {
   await page.goto('/')
+  // One tap: it fills the form and signs in.
   await page.getByRole('button', { name: 'Use demo account' }).click()
-  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
   await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Ada$/ })).toBeVisible()
 }

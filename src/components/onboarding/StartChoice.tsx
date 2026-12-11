@@ -1,7 +1,7 @@
 import { Icon } from '~/components/ui/Icon'
 import { Illustration, type IllustrationName } from '~/components/ui/Illustration'
 
-/** One way to start; `quiet` for the choice that adds nothing yet. */
+/** One way to start; `quiet` for the choice that adds nothing yet, `submit` for one that sends its form. */
 export function StartChoice({
   illustration,
   title,
@@ -9,6 +9,8 @@ export function StartChoice({
   onClick,
   disabled,
   quiet = false,
+  submit = false,
+  busy = false,
 }: {
   illustration: IllustrationName
   title: string
@@ -16,12 +18,16 @@ export function StartChoice({
   onClick: () => void
   disabled?: boolean
   quiet?: boolean
+  submit?: boolean
+  /** Sending: stays focusable (aria-disabled), where `disabled` would drop focus. */
+  busy?: boolean
 }) {
   return (
     <button
-      type="button"
+      type={submit ? 'submit' : 'button'}
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={busy || undefined}
       className={`group flex w-full items-center gap-3 rounded-card border p-2.5 pr-4 text-left transition-colors disabled:cursor-default disabled:opacity-60 sm:gap-4 ${
         quiet
           ? 'border-transparent hover:border-glass-line hover:bg-glass'

@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import * as messages from '~/paraglide/messages.js'
 import { FieldError } from './FieldError'
 
@@ -30,9 +30,16 @@ export function Field({
   ...inputProps
 }: FieldProps) {
   const [revealed, setRevealed] = useState(false)
+  // Passwords only: a password typed in capitals is the commonest "wrong password".
+  const [capsLock, setCapsLock] = useState(false)
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
-  const described = error ? errorId : hint ? hintId : null
+  const capsId = `${id}-caps`
+  const password = type === 'password'
+  const described = [error ? errorId : hint ? hintId : null, password && capsLock ? capsId : null].filter(Boolean).join(' ') || null
+  const readCapsLock = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (password) setCapsLock(event.getModifierState('CapsLock'))
+  }
   return (
     <div className={className}>
       <label htmlFor={id} className={`block ${labelClassName}`}>
@@ -47,6 +54,18 @@ export function Field({
           aria-invalid={error ? true : undefined}
           aria-describedby={described ?? undefined}
           {...inputProps}
+          onKeyDown={(event) => {
+            readCapsLock(event)
+            inputProps.onKeyDown?.(event)
+          }}
+          onKeyUp={(event) => {
+            readCapsLock(event)
+            inputProps.onKeyUp?.(event)
+          }}
+          onBlur={(event) => {
+            setCapsLock(false)
+            inputProps.onBlur?.(event)
+          }}
         />
         {revealable && (
           <button
@@ -61,6 +80,11 @@ export function Field({
           </button>
         )}
       </div>
+      {password && capsLock && (
+        <p id={capsId} role="status" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-warning-text">
+          {messages.ui_field_caps_lock()}
+        </p>
+      )}
       {error ? (
         <>
           <FieldError id={errorId} message={error} />

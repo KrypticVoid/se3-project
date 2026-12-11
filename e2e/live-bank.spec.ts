@@ -16,10 +16,11 @@ test('an account with the live-bank flag gets its transactions from the bank API
   await page.getByRole('textbox', { name: 'Email' }).fill(uniqueEmail('lerato'))
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a long enough phrase')
   await page.getByRole('textbox', { name: 'Retype password' }).fill('a long enough phrase')
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await page.getByRole('checkbox', { name: 'I’ve saved it somewhere safe' }).check()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: /^Not now/ }).click()
+  await page.getByRole('checkbox', { name: 'I’ve saved it somewhere safe' }).check()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: /^Start with a clean page/ }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
 
   await page.getByRole('link', { name: 'Transactions' }).click()

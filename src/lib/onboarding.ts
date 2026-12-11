@@ -48,3 +48,34 @@ export function periodShowing(statementTo: IsoDate, today: IsoDate): Period {
   if (statementTo >= startOfMonth(addMonths(today, -5))) return '6m'
   return '12m'
 }
+
+/** Linking a bank now, or starting with statements and their own entries. */
+export type StartWith = 'bank' | 'manual'
+
+const START_WITH_KEY = 'orora.start-with'
+
+/** The answer from sign-up, kept on this device until the welcome uses it; the server never hears it. */
+export function rememberStartWith(choice: StartWith) {
+  try {
+    localStorage.setItem(START_WITH_KEY, choice)
+  } catch {
+    // Private mode: the welcome simply asks again.
+  }
+}
+
+export function startWith(): StartWith | null {
+  try {
+    const stored = localStorage.getItem(START_WITH_KEY)
+    return stored === 'bank' || stored === 'manual' ? stored : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetStartWith() {
+  try {
+    localStorage.removeItem(START_WITH_KEY)
+  } catch {
+    // Nothing kept, nothing to forget.
+  }
+}

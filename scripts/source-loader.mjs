@@ -1,4 +1,4 @@
-// Lets `node --test` run the TS sources: resolves `~/` to src/ and extensionless imports to .ts.
+// Lets Node run the TS sources (tests and the MCP server): resolves `~/` to src/ and extensionless imports to .ts.
 import { existsSync, statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'

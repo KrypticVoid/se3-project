@@ -27,6 +27,8 @@ serves whoever is signed in on the page.
   same history for the same user and day, with South African merchants, debit orders,
   payday on the 25th, and a few planted stories for the insights (a Netflix price rise,
   a cancelled Showmax, eating out creeping up, Black Friday and December spikes).
+  `bank.ts` has no HTTP in it (the route is `transactions.ts`), so ORORA's MCP server
+  (`src/mcp`) runs the same generator in Node.
 - **Adding endpoints:** write handlers with `http` from `router.ts` next to `handlers.ts`, and spread them into
   `handlers`. Answer with `json(...)` (Safari only has `Response.json` from 17).
   Validate request bodies with the shared zod schemas in `src/lib` so mock and client stay in sync.

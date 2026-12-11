@@ -12,6 +12,7 @@ considered. A record is never edited to say something new. A later one supersede
 | [5](0005-mock-bank-in-the-page.md) | Answer the mock bank inside the page, not through a service worker | accepted |
 | [6](0006-simulated-or-live-bank.md) | Switch between the simulated bank and a live one with a feature flag | accepted |
 | [7](0007-copy-in-message-files.md) | Keep the app's words in message files, compiled by Paraglide | accepted |
+| [8](0008-local-mcp-server.md) | Give agents a local MCP server that decrypts on the customer's computer | accepted |
 
 ## Writing one
 

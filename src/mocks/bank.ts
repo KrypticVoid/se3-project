@@ -1,11 +1,8 @@
-import { delay, http, json } from './router'
-import { z } from 'zod'
 import {
   addDays,
   addMonths,
   dayOfMonth,
   daysInMonth,
-  isoDateSchema,
   monthKey,
   startOfMonth,
   toDate,
@@ -13,13 +10,14 @@ import {
   weekday,
   type IsoDate,
 } from '~/lib/dates'
+import type { User } from '~/lib/auth'
 import type { Category } from '~/lib/spending/categories'
 import { HISTORY_MONTHS } from '~/lib/spending/periods'
 import type { Account, Transaction } from '~/lib/spending/schema'
 import { mockDb } from './db'
 import { currentOroraLink, linkedOroraIds } from './orora'
-import { apiError, LATENCY_MS, requestUser } from './http'
 
+// No HTTP here (that's transactions.ts), so ORORA's MCP server can run it in Node.
 // Same user and day, same transactions; a few stories (a price rise, December spikes) are planted to find.
 
 /** 32-bit string hash (FNV-1a). */
@@ -315,33 +313,17 @@ function connectedTransactions(userId: string, from: IsoDate, to: IsoDate) {
   return { accounts, transactions }
 }
 
-const querySchema = z.object({ from: isoDateSchema, to: isoDateSchema })
-
-export const bankHandlers = [
-  http.get('/api/transactions', async ({ request }) => {
-    await delay(LATENCY_MS + 150)
-    const user = requestUser(request)
-    if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
-
-    const url = new URL(request.url)
-    const parsed = querySchema.safeParse({ from: url.searchParams.get('from'), to: url.searchParams.get('to') })
-    if (!parsed.success || parsed.data.from > parsed.data.to) {
-      return apiError(400, 'validation_error', 'Use ?from=YYYY-MM-DD&to=YYYY-MM-DD.')
-    }
-
-    // The bank serves at most HISTORY_MONTHS of history, and nothing from the future.
-    const today = todayIso()
-    const earliest = startOfMonth(addMonths(today, -(HISTORY_MONTHS - 1)))
-    const from = parsed.data.from < earliest ? earliest : parsed.data.from
-    const to = parsed.data.to > today ? today : parsed.data.to
-
-    // Only the accounts the customer added; the whole history is filtered, so ids never change.
-    const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
-    const orora = ororaIds.size ? generateTransactions(user.id, from, to).filter((transaction) => ororaIds.has(transaction.accountId)) : []
-    const connected = connectedTransactions(user.id, from, to)
-    return json({
-      transactions: [...orora, ...connected.transactions],
-      accounts: [...accountsFor(user.id).filter((account) => ororaIds.has(account.id)), ...connected.accounts],
-    })
-  }),
-]
+/** The bank's answer for a date range: the linked accounts and their transactions, at most HISTORY_MONTHS back and never from the future. */
+export function bankStatement(user: User, from: IsoDate, to: IsoDate, today = todayIso()) {
+  const earliest = startOfMonth(addMonths(today, -(HISTORY_MONTHS - 1)))
+  const start = from < earliest ? earliest : from
+  const end = to > today ? today : to
+  // Only the accounts the customer added; the whole history is filtered, so ids never change.
+  const ororaIds = linkedOroraIds(currentOroraLink(user), accountsFor(user.id))
+  const orora = ororaIds.size ? generateTransactions(user.id, start, end).filter((transaction) => ororaIds.has(transaction.accountId)) : []
+  const connected = connectedTransactions(user.id, start, end)
+  return {
+    transactions: [...orora, ...connected.transactions],
+    accounts: [...accountsFor(user.id).filter((account) => ororaIds.has(account.id)), ...connected.accounts],
+  }
+}

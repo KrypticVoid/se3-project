@@ -42,7 +42,8 @@ export function LandingPage() {
                 </li>
               ))}
             </ul>
-            <LandingGlimpse className="mt-8 hidden max-w-sm animate-fade-up [animation-delay:160ms] lg:block short:mt-6" />
+            {/* As wide as the heading's column, so the two line up. */}
+            <LandingGlimpse className="mt-8 hidden animate-fade-up [animation-delay:160ms] lg:block short:mt-6" />
           </section>
 
           <div className="w-full max-w-md animate-fade-up justify-self-center [animation-delay:80ms] lg:justify-self-end">

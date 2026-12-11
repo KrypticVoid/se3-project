@@ -13,7 +13,7 @@ const LAST_MONTH = [
 ]
 const THIS_MONTH = [1650, 1900, 2300, 2550, 2950, 3400, 3800, 4300, 4900, 5240]
 
-const WIDTH = 300
+const WIDTH = 480
 const HEIGHT = 84
 const TOP = 6
 const PEAK = Math.max(...LAST_MONTH)

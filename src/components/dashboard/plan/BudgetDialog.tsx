@@ -1,6 +1,11 @@
+import { lazy, Suspense } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
+import { DialogLoading } from '~/components/ui/DialogLoading'
 import * as messages from '~/paraglide/messages.js'
-import { BudgetForm, type BudgetFormProps } from './BudgetForm'
+import type { BudgetFormProps } from './BudgetForm'
+
+// Downloaded when a budget is first added or changed, not with the page.
+const BudgetForm = lazy(() => import('./BudgetForm').then((module) => ({ default: module.BudgetForm })))
 
 export function BudgetDialog({ open, initial, dashboard, onClose, onSave, onDelete, onEditOther }: BudgetFormProps & { open: boolean }) {
   return (
@@ -12,7 +17,9 @@ export function BudgetDialog({ open, initial, dashboard, onClose, onSave, onDele
     >
       {/* Keyed, so switching to another budget starts its form afresh. */}
       {open && (
-        <BudgetForm key={initial?.id ?? 'new'} initial={initial} dashboard={dashboard} onClose={onClose} onSave={onSave} onDelete={onDelete} onEditOther={onEditOther} />
+        <Suspense fallback={<DialogLoading />}>
+          <BudgetForm key={initial?.id ?? 'new'} initial={initial} dashboard={dashboard} onClose={onClose} onSave={onSave} onDelete={onDelete} onEditOther={onEditOther} />
+        </Suspense>
       )}
     </Dialog>
   )

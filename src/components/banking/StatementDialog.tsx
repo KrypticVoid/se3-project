@@ -1,8 +1,12 @@
+import { lazy, Suspense } from 'react'
 import { Dialog } from '~/components/ui/Dialog'
+import { DialogLoading } from '~/components/ui/DialogLoading'
 import type { Dashboard } from '~/lib/spending/insights'
 import type { Statement } from '~/lib/spending/schema'
 import * as messages from '~/paraglide/messages.js'
-import { StatementFlow } from './statement/StatementFlow'
+
+// Downloaded when the dialog first opens: most visits never upload a statement.
+const StatementFlow = lazy(() => import('./statement/StatementFlow').then((module) => ({ default: module.StatementFlow })))
 
 export function StatementDialog({
   open,
@@ -24,7 +28,11 @@ export function StatementDialog({
       description={messages.banking_statement_dialog_description()}
       size="wide"
     >
-      {open && <StatementFlow dashboard={dashboard} onClose={onClose} onImported={onImported} />}
+      {open && (
+        <Suspense fallback={<DialogLoading />}>
+          <StatementFlow dashboard={dashboard} onClose={onClose} onImported={onImported} />
+        </Suspense>
+      )}
     </Dialog>
   )
 }

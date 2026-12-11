@@ -2427,6 +2427,7 @@
   "ui_dialog_discard": "Discard",
   "ui_dialog_discard_prompt": "Discard what you’ve entered?",
   "ui_dialog_keep_editing": "Keep editing",
+  "ui_dialog_loading": "Getting this ready…",
   "ui_field_caps_lock": "Caps Lock is on",
   "ui_field_password_hide": "Hide",
   "ui_field_password_hide_label": "Hide password",

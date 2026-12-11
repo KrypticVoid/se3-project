@@ -1,4 +1,4 @@
-import { QUICK_ADD_KINDS } from '~/components/dashboard/quick-add/quick-add-flow'
+import { QUICK_ADD_KINDS } from '~/components/dashboard/quick-add/quick-add-kinds'
 import { Icon } from '~/components/ui/Icon'
 import { useQuickAdd } from '~/hooks/useQuickAdd'
 import { usePreferences } from '~/hooks/usePreferences'
